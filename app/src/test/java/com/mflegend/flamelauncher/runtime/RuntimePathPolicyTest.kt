@@ -69,6 +69,24 @@ class RuntimePathPolicyTest {
         }
     }
 
+    @Test fun rejectsSymlinkedReleaseFileEvenWhenTargetStaysInsideRuntimeHome() {
+        val home = Files.createTempDirectory("flame-runtime-home").toFile()
+        try {
+            val target = File(home, "release-original").apply { writeText("JAVA_VERSION=17") }
+            val releaseLink = File(home, "release")
+            try {
+                Files.createSymbolicLink(releaseLink.toPath(), target.toPath())
+            } catch (_: UnsupportedOperationException) {
+                return
+            } catch (_: SecurityException) {
+                return
+            }
+            assertFalse(RuntimePathPolicy.isSafeChild(home, releaseLink))
+        } finally {
+            home.deleteRecursively()
+        }
+    }
+
     @Test fun acceptsRegularDescendantsInsideRuntimeHome() {
         val home = Files.createTempDirectory("flame-runtime-home").toFile()
         try {
