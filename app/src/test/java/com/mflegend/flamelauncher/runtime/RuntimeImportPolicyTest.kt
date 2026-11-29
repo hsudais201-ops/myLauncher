@@ -140,18 +140,55 @@ class RuntimeImportPolicyTest {
     }
 
     @Test
-    fun recognizesArm64Elf64HeaderOnly() {
-        val header = ByteArray(20)
+    fun recognizesOnlyStructurallyValidArm64Elf64SharedObjectHeaders() {
+        val header = ByteArray(24)
         header[0] = 0x7f
         header[1] = 'E'.code.toByte()
         header[2] = 'L'.code.toByte()
         header[3] = 'F'.code.toByte()
         header[4] = 2
         header[5] = 1
-        header[18] = 183.toByte()
+        header[6] = 1
+        header[16] = 3 // ET_DYN: shared object
+        header[18] = 183.toByte() // EM_AARCH64
+        header[20] = 1 // EV_CURRENT, little-endian 32-bit e_version
+
         assertTrue(RuntimeBinaryPolicy.isArm64Elf64(header))
-        assertFalse(RuntimeBinaryPolicy.isArm64Elf64(header.copyOf(19)))
-        assertFalse(RuntimeBinaryPolicy.isArm64Elf64(header.copyOf().apply { this[4] = 1 }))
-        assertFalse(RuntimeBinaryPolicy.isArm64Elf64(header.copyOf().apply { this[18] = 62 }))
+        listOf(
+            header.copyOf(23),
+            header.copyOf().apply { this[4] = 1 },
+            header.copyOf().apply { this[5] = 2 },
+            header.copyOf().apply { this[6] = 0 },
+            header.copyOf().apply { this[16] = 1 }, // ET_REL is not a shared object
+            header.copyOf().apply { this[18] = 62 }, // x86-64
+            header.copyOf().apply { this[20] = 2 } // unsupported ELF header version
+        ).forEach { invalidHeader ->
+            assertFalse(RuntimeBinaryPolicy.isArm64Elf64(invalidHeader))
+        }
+    }
+
+    @Test
+    fun fileClassifierRejectsTruncatedElfHeader() {
+        val directory = Files.createTempDirectory("flame-elf-header").toFile()
+        val candidate = File(directory, "libjvm.so")
+        val header = ByteArray(24)
+        header[0] = 0x7f
+        header[1] = 'E'.code.toByte()
+        header[2] = 'L'.code.toByte()
+        header[3] = 'F'.code.toByte()
+        header[4] = 2
+        header[5] = 1
+        header[6] = 1
+        header[16] = 3
+        header[18] = 183.toByte()
+        header[20] = 1
+        try {
+            candidate.writeBytes(header.copyOf(23))
+            assertFalse(RuntimeBinaryPolicy.isArm64Elf64(candidate))
+            candidate.writeBytes(header)
+            assertTrue(RuntimeBinaryPolicy.isArm64Elf64(candidate))
+        } finally {
+            directory.deleteRecursively()
+        }
     }
 }
