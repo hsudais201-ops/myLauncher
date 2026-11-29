@@ -302,7 +302,7 @@ class AndroidJavaRuntimeImporter(context: Context) {
         const val STAGING_PREFIX = "~importing-"
         const val MINIMUM_JAVA_MAJOR = 8
         const val MAX_RELEASE_FILE_BYTES = 64L * 1024L
-        const val MINIMUM_ELF_HEADER_BYTES = 20L
+        const val MINIMUM_ELF_HEADER_BYTES = 24L
         const val COPY_BUFFER_BYTES = 64 * 1024
     }
 }
