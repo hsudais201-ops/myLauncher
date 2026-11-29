@@ -64,11 +64,16 @@ internal object RuntimeImportPolicy {
     }
 }
 
-/** Confirms an imported libjvm is at least an AArch64 ELF64 binary, not a symlink-text placeholder. */
+/**
+ * Checks the minimum ELF header fields expected of an AArch64 ELF64 shared object.
+ * This does not establish Android/bionic linker or runtime compatibility.
+ */
 internal object RuntimeBinaryPolicy {
-    private const val ELF_HEADER_BYTES = 20
+    private const val ELF_HEADER_BYTES = 24
     private const val ELF_CLASS_64 = 2
     private const val ELF_DATA_LITTLE_ENDIAN = 1
+    private const val ELF_VERSION_CURRENT = 1
+    private const val ET_DYN = 3
     private const val EM_AARCH64 = 183
 
     fun isArm64Elf64(header: ByteArray): Boolean {
@@ -78,8 +83,16 @@ internal object RuntimeBinaryPolicy {
         ) return false
         if (header[4].toInt() and 0xff != ELF_CLASS_64) return false
         if (header[5].toInt() and 0xff != ELF_DATA_LITTLE_ENDIAN) return false
+        if (header[6].toInt() and 0xff != ELF_VERSION_CURRENT) return false
+
+        val type = (header[16].toInt() and 0xff) or ((header[17].toInt() and 0xff) shl 8)
         val machine = (header[18].toInt() and 0xff) or ((header[19].toInt() and 0xff) shl 8)
-        return machine == EM_AARCH64
+        val version = (header[20].toLong() and 0xffL) or
+            ((header[21].toLong() and 0xffL) shl 8) or
+            ((header[22].toLong() and 0xffL) shl 16) or
+            ((header[23].toLong() and 0xffL) shl 24)
+
+        return type == ET_DYN && machine == EM_AARCH64 && version == ELF_VERSION_CURRENT.toLong()
     }
 
     fun isArm64Elf64(file: File): Boolean {
