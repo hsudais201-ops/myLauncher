@@ -141,54 +141,64 @@ class RuntimeImportPolicyTest {
 
     @Test
     fun recognizesOnlyStructurallyValidArm64Elf64SharedObjectHeaders() {
-        val header = ByteArray(24)
-        header[0] = 0x7f
-        header[1] = 'E'.code.toByte()
-        header[2] = 'L'.code.toByte()
-        header[3] = 'F'.code.toByte()
-        header[4] = 2
-        header[5] = 1
-        header[6] = 1
-        header[16] = 3 // ET_DYN: shared object
-        header[18] = 183.toByte() // EM_AARCH64
-        header[20] = 1 // EV_CURRENT, little-endian 32-bit e_version
+        val header = validArm64Elf64SharedObject()
 
         assertTrue(RuntimeBinaryPolicy.isArm64Elf64(header))
         listOf(
-            header.copyOf(23),
+            header.copyOf(63), // truncated ELF64 header
+            header.copyOf(119), // program-header table extends beyond the file
             header.copyOf().apply { this[4] = 1 },
             header.copyOf().apply { this[5] = 2 },
             header.copyOf().apply { this[6] = 0 },
             header.copyOf().apply { this[16] = 1 }, // ET_REL is not a shared object
             header.copyOf().apply { this[18] = 62 }, // x86-64
-            header.copyOf().apply { this[20] = 2 } // unsupported ELF header version
+            header.copyOf().apply { this[20] = 2 }, // unsupported ELF header version
+            header.copyOf().apply { this[52] = 63 }, // incorrect e_ehsize
+            header.copyOf().apply { this[54] = 55 }, // incorrect e_phentsize
+            header.copyOf().apply { this[56] = 0 }, // no program headers
+            header.copyOf().apply { this[32] = 63 }, // program headers overlap ELF header
+            header.copyOf().apply {
+                for (index in 32..39) this[index] = 0xff.toByte() // overflowing unsigned offset
+            }
         ).forEach { invalidHeader ->
             assertFalse(RuntimeBinaryPolicy.isArm64Elf64(invalidHeader))
         }
     }
 
     @Test
-    fun fileClassifierRejectsTruncatedElfHeader() {
+    fun fileClassifierRejectsTruncatedElfHeaderAndProgramHeaderTable() {
         val directory = Files.createTempDirectory("flame-elf-header").toFile()
         val candidate = File(directory, "libjvm.so")
-        val header = ByteArray(24)
-        header[0] = 0x7f
-        header[1] = 'E'.code.toByte()
-        header[2] = 'L'.code.toByte()
-        header[3] = 'F'.code.toByte()
-        header[4] = 2
-        header[5] = 1
-        header[6] = 1
-        header[16] = 3
-        header[18] = 183.toByte()
-        header[20] = 1
+        val header = validArm64Elf64SharedObject()
         try {
-            candidate.writeBytes(header.copyOf(23))
+            candidate.writeBytes(header.copyOf(63))
             assertFalse(RuntimeBinaryPolicy.isArm64Elf64(candidate))
+
+            candidate.writeBytes(header.copyOf(119))
+            assertFalse(RuntimeBinaryPolicy.isArm64Elf64(candidate))
+
             candidate.writeBytes(header)
             assertTrue(RuntimeBinaryPolicy.isArm64Elf64(candidate))
         } finally {
             directory.deleteRecursively()
         }
     }
+
+    private fun validArm64Elf64SharedObject(): ByteArray = ByteArray(120).apply {
+        this[0] = 0x7f
+        this[1] = 'E'.code.toByte()
+        this[2] = 'L'.code.toByte()
+        this[3] = 'F'.code.toByte()
+        this[4] = 2 // ELFCLASS64
+        this[5] = 1 // ELFDATA2LSB
+        this[6] = 1 // EV_CURRENT
+        this[16] = 3 // ET_DYN
+        this[18] = 183.toByte() // EM_AARCH64
+        this[20] = 1 // e_version = EV_CURRENT
+        this[32] = 64 // e_phoff = end of ELF64 header
+        this[52] = 64 // e_ehsize = sizeof(Elf64_Ehdr)
+        this[54] = 56 // e_phentsize = sizeof(Elf64_Phdr)
+        this[56] = 1 // e_phnum
+    }
+
 }

@@ -69,15 +69,24 @@ internal object RuntimeImportPolicy {
  * This does not establish Android/bionic linker or runtime compatibility.
  */
 internal object RuntimeBinaryPolicy {
-    private const val ELF_HEADER_BYTES = 24
+    private const val ELF64_HEADER_BYTES = 64
+    private const val ELF64_PROGRAM_HEADER_BYTES = 56
     private const val ELF_CLASS_64 = 2
     private const val ELF_DATA_LITTLE_ENDIAN = 1
     private const val ELF_VERSION_CURRENT = 1
     private const val ET_DYN = 3
     private const val EM_AARCH64 = 183
 
-    fun isArm64Elf64(header: ByteArray): Boolean {
-        if (header.size < ELF_HEADER_BYTES) return false
+    /**
+     * Checks the ELF64 header and that its program-header table fits in the file.
+     * This is structural validation only; it does not establish Android/Bionic
+     * linker compatibility or prove that the library can be loaded on Android.
+     */
+    fun isArm64Elf64(header: ByteArray): Boolean =
+        isArm64Elf64(header, header.size.toLong())
+
+    private fun isArm64Elf64(header: ByteArray, fileLength: Long): Boolean {
+        if (header.size < ELF64_HEADER_BYTES || fileLength < ELF64_HEADER_BYTES) return false
         if (header[0] != 0x7f.toByte() || header[1] != 'E'.code.toByte() ||
             header[2] != 'L'.code.toByte() || header[3] != 'F'.code.toByte()
         ) return false
@@ -85,22 +94,56 @@ internal object RuntimeBinaryPolicy {
         if (header[5].toInt() and 0xff != ELF_DATA_LITTLE_ENDIAN) return false
         if (header[6].toInt() and 0xff != ELF_VERSION_CURRENT) return false
 
-        val type = (header[16].toInt() and 0xff) or ((header[17].toInt() and 0xff) shl 8)
-        val machine = (header[18].toInt() and 0xff) or ((header[19].toInt() and 0xff) shl 8)
-        val version = (header[20].toLong() and 0xffL) or
-            ((header[21].toLong() and 0xffL) shl 8) or
-            ((header[22].toLong() and 0xffL) shl 16) or
-            ((header[23].toLong() and 0xffL) shl 24)
+        val type = readUnsignedShort(header, 16)
+        val machine = readUnsignedShort(header, 18)
+        val version = readUnsignedInt(header, 20)
+        val programHeaderOffset = readUnsignedLong(header, 32) ?: return false
+        val headerSize = readUnsignedShort(header, 52)
+        val programHeaderEntrySize = readUnsignedShort(header, 54)
+        val programHeaderCount = readUnsignedShort(header, 56)
 
-        return type == ET_DYN && machine == EM_AARCH64 && version == ELF_VERSION_CURRENT.toLong()
+        if (type != ET_DYN ||
+            machine != EM_AARCH64 ||
+            version != ELF_VERSION_CURRENT.toLong() ||
+            headerSize != ELF64_HEADER_BYTES ||
+            programHeaderEntrySize != ELF64_PROGRAM_HEADER_BYTES ||
+            programHeaderCount == 0
+        ) return false
+
+        val programHeaderTableBytes = programHeaderCount.toLong() * programHeaderEntrySize.toLong()
+        return programHeaderOffset >= ELF64_HEADER_BYTES.toLong() &&
+            programHeaderOffset <= fileLength &&
+            programHeaderTableBytes <= fileLength - programHeaderOffset
+    }
+
+    private fun readUnsignedShort(bytes: ByteArray, offset: Int): Int =
+        (bytes[offset].toInt() and 0xff) or
+            ((bytes[offset + 1].toInt() and 0xff) shl 8)
+
+    private fun readUnsignedInt(bytes: ByteArray, offset: Int): Long =
+        (bytes[offset].toLong() and 0xffL) or
+            ((bytes[offset + 1].toLong() and 0xffL) shl 8) or
+            ((bytes[offset + 2].toLong() and 0xffL) shl 16) or
+            ((bytes[offset + 3].toLong() and 0xffL) shl 24)
+
+    /** Returns null for unsigned ELF offsets that cannot be represented safely. */
+    private fun readUnsignedLong(bytes: ByteArray, offset: Int): Long? {
+        var value = 0L
+        for (index in 7 downTo 0) {
+            val next = bytes[offset + index].toLong() and 0xffL
+            if (value > (Long.MAX_VALUE - next) / 256L) return null
+            value = value * 256L + next
+        }
+        return value
     }
 
     fun isArm64Elf64(file: File): Boolean {
         return try {
-            if (!file.isFile || file.length() < ELF_HEADER_BYTES) {
+            val fileLength = file.length()
+            if (!file.isFile || fileLength < ELF64_HEADER_BYTES) {
                 false
             } else {
-                val header = ByteArray(ELF_HEADER_BYTES)
+                val header = ByteArray(ELF64_HEADER_BYTES)
                 var complete = true
                 file.inputStream().use { input ->
                     var offset = 0
@@ -113,7 +156,7 @@ internal object RuntimeBinaryPolicy {
                         offset += count
                     }
                 }
-                complete && isArm64Elf64(header)
+                complete && isArm64Elf64(header, fileLength)
             }
         } catch (_: Exception) {
             false

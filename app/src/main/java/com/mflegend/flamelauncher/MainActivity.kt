@@ -780,7 +780,7 @@ private fun SettingsScreen(folderUri: String?, error: String?, onChooseFolder: (
                         AndroidJavaRuntimeImporter(context).importFromTree(selectedRuntimeTree, runtime)
                     }
                     runtimeImportMessage =
-                        "Imported Java ${imported.javaMajorVersion} ARM64 runtime (${imported.filesCopied} files, ${imported.bytesCopied / (1024L * 1024L)} MB). It has not been executed."
+                        "Imported Java ${imported.javaMajorVersion} ARM64 runtime candidate (${imported.filesCopied} files, ${imported.bytesCopied / (1024L * 1024L)} MB). Android/Bionic compatibility is not verified; it has not been executed."
                     runtimeRefreshEpoch++
                 } catch (cancelled: CancellationException) {
                     throw cancelled

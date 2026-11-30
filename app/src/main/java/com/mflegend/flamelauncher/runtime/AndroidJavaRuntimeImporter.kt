@@ -19,8 +19,10 @@ import kotlinx.coroutines.ensureActive
 /**
  * Copies a user-selected, already-extracted Java runtime into app-private storage.
  *
- * Import never executes or loads the copied binaries. Only ARM64 Linux/AArch64
- * runtime layouts are accepted for the current initial Android target.
+ * Import never executes or loads the copied binaries. The AArch64 ELF check
+ * is structural only: it does not establish Android/Bionic compatibility.
+ * Desktop Linux binaries remain unverified candidates, never Android-compatible
+ * runtimes merely because their ELF machine type is AArch64.
  */
 class AndroidJavaRuntimeImporter(context: Context) {
     private val resolver = context.contentResolver
@@ -282,7 +284,6 @@ class AndroidJavaRuntimeImporter(context: Context) {
             RuntimeImportPolicy.isContained(home, it) &&
                 !RuntimePathPolicy.isSymbolicLink(it) &&
                 it.isFile &&
-                it.length() >= MINIMUM_ELF_HEADER_BYTES &&
                 RuntimeBinaryPolicy.isArm64Elf64(it)
         }
     }
@@ -302,7 +303,6 @@ class AndroidJavaRuntimeImporter(context: Context) {
         const val STAGING_PREFIX = "~importing-"
         const val MINIMUM_JAVA_MAJOR = 8
         const val MAX_RELEASE_FILE_BYTES = 64L * 1024L
-        const val MINIMUM_ELF_HEADER_BYTES = 24L
         const val COPY_BUFFER_BYTES = 64 * 1024
     }
 }
