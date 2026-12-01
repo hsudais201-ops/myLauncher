@@ -65,8 +65,11 @@ internal object RuntimeImportPolicy {
 }
 
 /**
- * Checks the minimum ELF header fields expected of an AArch64 ELF64 shared object.
- * This does not establish Android/bionic linker or runtime compatibility.
+ * Performs bounded structural checks on an AArch64 ELF64 shared object.
+ *
+ * This rejects malformed program-header tables and out-of-file load segments.
+ * It does not establish Android/Bionic linker compatibility, ABI/API-level
+ * compatibility, or prove that the library can be loaded on Android.
  */
 internal object RuntimeBinaryPolicy {
     private const val ELF64_HEADER_BYTES = 64
@@ -76,28 +79,45 @@ internal object RuntimeBinaryPolicy {
     private const val ELF_VERSION_CURRENT = 1
     private const val ET_DYN = 3
     private const val EM_AARCH64 = 183
+    private const val PT_NULL = 0L
+    private const val PT_LOAD = 1L
+    private const val PT_DYNAMIC = 2L
 
-    /**
-     * Checks the ELF64 header and that its program-header table fits in the file.
-     * This is structural validation only; it does not establish Android/Bionic
-     * linker compatibility or prove that the library can be loaded on Android.
-     */
-    fun isArm64Elf64(header: ByteArray): Boolean =
-        isArm64Elf64(header, header.size.toLong())
+    private data class ProgramHeaderTable(
+        val offset: Long,
+        val count: Int,
+        val byteCount: Int
+    )
 
-    private fun isArm64Elf64(header: ByteArray, fileLength: Long): Boolean {
-        if (header.size < ELF64_HEADER_BYTES || fileLength < ELF64_HEADER_BYTES) return false
+    /** The byte-array overload expects the complete file, not just its ELF header. */
+    fun isArm64Elf64(bytes: ByteArray): Boolean {
+        if (bytes.size < ELF64_HEADER_BYTES) return false
+        val table = readProgramHeaderTable(bytes.copyOfRange(0, ELF64_HEADER_BYTES), bytes.size.toLong())
+            ?: return false
+        if (table.offset > Int.MAX_VALUE.toLong()) return false
+        val start = table.offset.toInt()
+        val end = start + table.byteCount
+        if (end < start || end > bytes.size) return false
+        return hasValidProgramHeaders(
+            bytes.copyOfRange(start, end),
+            table.count,
+            bytes.size.toLong()
+        )
+    }
+
+    private fun readProgramHeaderTable(header: ByteArray, fileLength: Long): ProgramHeaderTable? {
+        if (header.size < ELF64_HEADER_BYTES || fileLength < ELF64_HEADER_BYTES) return null
         if (header[0] != 0x7f.toByte() || header[1] != 'E'.code.toByte() ||
             header[2] != 'L'.code.toByte() || header[3] != 'F'.code.toByte()
-        ) return false
-        if (header[4].toInt() and 0xff != ELF_CLASS_64) return false
-        if (header[5].toInt() and 0xff != ELF_DATA_LITTLE_ENDIAN) return false
-        if (header[6].toInt() and 0xff != ELF_VERSION_CURRENT) return false
+        ) return null
+        if (header[4].toInt() and 0xff != ELF_CLASS_64) return null
+        if (header[5].toInt() and 0xff != ELF_DATA_LITTLE_ENDIAN) return null
+        if (header[6].toInt() and 0xff != ELF_VERSION_CURRENT) return null
 
         val type = readUnsignedShort(header, 16)
         val machine = readUnsignedShort(header, 18)
         val version = readUnsignedInt(header, 20)
-        val programHeaderOffset = readUnsignedLong(header, 32) ?: return false
+        val programHeaderOffset = readUnsignedLong(header, 32) ?: return null
         val headerSize = readUnsignedShort(header, 52)
         val programHeaderEntrySize = readUnsignedShort(header, 54)
         val programHeaderCount = readUnsignedShort(header, 56)
@@ -107,14 +127,69 @@ internal object RuntimeBinaryPolicy {
             version != ELF_VERSION_CURRENT.toLong() ||
             headerSize != ELF64_HEADER_BYTES ||
             programHeaderEntrySize != ELF64_PROGRAM_HEADER_BYTES ||
-            programHeaderCount == 0
-        ) return false
+            programHeaderCount == 0 ||
+            programHeaderCount == 0xffff
+        ) return null
 
-        val programHeaderTableBytes = programHeaderCount.toLong() * programHeaderEntrySize.toLong()
-        return programHeaderOffset >= ELF64_HEADER_BYTES.toLong() &&
-            programHeaderOffset <= fileLength &&
-            programHeaderTableBytes <= fileLength - programHeaderOffset
+        val tableBytes = programHeaderCount * ELF64_PROGRAM_HEADER_BYTES
+        if (programHeaderOffset < ELF64_HEADER_BYTES.toLong() ||
+            programHeaderOffset % 8L != 0L ||
+            programHeaderOffset > fileLength ||
+            tableBytes.toLong() > fileLength - programHeaderOffset
+        ) return null
+
+        return ProgramHeaderTable(programHeaderOffset, programHeaderCount, tableBytes)
     }
+
+    /**
+     * Requires at least one PT_LOAD and one PT_DYNAMIC segment. Every non-empty
+     * file-backed segment must fit inside the file. PT_LOAD alignment and
+     * p_filesz/p_memsz constraints are checked without signed-overflow arithmetic.
+     */
+    private fun hasValidProgramHeaders(
+        table: ByteArray,
+        count: Int,
+        fileLength: Long
+    ): Boolean {
+        if (count <= 0 || table.size != count * ELF64_PROGRAM_HEADER_BYTES) return false
+        var hasLoadSegment = false
+        var hasDynamicSegment = false
+
+        for (index in 0 until count) {
+            val base = index * ELF64_PROGRAM_HEADER_BYTES
+            val type = readUnsignedInt(table, base)
+            if (type == PT_NULL) continue
+
+            val fileOffset = readUnsignedLong(table, base + 8) ?: return false
+            val virtualAddress = readUnsignedLong(table, base + 16) ?: return false
+            val fileSize = readUnsignedLong(table, base + 32) ?: return false
+            val memorySize = readUnsignedLong(table, base + 40) ?: return false
+            val alignment = readUnsignedLong(table, base + 48) ?: return false
+
+            if (fileSize > 0L &&
+                (fileOffset > fileLength || fileSize > fileLength - fileOffset)
+            ) return false
+            if (alignment > 1L && !isPowerOfTwo(alignment)) return false
+
+            when (type) {
+                PT_LOAD -> {
+                    if (fileSize > memorySize) return false
+                    if (alignment > 1L && fileOffset % alignment != virtualAddress % alignment) {
+                        return false
+                    }
+                    hasLoadSegment = true
+                }
+                PT_DYNAMIC -> {
+                    if (fileSize == 0L || fileSize > memorySize) return false
+                    hasDynamicSegment = true
+                }
+            }
+        }
+
+        return hasLoadSegment && hasDynamicSegment
+    }
+
+    private fun isPowerOfTwo(value: Long): Boolean = value > 0L && (value and (value - 1L)) == 0L
 
     private fun readUnsignedShort(bytes: ByteArray, offset: Int): Int =
         (bytes[offset].toInt() and 0xff) or
@@ -126,7 +201,7 @@ internal object RuntimeBinaryPolicy {
             ((bytes[offset + 2].toLong() and 0xffL) shl 16) or
             ((bytes[offset + 3].toLong() and 0xffL) shl 24)
 
-    /** Returns null for unsigned ELF offsets that cannot be represented safely. */
+    /** Returns null for unsigned ELF values that cannot be represented safely. */
     private fun readUnsignedLong(bytes: ByteArray, offset: Int): Long? {
         var value = 0L
         for (index in 7 downTo 0) {
@@ -139,24 +214,19 @@ internal object RuntimeBinaryPolicy {
 
     fun isArm64Elf64(file: File): Boolean {
         return try {
-            val fileLength = file.length()
-            if (!file.isFile || fileLength < ELF64_HEADER_BYTES) {
-                false
-            } else {
+            if (!file.isFile) return false
+            java.io.RandomAccessFile(file, "r").use { input ->
+                val fileLength = input.length()
+                if (fileLength < ELF64_HEADER_BYTES) return false
+
                 val header = ByteArray(ELF64_HEADER_BYTES)
-                var complete = true
-                file.inputStream().use { input ->
-                    var offset = 0
-                    while (offset < header.size) {
-                        val count = input.read(header, offset, header.size - offset)
-                        if (count < 0) {
-                            complete = false
-                            break
-                        }
-                        offset += count
-                    }
-                }
-                complete && isArm64Elf64(header, fileLength)
+                input.readFully(header)
+                val table = readProgramHeaderTable(header, fileLength) ?: return false
+
+                val programHeaders = ByteArray(table.byteCount)
+                input.seek(table.offset)
+                input.readFully(programHeaders)
+                hasValidProgramHeaders(programHeaders, table.count, fileLength)
             }
         } catch (_: Exception) {
             false
