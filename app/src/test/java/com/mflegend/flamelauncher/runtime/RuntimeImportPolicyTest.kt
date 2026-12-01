@@ -140,51 +140,69 @@ class RuntimeImportPolicyTest {
     }
 
     @Test
-    fun recognizesOnlyStructurallyValidArm64Elf64SharedObjectHeaders() {
-        val header = validArm64Elf64SharedObject()
+    fun recognizesOnlyArm64Elf64SharedObjectsWithBoundedLoadAndDynamicSegments() {
+        val bytes = validArm64Elf64SharedObject()
 
-        assertTrue(RuntimeBinaryPolicy.isArm64Elf64(header))
+        assertTrue(RuntimeBinaryPolicy.isArm64Elf64(bytes))
         listOf(
-            header.copyOf(63), // truncated ELF64 header
-            header.copyOf(119), // program-header table extends beyond the file
-            header.copyOf().apply { this[4] = 1 },
-            header.copyOf().apply { this[5] = 2 },
-            header.copyOf().apply { this[6] = 0 },
-            header.copyOf().apply { this[16] = 1 }, // ET_REL is not a shared object
-            header.copyOf().apply { this[18] = 62 }, // x86-64
-            header.copyOf().apply { this[20] = 2 }, // unsupported ELF header version
-            header.copyOf().apply { this[52] = 63 }, // incorrect e_ehsize
-            header.copyOf().apply { this[54] = 55 }, // incorrect e_phentsize
-            header.copyOf().apply { this[56] = 0 }, // no program headers
-            header.copyOf().apply { this[32] = 63 }, // program headers overlap ELF header
-            header.copyOf().apply {
-                for (index in 32..39) this[index] = 0xff.toByte() // overflowing unsigned offset
+            bytes.copyOf(63), // truncated ELF64 header
+            bytes.copyOf(175), // truncated program-header table
+            bytes.copyOf(255), // PT_LOAD extends past the end of the file
+            bytes.copyOf().apply { this[4] = 1 },
+            bytes.copyOf().apply { this[5] = 2 },
+            bytes.copyOf().apply { this[6] = 0 },
+            bytes.copyOf().apply { putU16(16, 1) }, // ET_REL is not a shared object
+            bytes.copyOf().apply { putU16(18, 62) }, // x86-64
+            bytes.copyOf().apply { putU32(20, 2) }, // unsupported ELF header version
+            bytes.copyOf().apply { putU16(52, 63) }, // incorrect e_ehsize
+            bytes.copyOf().apply { putU16(54, 55) }, // incorrect e_phentsize
+            bytes.copyOf().apply { putU16(56, 0) }, // no program headers
+            bytes.copyOf().apply { putU16(56, 0xffff) }, // unsupported extended numbering
+            bytes.copyOf().apply { putU64(32, 65) }, // unaligned program-header table
+            bytes.copyOf().apply { putU64(32, -1L) }, // unsigned offset with high bit set
+            bytes.copyOf().apply { putU32(64, 4) }, // no PT_LOAD segment
+            bytes.copyOf().apply { putU32(120, 4) }, // no PT_DYNAMIC segment
+            bytes.copyOf().apply { putU64(72, 257) }, // PT_LOAD file offset outside file
+            bytes.copyOf().apply { putU64(96, 257) }, // PT_LOAD file size exceeds file
+            bytes.copyOf().apply { putU64(104, 255) }, // p_filesz exceeds p_memsz
+            bytes.copyOf().apply { putU64(112, 3) }, // p_align is not a power of two
+            bytes.copyOf().apply { putU64(80, 1) }, // p_offset/p_vaddr alignment mismatch
+            bytes.copyOf().apply {
+                putU64(128, 250)
+                putU64(152, 16) // PT_DYNAMIC file range extends past EOF
             }
-        ).forEach { invalidHeader ->
-            assertFalse(RuntimeBinaryPolicy.isArm64Elf64(invalidHeader))
+        ).forEach { invalidFile ->
+            assertFalse(RuntimeBinaryPolicy.isArm64Elf64(invalidFile))
         }
     }
 
     @Test
-    fun fileClassifierRejectsTruncatedElfHeaderAndProgramHeaderTable() {
-        val directory = Files.createTempDirectory("flame-elf-header").toFile()
+    fun fileClassifierReadsAndValidatesProgramHeadersAndSegmentBounds() {
+        val directory = Files.createTempDirectory("flame-elf-program-headers").toFile()
         val candidate = File(directory, "libjvm.so")
-        val header = validArm64Elf64SharedObject()
+        val bytes = validArm64Elf64SharedObject()
         try {
-            candidate.writeBytes(header.copyOf(63))
+            candidate.writeBytes(bytes.copyOf(63))
             assertFalse(RuntimeBinaryPolicy.isArm64Elf64(candidate))
 
-            candidate.writeBytes(header.copyOf(119))
+            candidate.writeBytes(bytes.copyOf(175))
             assertFalse(RuntimeBinaryPolicy.isArm64Elf64(candidate))
 
-            candidate.writeBytes(header)
+            candidate.writeBytes(bytes.copyOf(255))
+            assertFalse(RuntimeBinaryPolicy.isArm64Elf64(candidate))
+
+            candidate.writeBytes(bytes)
             assertTrue(RuntimeBinaryPolicy.isArm64Elf64(candidate))
+
+            val invalidSegments = bytes.copyOf().apply { putU64(104, 255) }
+            candidate.writeBytes(invalidSegments)
+            assertFalse(RuntimeBinaryPolicy.isArm64Elf64(candidate))
         } finally {
             directory.deleteRecursively()
         }
     }
 
-    private fun validArm64Elf64SharedObject(): ByteArray = ByteArray(120).apply {
+    private fun validArm64Elf64SharedObject(): ByteArray = ByteArray(256).apply {
         this[0] = 0x7f
         this[1] = 'E'.code.toByte()
         this[2] = 'L'.code.toByte()
@@ -192,13 +210,49 @@ class RuntimeImportPolicyTest {
         this[4] = 2 // ELFCLASS64
         this[5] = 1 // ELFDATA2LSB
         this[6] = 1 // EV_CURRENT
-        this[16] = 3 // ET_DYN
-        this[18] = 183.toByte() // EM_AARCH64
-        this[20] = 1 // e_version = EV_CURRENT
-        this[32] = 64 // e_phoff = end of ELF64 header
-        this[52] = 64 // e_ehsize = sizeof(Elf64_Ehdr)
-        this[54] = 56 // e_phentsize = sizeof(Elf64_Phdr)
-        this[56] = 1 // e_phnum
+        putU16(16, 3) // ET_DYN
+        putU16(18, 183) // EM_AARCH64
+        putU32(20, 1) // e_version = EV_CURRENT
+        putU64(32, 64) // e_phoff
+        putU16(52, 64) // e_ehsize = sizeof(Elf64_Ehdr)
+        putU16(54, 56) // e_phentsize = sizeof(Elf64_Phdr)
+        putU16(56, 2) // e_phnum
+        writeProgramHeader(64, 1, 0, 0, 256, 256, 4096) // PT_LOAD
+        writeProgramHeader(120, 2, 176, 176, 16, 16, 8) // PT_DYNAMIC
+    }
+
+    private fun ByteArray.writeProgramHeader(
+        offset: Int,
+        type: Long,
+        fileOffset: Long,
+        virtualAddress: Long,
+        fileSize: Long,
+        memorySize: Long,
+        alignment: Long
+    ) {
+        putU32(offset, type)
+        putU64(offset + 8, fileOffset)
+        putU64(offset + 16, virtualAddress)
+        putU64(offset + 32, fileSize)
+        putU64(offset + 40, memorySize)
+        putU64(offset + 48, alignment)
+    }
+
+    private fun ByteArray.putU16(offset: Int, value: Int) {
+        this[offset] = (value and 0xff).toByte()
+        this[offset + 1] = ((value ushr 8) and 0xff).toByte()
+    }
+
+    private fun ByteArray.putU32(offset: Int, value: Long) {
+        for (index in 0 until 4) {
+            this[offset + index] = ((value ushr (index * 8)) and 0xffL).toByte()
+        }
+    }
+
+    private fun ByteArray.putU64(offset: Int, value: Long) {
+        for (index in 0 until 8) {
+            this[offset + index] = ((value ushr (index * 8)) and 0xffL).toByte()
+        }
     }
 
 }
