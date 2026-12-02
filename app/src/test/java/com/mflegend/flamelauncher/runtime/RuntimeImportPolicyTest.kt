@@ -177,6 +177,46 @@ class RuntimeImportPolicyTest {
     }
 
     @Test
+    fun requiresDynamicSegmentToBeCoveredByTheSameLoadMapping() {
+        val valid = validArm64Elf64SharedObject()
+        assertTrue(RuntimeBinaryPolicy.isArm64Elf64(valid))
+
+        val dynamicOutsideLoadFileRange = valid.copyOf().apply {
+            putU64(96, 175) // PT_LOAD ends before PT_DYNAMIC begins
+        }
+        assertFalse(RuntimeBinaryPolicy.isArm64Elf64(dynamicOutsideLoadFileRange))
+
+        val dynamicOutsideLoadMemoryRange = valid.copyOf().apply {
+            putU64(136, 280) // PT_DYNAMIC virtual range is outside PT_LOAD
+        }
+        assertFalse(RuntimeBinaryPolicy.isArm64Elf64(dynamicOutsideLoadMemoryRange))
+
+        val inconsistentLoadMapping = valid.copyOf().apply {
+            putU64(136, 184) // file offset delta is 176, virtual delta is 184
+        }
+        assertFalse(RuntimeBinaryPolicy.isArm64Elf64(inconsistentLoadMapping))
+    }
+
+    @Test
+    fun rejectsLoadAndDynamicVirtualAddressRangeOverflow() {
+        val valid = validArm64Elf64SharedObject()
+
+        val overflowingLoadRange = valid.copyOf().apply {
+            putU64(80, 1)
+            putU64(104, Long.MAX_VALUE)
+            putU64(112, 1)
+            putU64(136, 177) // keep the dynamic segment's relative mapping otherwise valid
+        }
+        assertFalse(RuntimeBinaryPolicy.isArm64Elf64(overflowingLoadRange))
+
+        val overflowingDynamicRange = valid.copyOf().apply {
+            putU64(136, Long.MAX_VALUE - 8)
+            putU64(160, 16)
+        }
+        assertFalse(RuntimeBinaryPolicy.isArm64Elf64(overflowingDynamicRange))
+    }
+
+    @Test
     fun fileClassifierReadsAndValidatesProgramHeadersAndSegmentBounds() {
         val directory = Files.createTempDirectory("flame-elf-program-headers").toFile()
         val candidate = File(directory, "libjvm.so")
