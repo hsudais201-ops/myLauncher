@@ -89,6 +89,20 @@ internal object RuntimeBinaryPolicy {
         val byteCount: Int
     )
 
+    private data class LoadSegment(
+        val fileStart: Long,
+        val fileEnd: Long,
+        val virtualStart: Long,
+        val virtualEnd: Long
+    )
+
+    private data class DynamicSegment(
+        val fileStart: Long,
+        val fileEnd: Long,
+        val virtualStart: Long,
+        val virtualEnd: Long
+    )
+
     /** The byte-array overload expects the complete file, not just its ELF header. */
     fun isArm64Elf64(bytes: ByteArray): Boolean {
         if (bytes.size < ELF64_HEADER_BYTES) return false
@@ -142,9 +156,9 @@ internal object RuntimeBinaryPolicy {
     }
 
     /**
-     * Requires at least one PT_LOAD and one PT_DYNAMIC segment. Every non-empty
-     * file-backed segment must fit inside the file. PT_LOAD alignment and
-     * p_filesz/p_memsz constraints are checked without signed-overflow arithmetic.
+     * Requires PT_DYNAMIC to be backed by the same PT_LOAD mapping that contains
+     * it in memory. This rejects detached or inconsistently mapped dynamic tables.
+     * All address-end calculations are checked before addition to avoid wraparound.
      */
     private fun hasValidProgramHeaders(
         table: ByteArray,
@@ -152,8 +166,8 @@ internal object RuntimeBinaryPolicy {
         fileLength: Long
     ): Boolean {
         if (count <= 0 || table.size != count * ELF64_PROGRAM_HEADER_BYTES) return false
-        var hasLoadSegment = false
-        var hasDynamicSegment = false
+        val loadSegments = mutableListOf<LoadSegment>()
+        val dynamicSegments = mutableListOf<DynamicSegment>()
 
         for (index in 0 until count) {
             val base = index * ELF64_PROGRAM_HEADER_BYTES
@@ -174,19 +188,42 @@ internal object RuntimeBinaryPolicy {
             when (type) {
                 PT_LOAD -> {
                     if (fileSize > memorySize) return false
+                    if (virtualAddress > Long.MAX_VALUE - memorySize) return false
                     if (alignment > 1L && fileOffset % alignment != virtualAddress % alignment) {
                         return false
                     }
-                    hasLoadSegment = true
+                    loadSegments += LoadSegment(
+                        fileOffset,
+                        fileOffset + fileSize,
+                        virtualAddress,
+                        virtualAddress + memorySize
+                    )
                 }
                 PT_DYNAMIC -> {
                     if (fileSize == 0L || fileSize > memorySize) return false
-                    hasDynamicSegment = true
+                    if (virtualAddress > Long.MAX_VALUE - memorySize) return false
+                    dynamicSegments += DynamicSegment(
+                        fileOffset,
+                        fileOffset + fileSize,
+                        virtualAddress,
+                        virtualAddress + memorySize
+                    )
                 }
             }
         }
 
-        return hasLoadSegment && hasDynamicSegment
+        if (loadSegments.isEmpty() || dynamicSegments.isEmpty()) return false
+
+        return dynamicSegments.all { dynamic ->
+            loadSegments.any { load ->
+                dynamic.fileStart >= load.fileStart &&
+                    dynamic.fileEnd <= load.fileEnd &&
+                    dynamic.virtualStart >= load.virtualStart &&
+                    dynamic.virtualEnd <= load.virtualEnd &&
+                    dynamic.fileStart - load.fileStart ==
+                    dynamic.virtualStart - load.virtualStart
+            }
+        }
     }
 
     private fun isPowerOfTwo(value: Long): Boolean = value > 0L && (value and (value - 1L)) == 0L
