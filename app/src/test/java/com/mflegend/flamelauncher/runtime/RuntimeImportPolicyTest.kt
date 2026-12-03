@@ -198,6 +198,18 @@ class RuntimeImportPolicyTest {
     }
 
     @Test
+    fun rejectsDynamicSegmentsWithPartialElf64Entries() {
+        val valid = validArm64Elf64SharedObject()
+        assertTrue(RuntimeBinaryPolicy.isArm64Elf64(valid))
+
+        val partialEntry = valid.copyOf().apply { putU64(152, 15) }
+        assertFalse(RuntimeBinaryPolicy.isArm64Elf64(partialEntry))
+
+        val oversizedPartialEntry = valid.copyOf().apply { putU64(152, 17) }
+        assertFalse(RuntimeBinaryPolicy.isArm64Elf64(oversizedPartialEntry))
+    }
+
+    @Test
     fun rejectsLoadAndDynamicVirtualAddressRangeOverflow() {
         val valid = validArm64Elf64SharedObject()
 
