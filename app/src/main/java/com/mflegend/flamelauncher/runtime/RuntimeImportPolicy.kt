@@ -200,7 +200,8 @@ internal object RuntimeBinaryPolicy {
                     )
                 }
                 PT_DYNAMIC -> {
-                    if (fileSize == 0L || fileSize > memorySize) return false
+                    // Elf64_Dyn entries are 16 bytes; a partial entry cannot be parsed safely.
+                    if (fileSize == 0L || fileSize % 16L != 0L || fileSize > memorySize) return false
                     if (virtualAddress > Long.MAX_VALUE - memorySize) return false
                     dynamicSegments += DynamicSegment(
                         fileOffset,
