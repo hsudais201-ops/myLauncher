@@ -61,7 +61,7 @@ class NativeDependencyAssessmentTest {
             ElfDynamicMetadataInspector.Report(
                 soname = null,
                 neededLibraries = emptyList(),
-                rPath = listOf("\\$ORIGIN/lib", "/vendor/lib"),
+                rPath = listOf("\$ORIGIN/lib", "/vendor/lib"),
                 runPath = listOf("../lib"),
                 hasTextRelocations = true
             )
@@ -70,7 +70,7 @@ class NativeDependencyAssessmentTest {
         assertTrue(report.searchPathsRequireReview)
         assertTrue(report.hasUnsafeSearchPaths)
         assertTrue(report.hasTextRelocations)
-        assertEquals(listOf("\\$ORIGIN/lib", "/vendor/lib", "../lib"), report.searchPaths)
+        assertEquals(listOf("\$ORIGIN/lib", "/vendor/lib", "../lib"), report.searchPaths)
         assertTrue(report.warnings.any { it.contains("text relocations") })
     }
 
