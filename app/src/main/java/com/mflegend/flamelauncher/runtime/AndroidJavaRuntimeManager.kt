@@ -26,7 +26,8 @@ class AndroidJavaRuntimeManager(context: Context) {
         val architecture: String,
         val homeDirectory: File,
         val jvmLibrary: File,
-        val matchesProcessAbi: Boolean
+        val matchesProcessAbi: Boolean,
+        val nativeLibraryReport: RuntimeNativeLibraryScanner.Report
     )
 
     data class ScanResult(
@@ -159,7 +160,8 @@ class AndroidJavaRuntimeManager(context: Context) {
                 architecture = normalizedArchitecture,
                 homeDirectory = canonicalHome,
                 jvmLibrary = jvm,
-                matchesProcessAbi = compatible
+                matchesProcessAbi = compatible,
+                nativeLibraryReport = RuntimeNativeLibraryScanner.scan(canonicalHome)
             )
         }
 
