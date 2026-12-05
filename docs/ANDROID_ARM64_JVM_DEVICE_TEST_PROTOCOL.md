@@ -93,3 +93,17 @@ A successful JVM smoke test does not prove renderer or Minecraft compatibility. 
 5. Repeated end-to-end gameplay and crash/thermal/memory checks.
 
 Only after these are reviewed may a production adapter be proposed. Keep the existing Kotlin/Compose app shell and installation pipeline intact.
+
+## 7. Chromebook / ChromeOS test-device qualification
+
+A Chromebook running the Android app through ARC/ARCVM is useful for checking the Compose interface, storage picker, and general Android app behavior. It is **not automatically a valid ARM64 JVM test device**.
+
+Before selecting any Chromebook as the JVM test target, install the same APK and read the Settings diagnostic values:
+- The app process must report **64-bit**.
+- Supported ABIs must include **arm64-v8a**.
+- The imported runtime must be AArch64 ELF64 and match the app process ABI.
+- The Android environment must expose the documented native loading/JNI path required by the candidate runtime.
+
+If the Chromebook reports x86/x86_64 only, or a 32-bit app process, use it only for UI/storage testing. Do not attempt to load an ARM64 runtime there and do not treat a successful UI test as evidence of ARM64 JVM compatibility. A separate ARM64 Android phone or tablet is then required for the JVM milestone.
+
+Record the actual diagnostic output; do not infer the Android container ABI from the Chromebook model or ChromeOS host CPU.
