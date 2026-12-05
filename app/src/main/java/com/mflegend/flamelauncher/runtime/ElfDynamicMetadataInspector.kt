@@ -2,7 +2,6 @@ package com.mflegend.flamelauncher.runtime
 
 import java.io.File
 import java.io.RandomAccessFile
-import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 
