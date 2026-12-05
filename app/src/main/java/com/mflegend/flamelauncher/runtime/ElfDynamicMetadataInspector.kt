@@ -17,10 +17,13 @@ internal object ElfDynamicMetadataInspector {
     data class Report(
         val soname: String?,
         val neededLibraries: List<String>,
-        val hasRPath: Boolean,
-        val hasRunPath: Boolean,
+        val rPath: List<String>,
+        val runPath: List<String>,
         val hasTextRelocations: Boolean
-    )
+    ) {
+        val hasRPath: Boolean get() = rPath.isNotEmpty()
+        val hasRunPath: Boolean get() = runPath.isNotEmpty()
+    }
 
     private const val ELF_HEADER_BYTES = 64
     private const val PROGRAM_HEADER_BYTES = 56
@@ -44,19 +47,11 @@ internal object ElfDynamicMetadataInspector {
     private const val MAX_DYNAMIC_BYTES = 1024L * 1024L
     private const val MAX_STRING_TABLE_BYTES = 16L * 1024L * 1024L
     private const val MAX_NEEDED_LIBRARIES = 256
+    private const val MAX_SEARCH_PATHS = 64
     private const val MAX_STRING_BYTES = 1024
 
-    private data class LoadMapping(
-        val fileOffset: Long,
-        val virtualAddress: Long,
-        val fileSize: Long
-    )
-
-    private data class DynamicMapping(
-        val fileOffset: Long,
-        val virtualAddress: Long,
-        val fileSize: Long
-    )
+    private data class LoadMapping(val fileOffset: Long, val virtualAddress: Long, val fileSize: Long)
+    private data class DynamicMapping(val fileOffset: Long, val virtualAddress: Long, val fileSize: Long)
 
     private interface Source {
         val size: Long
@@ -65,7 +60,6 @@ internal object ElfDynamicMetadataInspector {
 
     private class ByteArraySource(private val bytes: ByteArray) : Source {
         override val size: Long get() = bytes.size.toLong()
-
         override fun read(offset: Long, byteCount: Int): ByteArray? {
             if (offset < 0L || byteCount < 0 || offset > size ||
                 byteCount.toLong() > size - offset || offset > Int.MAX_VALUE
@@ -77,7 +71,6 @@ internal object ElfDynamicMetadataInspector {
 
     private class FileSource(private val file: RandomAccessFile) : Source {
         override val size: Long get() = file.length()
-
         override fun read(offset: Long, byteCount: Int): ByteArray? {
             if (offset < 0L || byteCount < 0 || offset > size ||
                 byteCount.toLong() > size - offset
@@ -94,17 +87,13 @@ internal object ElfDynamicMetadataInspector {
         return inspect(ByteArraySource(bytes))
     }
 
-    fun inspect(file: File): Report? {
-        return try {
-            if (!file.isFile || Files.isSymbolicLink(file.toPath()) ||
-                !RuntimeBinaryPolicy.isArm64Elf64(file)
-            ) return null
-            RandomAccessFile(file, "r").use { input ->
-                inspect(FileSource(input))
-            }
-        } catch (_: Exception) {
-            null
-        }
+    fun inspect(file: File): Report? = try {
+        if (!file.isFile || Files.isSymbolicLink(file.toPath()) ||
+            !RuntimeBinaryPolicy.isArm64Elf64(file)
+        ) return null
+        RandomAccessFile(file, "r").use { inspect(FileSource(it)) }
+    } catch (_: Exception) {
+        null
     }
 
     private fun inspect(source: Source): Report? {
@@ -114,26 +103,24 @@ internal object ElfDynamicMetadataInspector {
             unsignedByte(header[4]) != ELF_CLASS_64 ||
             unsignedByte(header[5]) != ELF_DATA_LITTLE_ENDIAN ||
             unsignedByte(header[6]) != ELF_VERSION_CURRENT ||
-            readU16(header, 16) != ET_DYN ||
-            readU16(header, 18) != EM_AARCH64 ||
+            readU16(header, 16) != ET_DYN || readU16(header, 18) != EM_AARCH64 ||
             readU32(header, 20) != ELF_VERSION_CURRENT.toLong() ||
             readU16(header, 52) != ELF_HEADER_BYTES ||
             readU16(header, 54) != PROGRAM_HEADER_BYTES
         ) return null
 
-        val programHeaderOffset = readU64(header, 32) ?: return null
-        val programHeaderCount = readU16(header, 56)
-        if (programHeaderCount == 0 || programHeaderCount == 0xffff) return null
-        val tableBytes = programHeaderCount * PROGRAM_HEADER_BYTES
-        if (programHeaderOffset < ELF_HEADER_BYTES.toLong() ||
-            programHeaderOffset > source.size ||
-            tableBytes.toLong() > source.size - programHeaderOffset
+        val phoff = readU64(header, 32) ?: return null
+        val phnum = readU16(header, 56)
+        if (phnum == 0 || phnum == 0xffff) return null
+        val tableBytes = phnum * PROGRAM_HEADER_BYTES
+        if (phoff < ELF_HEADER_BYTES.toLong() || phoff > source.size ||
+            tableBytes.toLong() > source.size - phoff
         ) return null
-        val programHeaders = source.read(programHeaderOffset, tableBytes) ?: return null
+        val programHeaders = source.read(phoff, tableBytes) ?: return null
 
         val loads = mutableListOf<LoadMapping>()
         val dynamics = mutableListOf<DynamicMapping>()
-        for (index in 0 until programHeaderCount) {
+        for (index in 0 until phnum) {
             val base = index * PROGRAM_HEADER_BYTES
             when (readU32(programHeaders, base)) {
                 PT_LOAD -> {
@@ -162,24 +149,23 @@ internal object ElfDynamicMetadataInspector {
         if (loads.isEmpty() || dynamics.size != 1) return null
 
         val dynamic = dynamics.single()
-        val backedByLoad = loads.any { load ->
-            dynamic.fileOffset >= load.fileOffset &&
-                dynamic.fileOffset - load.fileOffset <= load.fileSize &&
-                dynamic.fileSize <= load.fileSize - (dynamic.fileOffset - load.fileOffset) &&
-                dynamic.virtualAddress >= load.virtualAddress &&
-                dynamic.virtualAddress - load.virtualAddress ==
-                    dynamic.fileOffset - load.fileOffset
-        }
-        if (!backedByLoad) return null
+        if (!loads.any { load ->
+                dynamic.fileOffset >= load.fileOffset &&
+                    dynamic.fileOffset - load.fileOffset <= load.fileSize &&
+                    dynamic.fileSize <= load.fileSize - (dynamic.fileOffset - load.fileOffset) &&
+                    dynamic.virtualAddress >= load.virtualAddress &&
+                    dynamic.virtualAddress - load.virtualAddress ==
+                        dynamic.fileOffset - load.fileOffset
+            }
+        ) return null
 
         val dynamicBytes = source.read(dynamic.fileOffset, dynamic.fileSize.toInt()) ?: return null
         val neededOffsets = mutableListOf<Long>()
-        val auxiliaryStringOffsets = mutableListOf<Long>()
+        val rPathOffsets = mutableListOf<Long>()
+        val runPathOffsets = mutableListOf<Long>()
         var stringTableAddress: Long? = null
         var stringTableSize: Long? = null
         var sonameOffset: Long? = null
-        var hasRPath = false
-        var hasRunPath = false
         var hasTextRelocations = false
         var terminated = false
 
@@ -208,12 +194,12 @@ internal object ElfDynamicMetadataInspector {
                     sonameOffset = value
                 }
                 DT_RPATH -> {
-                    hasRPath = true
-                    auxiliaryStringOffsets += value
+                    if (rPathOffsets.size >= MAX_SEARCH_PATHS) return null
+                    rPathOffsets += value
                 }
                 DT_RUNPATH -> {
-                    hasRunPath = true
-                    auxiliaryStringOffsets += value
+                    if (runPathOffsets.size >= MAX_SEARCH_PATHS) return null
+                    runPathOffsets += value
                 }
                 DT_TEXTREL -> hasTextRelocations = true
             }
@@ -223,12 +209,12 @@ internal object ElfDynamicMetadataInspector {
         val strtabAddress = stringTableAddress ?: return null
         val strtabSize = stringTableSize ?: return null
         if (strtabSize <= 0L || strtabSize > MAX_STRING_TABLE_BYTES) return null
-
         val candidates = loads.mapNotNull { load ->
             if (strtabAddress < load.virtualAddress) return@mapNotNull null
             val delta = strtabAddress - load.virtualAddress
-            if (delta >= load.fileSize || strtabSize > load.fileSize - delta) return@mapNotNull null
-            if (load.fileOffset > Long.MAX_VALUE - delta) return@mapNotNull null
+            if (delta >= load.fileSize || strtabSize > load.fileSize - delta ||
+                load.fileOffset > Long.MAX_VALUE - delta
+            ) return@mapNotNull null
             load.fileOffset + delta
         }.distinct()
         if (candidates.size != 1) return null
@@ -249,24 +235,17 @@ internal object ElfDynamicMetadataInspector {
         }
 
         val needed = neededOffsets.map { readString(it) ?: return null }
-        if (auxiliaryStringOffsets.any { readString(it) == null }) return null
+        val rPath = rPathOffsets.map { readString(it) ?: return null }
+        val runPath = runPathOffsets.map { readString(it) ?: return null }
         val soname = sonameOffset?.let { readString(it) ?: return null }
-        return Report(
-            soname = soname,
-            neededLibraries = needed,
-            hasRPath = hasRPath,
-            hasRunPath = hasRunPath,
-            hasTextRelocations = hasTextRelocations
-        )
+        return Report(soname, needed, rPath, runPath, hasTextRelocations)
     }
 
     private fun unsignedByte(value: Byte): Int = value.toInt() and 0xff
-
     private fun readU16(bytes: ByteArray, offset: Int): Int =
         unsignedByte(bytes[offset]) or (unsignedByte(bytes[offset + 1]) shl 8)
-
     private fun readU32(bytes: ByteArray, offset: Int): Long =
-        (unsignedByte(bytes[offset]).toLong()) or
+        unsignedByte(bytes[offset]).toLong() or
             (unsignedByte(bytes[offset + 1]).toLong() shl 8) or
             (unsignedByte(bytes[offset + 2]).toLong() shl 16) or
             (unsignedByte(bytes[offset + 3]).toLong() shl 24)
