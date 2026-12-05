@@ -866,6 +866,29 @@ private fun SettingsScreen(folderUri: String?, error: String?, onChooseFolder: (
             } else {
                 Text("No ABI-matched Minecraft Java runtime candidate is installed in Flame Launcher's private runtime storage.", color = Muted, fontSize = 12.sp)
             }
+            val nativeReport = scanResult?.abiMatchedRuntimes?.firstOrNull()?.nativeLibraryReport
+            if (nativeReport != null) {
+                Text("NATIVE LIBRARY INVENTORY", color = Flame, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                Text(
+                    "Shared objects: ${nativeReport.sharedObjectsFound} found · ${nativeReport.inspectedSharedObjects} inspected · ${nativeReport.rejectedSharedObjects} rejected",
+                    color = Muted,
+                    fontSize = 12.sp
+                )
+                val androidCandidates = nativeReport.dependencies.count { it.source == com.mflegend.flamelauncher.runtime.NativeDependencyAssessment.Source.ANDROID_PUBLIC_NDK_CANDIDATE }
+                val javaCandidates = nativeReport.dependencies.count { it.source == com.mflegend.flamelauncher.runtime.NativeDependencyAssessment.Source.JAVA_RUNTIME_CANDIDATE }
+                val unknownDependencies = nativeReport.dependencies.count { it.source == com.mflegend.flamelauncher.runtime.NativeDependencyAssessment.Source.THIRD_PARTY_OR_UNKNOWN }
+                Text(
+                    "Dependency names: $androidCandidates Android public candidates · $javaCandidates Java runtime candidates · $unknownDependencies unknown/vendor",
+                    color = Muted,
+                    fontSize = 12.sp
+                )
+                nativeReport.dependencies.take(8).forEach { dependency ->
+                    Text("${dependency.name} · ${dependency.source.name}", color = Muted, fontSize = 11.sp)
+                }
+                nativeReport.warnings.take(3).forEach { warning ->
+                    Text(warning, color = Color(0xFFFFB36B), fontSize = 11.sp)
+                }
+            }
             Text(
                 "ABI matching is not proof of Android linker or native-library compatibility. The scan does not load or start a JVM; Minecraft launching remains unavailable until a supported Android runtime, native dependencies, and graphics bridge are integrated.",
                 color = Muted,
