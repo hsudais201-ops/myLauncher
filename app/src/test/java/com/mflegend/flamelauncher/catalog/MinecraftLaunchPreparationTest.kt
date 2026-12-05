@@ -1,6 +1,7 @@
 package com.mflegend.flamelauncher.catalog
 
 import com.mflegend.flamelauncher.runtime.AndroidJavaRuntimeManager
+import com.mflegend.flamelauncher.runtime.RuntimeNativeLibraryScanner
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -161,6 +162,17 @@ class MinecraftLaunchPreparationTest {
         assertTrue(error != null)
     }
 
+    private fun emptyNativeReport() = RuntimeNativeLibraryScanner.Report(
+        sharedObjectsFound = 0,
+        inspectedSharedObjects = 0,
+        rejectedSharedObjects = 0,
+        dependencies = emptyList(),
+        searchPaths = emptyList(),
+        hasTextRelocations = false,
+        truncated = false,
+        warnings = emptyList()
+    )
+
     private fun runtime(id: String, major: Int, matchesAbi: Boolean) =
         AndroidJavaRuntimeManager.InstalledRuntime(
             id = id,
@@ -169,6 +181,7 @@ class MinecraftLaunchPreparationTest {
             architecture = "arm64",
             homeDirectory = File("/runtime/$id"),
             jvmLibrary = File("/runtime/$id/lib/server/libjvm.so"),
-            matchesProcessAbi = matchesAbi
+            matchesProcessAbi = matchesAbi,
+            nativeLibraryReport = emptyNativeReport()
         )
 }
