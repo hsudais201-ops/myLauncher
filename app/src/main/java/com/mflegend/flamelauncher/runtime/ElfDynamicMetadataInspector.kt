@@ -87,13 +87,18 @@ internal object ElfDynamicMetadataInspector {
         return inspect(ByteArraySource(bytes))
     }
 
-    fun inspect(file: File): Report? = try {
-        if (!file.isFile || Files.isSymbolicLink(file.toPath()) ||
-            !RuntimeBinaryPolicy.isArm64Elf64(file)
-        ) return null
-        RandomAccessFile(file, "r").use { inspect(FileSource(it)) }
-    } catch (_: Exception) {
-        null
+    fun inspect(file: File): Report? {
+        return try {
+            if (!file.isFile || Files.isSymbolicLink(file.toPath()) ||
+                !RuntimeBinaryPolicy.isArm64Elf64(file)
+            ) {
+                null
+            } else {
+                RandomAccessFile(file, "r").use { inspect(FileSource(it)) }
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun inspect(source: Source): Report? {
