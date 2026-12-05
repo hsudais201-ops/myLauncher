@@ -62,7 +62,7 @@ class JavaRuntimeMetadataTest {
 
     @Test fun arm64CandidateRequires64BitProcessAndAdvertisedDeviceAbi() {
         assertTrue(JavaRuntimeMetadata.isPotentialArm64RuntimeCandidate("arm64", true, listOf("arm64-v8a")))
-        assertFalse(JavaRuntimeMetadata.matchesInitialArm64Process("arm64", false, listOf("arm64-v8a")))
+        assertFalse(JavaRuntimeMetadata.isPotentialArm64RuntimeCandidate("arm64", false, listOf("arm64-v8a")))
         assertFalse(JavaRuntimeMetadata.matchesInitialArm64Process("arm64", true, listOf("armeabi-v7a")))
         assertFalse(JavaRuntimeMetadata.matchesInitialArm64Process("x86_64", true, listOf("arm64-v8a")))
     }
