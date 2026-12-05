@@ -36,6 +36,16 @@ class JavaRuntimeSelectionPolicyTest {
             architecture = "arm64",
             homeDirectory = File("/runtime/$id"),
             jvmLibrary = File("/runtime/$id/lib/server/libjvm.so"),
-            matchesProcessAbi = matchesAbi
+            matchesProcessAbi = matchesAbi,
+            nativeLibraryReport = RuntimeNativeLibraryScanner.Report(
+                sharedObjectsFound = 0,
+                inspectedSharedObjects = 0,
+                rejectedSharedObjects = 0,
+                dependencies = emptyList(),
+                searchPaths = emptyList(),
+                hasTextRelocations = false,
+                truncated = false,
+                warnings = emptyList()
+            )
         )
 }
