@@ -7,7 +7,7 @@ package com.mflegend.flamelauncher.runtime
  * candidate: availability depends on the device API level and linker namespace.
  * No classification proves that a dependency can be loaded.
  */
-internal object NativeDependencyAssessment {
+object NativeDependencyAssessment {
     enum class Source {
         ANDROID_PUBLIC_NDK_CANDIDATE,
         JAVA_RUNTIME_CANDIDATE,
@@ -54,42 +54,19 @@ internal object NativeDependencyAssessment {
     }
 
     private val androidPublicNdkCandidates = setOf(
-        "libaaudio.so",
-        "libamidi.so",
-        "libandroid.so",
-        "libbinder_ndk.so",
-        "libcamera2ndk.so",
-        "libc.so",
-        "libdl.so",
-        "libEGL.so",
-        "libGLESv1_CM.so",
-        "libGLESv2.so",
-        "libGLESv3.so",
-        "libjnigraphics.so",
-        "liblog.so",
-        "libm.so",
-        "libmediandk.so",
-        "libnativewindow.so",
-        "libneuralnetworks.so",
-        "libOpenSLES.so",
-        "libsync.so",
-        "libvulkan.so",
-        "libz.so"
+        "libaaudio.so", "libamidi.so", "libandroid.so", "libbinder_ndk.so",
+        "libcamera2ndk.so", "libc.so", "libdl.so", "libEGL.so", "libGLESv1_CM.so",
+        "libGLESv2.so", "libGLESv3.so", "libjnigraphics.so", "liblog.so", "libm.so",
+        "libmediandk.so", "libnativewindow.so", "libneuralnetworks.so", "libOpenSLES.so",
+        "libsync.so", "libvulkan.so", "libz.so"
     )
 
     private val javaRuntimeCandidates = setOf(
-        "libawt.so",
-        "libfontmanager.so",
-        "libjava.so",
-        "libjli.so",
-        "libjvm.so",
-        "libnet.so",
-        "libnio.so",
-        "libverify.so",
-        "libzip.so"
+        "libawt.so", "libfontmanager.so", "libjava.so", "libjli.so", "libjvm.so",
+        "libnet.so", "libnio.so", "libverify.so", "libzip.so"
     )
 
-    fun assess(report: ElfDynamicMetadataInspector.Report): Report {
+    internal fun assess(report: ElfDynamicMetadataInspector.Report): Report {
         val dependencies = report.neededLibraries.distinct().map { name ->
             val source = when {
                 name in androidPublicNdkCandidates -> Source.ANDROID_PUBLIC_NDK_CANDIDATE
@@ -110,6 +87,6 @@ internal object NativeDependencyAssessment {
 
     private fun isUnsafeSearchPath(path: String): Boolean {
         if (path.isBlank() || path.startsWith("/")) return true
-        return path.split('/', '\\').any { it == ".." }
+        return path.split('/', '\\\\').any { it == ".." }
     }
 }
