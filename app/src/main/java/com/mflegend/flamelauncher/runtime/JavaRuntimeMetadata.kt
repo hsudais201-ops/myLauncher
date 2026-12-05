@@ -42,7 +42,8 @@ internal object JavaRuntimeMetadata {
         else -> architecture.trim().lowercase()
     }
 
-    fun matchesInitialArm64Process(
+    /** Preliminary candidate filter only; this does not identify the app process ABI. */
+    fun isPotentialArm64RuntimeCandidate(
         architecture: String,
         is64BitProcess: Boolean,
         supportedAbis: List<String>
