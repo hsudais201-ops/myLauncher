@@ -35,7 +35,7 @@ class AndroidJavaRuntimeManager(context: Context) {
         val warnings: List<String>
     ) {
         val potentialArm64Candidates: List<InstalledRuntime>
-            get() = runtimes.filter { it.matchesProcessAbi }
+            get() = runtimes.filter { it.isPotentialArm64Candidate }
     }
 
     fun scan(environment: AndroidRuntimeEnvironment): ScanResult = try {
@@ -160,12 +160,12 @@ class AndroidJavaRuntimeManager(context: Context) {
                 architecture = normalizedArchitecture,
                 homeDirectory = canonicalHome,
                 jvmLibrary = jvm,
-                matchesProcessAbi = compatible,
+                isPotentialArm64Candidate = potentialCandidate,
                 nativeLibraryReport = RuntimeNativeLibraryScanner.scan(canonicalHome)
             )
         }
 
-        return ScanResult(runtimes.sortedWith(compareByDescending<InstalledRuntime> { it.matchesProcessAbi }
+        return ScanResult(runtimes.sortedWith(compareByDescending<InstalledRuntime> { it.isPotentialArm64Candidate }
             .thenByDescending { it.javaMajorVersion }), warnings)
     }
 
