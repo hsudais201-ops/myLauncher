@@ -26,7 +26,7 @@ class AndroidJavaRuntimeManager(context: Context) {
         val architecture: String,
         val homeDirectory: File,
         val jvmLibrary: File,
-        val matchesProcessAbi: Boolean,
+        val isPotentialArm64Candidate: Boolean,
         val nativeLibraryReport: RuntimeNativeLibraryScanner.Report
     )
 
@@ -34,7 +34,7 @@ class AndroidJavaRuntimeManager(context: Context) {
         val runtimes: List<InstalledRuntime>,
         val warnings: List<String>
     ) {
-        val abiMatchedRuntimes: List<InstalledRuntime>
+        val potentialArm64Candidates: List<InstalledRuntime>
             get() = runtimes.filter { it.matchesProcessAbi }
     }
 
@@ -148,7 +148,7 @@ class AndroidJavaRuntimeManager(context: Context) {
                 continue
             }
 
-            val compatible = JavaRuntimeMetadata.matchesInitialArm64Process(
+            val potentialCandidate = JavaRuntimeMetadata.isPotentialArm64RuntimeCandidate(
                 normalizedArchitecture,
                 environment.is64BitProcess,
                 environment.supportedAbis
