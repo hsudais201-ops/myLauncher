@@ -87,6 +87,6 @@ object NativeDependencyAssessment {
 
     private fun isUnsafeSearchPath(path: String): Boolean {
         if (path.isBlank() || path.startsWith("/")) return true
-        return path.split('/', '\\\\').any { it == ".." }
+        return path.split('/', '\\').any { it == ".." }
     }
 }
