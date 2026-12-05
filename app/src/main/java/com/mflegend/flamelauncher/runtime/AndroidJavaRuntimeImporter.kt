@@ -80,13 +80,13 @@ class AndroidJavaRuntimeImporter(context: Context) {
                 ?: error("The Java runtime release file does not declare OS_ARCH.")
             val architecture = JavaRuntimeMetadata.normalizeArchitecture(declaredArchitecture)
             require(
-                JavaRuntimeMetadata.matchesInitialArm64Process(
+                JavaRuntimeMetadata.isPotentialArm64RuntimeCandidate(
                     architecture,
                     environment.is64BitProcess,
                     environment.supportedAbis
                 )
             ) {
-                "This runtime is not an ARM64 build matching the current Android app process."
+                "This runtime did not pass the preliminary ARM64 device/process checks."
             }
 
             val jvmLibrary = findJvmLibrary(staging)
