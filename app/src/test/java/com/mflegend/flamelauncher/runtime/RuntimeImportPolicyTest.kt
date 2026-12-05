@@ -177,6 +177,20 @@ class RuntimeImportPolicyTest {
     }
 
     @Test
+    fun rejectsZeroLengthProgramSegmentsWhoseOffsetsAreBeyondEndOfFile() {
+        val valid = validArm64Elf64SharedObject().copyOf(312).apply {
+            putU16(56, 3)
+            writeProgramHeader(176, 4, 313, 0, 0, 0, 1) // PT_NOTE, empty but beyond EOF
+        }
+        assertFalse(RuntimeBinaryPolicy.isArm64Elf64(valid))
+
+        val inBoundsEmptySegment = valid.copyOf().apply {
+            putU64(184, 312)
+        }
+        assertTrue(RuntimeBinaryPolicy.isArm64Elf64(inBoundsEmptySegment))
+    }
+
+    @Test
     fun requiresDynamicSegmentToBeCoveredByTheSameLoadMapping() {
         val valid = validArm64Elf64SharedObject()
         assertTrue(RuntimeBinaryPolicy.isArm64Elf64(valid))
