@@ -12,6 +12,16 @@
 - The ELF inspector and bounded runtime scanner inventory native dependencies without loading or executing them.
 - This is not evidence that a JVM can start on Android or that Minecraft can run. The Play readiness gate remains disabled until every required runtime, renderer, input/audio, lifecycle, account/entitlement, and physical-device check passes.
 
+## Verified project baseline (2026-12-05)
+
+- GitHub Actions run [#535](https://github.com/hsudais201-ops/myLauncher/actions/runs/47535685895) completed successfully for commit `ef07b0a49cd1aa5a0a3aba89208735d0c10c21ab`; Android build/unit tests, frontend build, and Rust check all passed.
+- The Android debug APK build in [run #534](https://github.com/hsudais201-ops/myLauncher/actions/runs/47535505647) also passed; the subsequent #535 run validates the Chromebook test-qualification documentation update.
+- The physical-device test protocol is documented in [ANDROID_ARM64_JVM_DEVICE_TEST_PROTOCOL.md](ANDROID_ARM64_JVM_DEVICE_TEST_PROTOCOL.md), including a check that a Chromebook's actual Android app process ABI is ARM64/64-bit before it is considered for JVM testing.
+- The Android runtime importer accepts user-supplied extracted ARM64 Java runtimes into app-private storage.
+- The ELF inspector and bounded runtime scanner inventory native dependencies without loading or executing them.
+- **Current blocker:** no exact JRE artifact has passed provenance, dependency, and redistribution review, and no physical-device JVM smoke test has been run. Therefore no real JVM loading adapter has been implemented or validated.
+- CI success proves repository build/tests only. It is not evidence that a JVM can start on Android or that Minecraft can run. The Play readiness gate remains disabled until every required runtime, renderer, input/audio, lifecycle, account/entitlement, and physical-device check passes.
+
 ## Upstream evidence
 
 The [Amethyst Android README](https://github.com/AngelAuraMC/Amethyst-Android/blob/v3_openjdk/README.md) documents Android OpenJDK 8, 17, and 21 ports for ARM64, as well as an Android game surface, OpenGL, OpenAL, and native input. It describes consuming prebuilt JRE artifacts from CI or building the runtime separately. This makes it a useful engineering reference, not an automatically approved dependency.
