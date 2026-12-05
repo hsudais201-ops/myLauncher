@@ -870,9 +870,9 @@ private fun SettingsScreen(folderUri: String?, error: String?, onChooseFolder: (
             Text("Available processor cores: ${runtime.processorCount}", color = Muted, fontSize = 12.sp)
             if (scanResult == null) {
                 Text("Checking app-private Java runtime storage…", color = Muted, fontSize = 12.sp)
-            } else if (scanResult.abiMatchedRuntimes.isNotEmpty()) {
+            } else if (scanResult.potentialArm64Candidates.isNotEmpty()) {
                 Text(
-                    "ABI-matched runtime candidates found: ${scanResult.abiMatchedRuntimes.joinToString { "Java ${it.javaMajorVersion} (${it.id})" }}",
+                    "Potential ARM64 runtime candidates found: ${scanResult.potentialArm64Candidates.joinToString { "Java ${it.javaMajorVersion} (${it.id})" }}",
                     color = Color(0xFF8DD9A8),
                     fontSize = 12.sp
                 )
@@ -881,7 +881,7 @@ private fun SettingsScreen(folderUri: String?, error: String?, onChooseFolder: (
             } else {
                 Text("No potential ARM64 Minecraft Java runtime candidate is installed in Flame Launcher's private runtime storage.", color = Muted, fontSize = 12.sp)
             }
-            val nativeReport = scanResult?.abiMatchedRuntimes?.firstOrNull()?.nativeLibraryReport
+            val nativeReport = scanResult?.potentialArm64Candidates?.firstOrNull()?.nativeLibraryReport
             if (nativeReport != null) {
                 Text("NATIVE LIBRARY INVENTORY", color = Flame, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
                 Text(
