@@ -550,7 +550,7 @@ private fun VersionsScreen(folderUri: String?) {
                                                     val javaRequirement = result.launchMetadata.requiredJavaMajorVersion?.let { "Java $it" } ?: "Java requirement not declared in metadata"
                                                     val runtimeCandidateMessage = withContext(Dispatchers.IO) {
                                                         val environment = AndroidRuntimeEnvironment.inspect(context)
-                                                        val candidates = AndroidJavaRuntimeManager(context).scan(environment).abiMatchedRuntimes
+                                                        val candidates = AndroidJavaRuntimeManager(context).scan(environment).potentialArm64Candidates
                                                         val requiredMajor = result.launchMetadata.requiredJavaMajorVersion
                                                         val candidate = JavaRuntimeSelectionPolicy.findExactMajor(requiredMajor, candidates)
                                                         when {
@@ -857,13 +857,13 @@ private fun SettingsScreen(folderUri: String?, error: String?, onChooseFolder: (
                 Text("Refresh device diagnostics")
             }
             Text(
-                if (runtime.supportsInitialArm64Runtime) "ARM64 device capability detected" else "Initial ARM64 target not confirmed",
+                if (runtime.supportsInitialArm64Runtime) "64-bit process; device advertises ARM64" else "64-bit ARM64 target not confirmed",
                 color = if (runtime.supportsInitialArm64Runtime) Color(0xFF8DD9A8) else Color(0xFFFFB36B),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Text("Android API: ${runtime.androidApiLevel}", color = Muted, fontSize = 12.sp)
-            Text("Primary ABI: ${runtime.primaryAbi ?: "Unknown"}", color = Muted, fontSize = 12.sp)
+            Text("Device primary ABI: ${runtime.primaryAbi ?: "Unknown"}", color = Muted, fontSize = 12.sp)
             Text("Supported ABIs: ${runtime.supportedAbis.joinToString().ifBlank { "Unknown" }}", color = Muted, fontSize = 12.sp)
             Text("App process: ${if (runtime.is64BitProcess) "64-bit" else "32-bit"}", color = Muted, fontSize = 12.sp)
             Text("App heap limit: ${runtime.maxHeapMb} MB · Device memory class: ${runtime.memoryClassMb?.let { "$it MB" } ?: "Unknown"}", color = Muted, fontSize = 12.sp)
@@ -877,9 +877,9 @@ private fun SettingsScreen(folderUri: String?, error: String?, onChooseFolder: (
                     fontSize = 12.sp
                 )
             } else if (scanResult.runtimes.isNotEmpty()) {
-                Text("Java runtime candidates were found, but none match this app process ABI.", color = Color(0xFFFFB36B), fontSize = 12.sp)
+                Text("Java runtime candidates were found, but none passed the preliminary ARM64 device/process checks.", color = Color(0xFFFFB36B), fontSize = 12.sp)
             } else {
-                Text("No ABI-matched Minecraft Java runtime candidate is installed in Flame Launcher's private runtime storage.", color = Muted, fontSize = 12.sp)
+                Text("No potential ARM64 Minecraft Java runtime candidate is installed in Flame Launcher's private runtime storage.", color = Muted, fontSize = 12.sp)
             }
             val nativeReport = scanResult?.abiMatchedRuntimes?.firstOrNull()?.nativeLibraryReport
             if (nativeReport != null) {
@@ -905,7 +905,7 @@ private fun SettingsScreen(folderUri: String?, error: String?, onChooseFolder: (
                 }
             }
             Text(
-                "ABI matching is not proof of Android linker or native-library compatibility. The scan does not load or start a JVM; Minecraft launching remains unavailable until a supported Android runtime, native dependencies, and graphics bridge are integrated.",
+                "Device ABI support and process bitness are only preliminary checks, not proof of the app process ABI or Android linker/native-library compatibility. The scan does not load or start a JVM; Minecraft launching remains unavailable until a supported Android runtime, native dependencies, and graphics bridge are integrated.",
                 color = Muted,
                 fontSize = 12.sp
             )
