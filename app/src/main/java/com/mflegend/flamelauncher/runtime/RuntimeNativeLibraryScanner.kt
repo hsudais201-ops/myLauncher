@@ -14,7 +14,7 @@ import java.nio.file.attribute.BasicFileAttributes
  * are counted as uninspected; a successful scan is not proof of Android linker
  * compatibility and must never be used as a launch authorization.
  */
-internal object RuntimeNativeLibraryScanner {
+object RuntimeNativeLibraryScanner {
     data class Report(
         val sharedObjectsFound: Int,
         val inspectedSharedObjects: Int,
