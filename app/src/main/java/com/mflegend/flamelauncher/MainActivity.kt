@@ -748,16 +748,21 @@ private fun SettingsScreen(folderUri: String?, error: String?, onChooseFolder: (
     var hasPersistedFolderAccess by remember(folderUri) {
         mutableStateOf(checkPersistedFolderAccess())
     }
+    var runtime by remember {
+        mutableStateOf(AndroidRuntimeEnvironment.inspect(context))
+    }
     DisposableEffect(lifecycleOwner, folderUri) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasPersistedFolderAccess = checkPersistedFolderAccess()
+                // Chromebook ARC/ARCVM details can change after the app resumes.
+                // Refresh process ABI and memory diagnostics before runtime scanning.
+                runtime = AndroidRuntimeEnvironment.inspect(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val runtime = remember { AndroidRuntimeEnvironment.inspect(context) }
     val scope = rememberCoroutineScope()
     var runtimeRefreshEpoch by remember { mutableIntStateOf(0) }
     var runtimeImporting by remember { mutableStateOf(false) }
