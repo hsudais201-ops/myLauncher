@@ -846,6 +846,16 @@ private fun SettingsScreen(folderUri: String?, error: String?, onChooseFolder: (
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("JAVA RUNTIME READINESS", color = Flame, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            OutlinedButton(
+                onClick = {
+                    runtime = AndroidRuntimeEnvironment.inspect(context)
+                    runtimeRefreshEpoch++
+                },
+                enabled = !runtimeImporting,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Refresh device diagnostics")
+            }
             Text(
                 if (runtime.supportsInitialArm64Runtime) "ARM64 device capability detected" else "Initial ARM64 target not confirmed",
                 color = if (runtime.supportsInitialArm64Runtime) Color(0xFF8DD9A8) else Color(0xFFFFB36B),
