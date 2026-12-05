@@ -180,9 +180,10 @@ internal object RuntimeBinaryPolicy {
             val memorySize = readUnsignedLong(table, base + 40) ?: return false
             val alignment = readUnsignedLong(table, base + 48) ?: return false
 
-            if (fileSize > 0L &&
-                (fileOffset > fileLength || fileSize > fileLength - fileOffset)
-            ) return false
+            // Even an empty segment must not advertise an offset beyond EOF.
+            // Checking this unconditionally also avoids accepting malformed zero-length
+            // metadata segments whose offsets cannot refer to this file.
+            if (fileOffset > fileLength || fileSize > fileLength - fileOffset) return false
             if (alignment > 1L && !isPowerOfTwo(alignment)) return false
 
             when (type) {
