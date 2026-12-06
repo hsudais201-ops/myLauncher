@@ -29,6 +29,27 @@ class RuntimeNativeLibraryScannerTest {
     }
 
     @Test
+    fun reportsExplicitX86_64ScanArchitectureWithoutChangingDefault() {
+        val root = Files.createTempDirectory("flame-native-x86-scan").toFile()
+        try {
+            File(root, "lib").mkdir()
+            File(root, "lib/libbad.so").writeBytes(byteArrayOf(0x7f, 0x45, 0x4c, 0x46))
+
+            val defaultReport = RuntimeNativeLibraryScanner.scan(root)
+            val x86Report = RuntimeNativeLibraryScanner.scan(
+                root,
+                ElfDynamicMetadataInspector.Architecture.X86_64
+            )
+
+            assertEquals(ElfDynamicMetadataInspector.Architecture.ARM64, defaultReport.architecture)
+            assertEquals(ElfDynamicMetadataInspector.Architecture.X86_64, x86Report.architecture)
+            assertTrue(x86Report.warnings.any { it.contains("X86_64 ELF64") })
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun doesNotFollowSymbolicLinks() {
         val root = Files.createTempDirectory("flame-native-scan-root").toFile()
         val outside = Files.createTempDirectory("flame-native-scan-outside").toFile()
