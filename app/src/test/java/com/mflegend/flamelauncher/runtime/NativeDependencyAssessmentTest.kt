@@ -28,6 +28,35 @@ class NativeDependencyAssessmentTest {
     }
 
     @Test
+    fun x86_64DoesNotAssumeArm64NdkCandidateNamesAreAvailable() {
+        val report = NativeDependencyAssessment.assess(
+            ElfDynamicMetadataInspector.Report(
+                soname = null,
+                neededLibraries = listOf("libc.so", "liblog.so", "libjvm.so"),
+                rPath = emptyList(),
+                runPath = emptyList(),
+                hasTextRelocations = false
+            ),
+            ElfDynamicMetadataInspector.Architecture.X86_64
+        )
+
+        assertEquals(ElfDynamicMetadataInspector.Architecture.X86_64, report.architecture)
+        assertEquals(
+            NativeDependencyAssessment.Source.THIRD_PARTY_OR_UNKNOWN,
+            report.dependencies[0].source
+        )
+        assertEquals(
+            NativeDependencyAssessment.Source.THIRD_PARTY_OR_UNKNOWN,
+            report.dependencies[1].source
+        )
+        assertEquals(
+            NativeDependencyAssessment.Source.JAVA_RUNTIME_CANDIDATE,
+            report.dependencies[2].source
+        )
+        assertTrue(report.warnings.any { it.contains("not ABI/API verified") })
+    }
+
+    @Test
     fun separatesJavaRuntimeAndUnknownDependencies() {
         val report = NativeDependencyAssessment.assess(
             ElfDynamicMetadataInspector.Report(
