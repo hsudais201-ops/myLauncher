@@ -181,7 +181,7 @@ class MinecraftLaunchPreparationTest {
             architecture = "arm64",
             homeDirectory = File("/runtime/$id"),
             jvmLibrary = File("/runtime/$id/lib/server/libjvm.so"),
-            matchesProcessAbi = matchesAbi,
+            isPotentialArm64Candidate = matchesAbi,
             nativeLibraryReport = emptyNativeReport()
         )
 }
