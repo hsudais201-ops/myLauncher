@@ -32,6 +32,12 @@ internal object ElfDynamicMetadataInspector {
     private const val ELF_VERSION_CURRENT = 1
     private const val ET_DYN = 3
     private const val EM_AARCH64 = 183
+    private const val EM_X86_64 = 62
+
+    enum class Architecture(val elfMachine: Int) {
+        ARM64(EM_AARCH64),
+        X86_64(EM_X86_64)
+    }
     private const val PT_LOAD = 1L
     private const val PT_DYNAMIC = 2L
 
@@ -82,33 +88,45 @@ internal object ElfDynamicMetadataInspector {
         }
     }
 
-    fun inspect(bytes: ByteArray): Report? {
-        if (!RuntimeBinaryPolicy.isArm64Elf64(bytes)) return null
-        return inspect(ByteArraySource(bytes))
+    /** Backwards-compatible default: inspect ARM64 runtime binaries. */
+    fun inspect(bytes: ByteArray): Report? = inspect(bytes, Architecture.ARM64)
+
+    fun inspect(bytes: ByteArray, architecture: Architecture): Report? {
+        val structurallyValid = when (architecture) {
+            Architecture.ARM64 -> RuntimeBinaryPolicy.isArm64Elf64(bytes)
+            Architecture.X86_64 -> RuntimeBinaryPolicy.isX86_64Elf64(bytes)
+        }
+        if (!structurallyValid) return null
+        return inspect(ByteArraySource(bytes), architecture)
     }
 
-    fun inspect(file: File): Report? {
+    /** Backwards-compatible default: inspect ARM64 runtime binaries. */
+    fun inspect(file: File): Report? = inspect(file, Architecture.ARM64)
+
+    fun inspect(file: File, architecture: Architecture): Report? {
         return try {
-            if (!file.isFile || Files.isSymbolicLink(file.toPath()) ||
-                !RuntimeBinaryPolicy.isArm64Elf64(file)
-            ) {
+            val structurallyValid = when (architecture) {
+                Architecture.ARM64 -> RuntimeBinaryPolicy.isArm64Elf64(file)
+                Architecture.X86_64 -> RuntimeBinaryPolicy.isX86_64Elf64(file)
+            }
+            if (!file.isFile || Files.isSymbolicLink(file.toPath()) || !structurallyValid) {
                 null
             } else {
-                RandomAccessFile(file, "r").use { inspect(FileSource(it)) }
+                RandomAccessFile(file, "r").use { inspect(FileSource(it), architecture) }
             }
         } catch (_: Exception) {
             null
         }
     }
 
-    private fun inspect(source: Source): Report? {
+    private fun inspect(source: Source, architecture: Architecture): Report? {
         val header = source.read(0L, ELF_HEADER_BYTES) ?: return null
         if (header[0] != 0x7f.toByte() || header[1] != 'E'.code.toByte() ||
             header[2] != 'L'.code.toByte() || header[3] != 'F'.code.toByte() ||
             unsignedByte(header[4]) != ELF_CLASS_64 ||
             unsignedByte(header[5]) != ELF_DATA_LITTLE_ENDIAN ||
             unsignedByte(header[6]) != ELF_VERSION_CURRENT ||
-            readU16(header, 16) != ET_DYN || readU16(header, 18) != EM_AARCH64 ||
+            readU16(header, 16) != ET_DYN || readU16(header, 18) != architecture.elfMachine ||
             readU32(header, 20) != ELF_VERSION_CURRENT.toLong() ||
             readU16(header, 52) != ELF_HEADER_BYTES ||
             readU16(header, 54) != PROGRAM_HEADER_BYTES
