@@ -49,6 +49,7 @@ object RuntimeNativeLibraryScanner {
         var hasTextRelocations = false
         val dependencies = linkedMapOf<String, NativeDependencyAssessment.Dependency>()
         val searchPaths = linkedSetOf<String>()
+        val assessmentWarnings = linkedSetOf<String>()
 
         val visitor = object : SimpleFileVisitor<java.nio.file.Path>() {
             override fun preVisitDirectory(
@@ -94,6 +95,7 @@ object RuntimeNativeLibraryScanner {
                 val assessment = NativeDependencyAssessment.assess(metadata, architecture)
                 assessment.dependencies.forEach { dependencies.putIfAbsent(it.name, it) }
                 searchPaths += assessment.searchPaths
+                assessmentWarnings += assessment.warnings
                 hasTextRelocations = hasTextRelocations || assessment.hasTextRelocations
                 return FileVisitResult.CONTINUE
             }
@@ -113,6 +115,7 @@ object RuntimeNativeLibraryScanner {
         }
 
         val warnings = buildList {
+            addAll(assessmentWarnings)
             if (rejected > 0) add("$rejected shared object file(s) were not valid ${architecture.name} ELF64 metadata inputs.")
             if (truncated) add("Runtime scan stopped at the safety limit of $MAX_ENTRIES entries.")
             if (traversalFailed) add("Some runtime paths could not be inspected; this report is incomplete.")
