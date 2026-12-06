@@ -67,6 +67,13 @@ class JavaRuntimeMetadataTest {
         assertFalse(JavaRuntimeMetadata.isPotentialArm64RuntimeCandidate("x86_64", true, listOf("arm64-v8a")))
     }
 
+    @Test fun x86_64CandidateRequires64BitProcessAndAdvertisedDeviceAbi() {
+        assertTrue(JavaRuntimeMetadata.isPotentialX86_64RuntimeCandidate("x86_64", true, listOf("x86_64")))
+        assertFalse(JavaRuntimeMetadata.isPotentialX86_64RuntimeCandidate("x86_64", false, listOf("x86_64")))
+        assertFalse(JavaRuntimeMetadata.isPotentialX86_64RuntimeCandidate("x86_64", true, listOf("x86")))
+        assertFalse(JavaRuntimeMetadata.isPotentialX86_64RuntimeCandidate("arm64", true, listOf("x86_64")))
+    }
+
     @Test fun runtimeIdsRejectTraversalAndUnexpectedCharacters() {
         assertTrue(RuntimePathPolicy.isRuntimeId("java17-arm64"))
         assertTrue(RuntimePathPolicy.isRuntimeId("runtime.v2_1"))
