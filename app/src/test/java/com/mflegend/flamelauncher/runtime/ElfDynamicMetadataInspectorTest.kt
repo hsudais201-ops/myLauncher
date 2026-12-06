@@ -89,6 +89,47 @@ class ElfDynamicMetadataInspectorTest {
         assertNull(ElfDynamicMetadataInspector.inspect(relocatableObject))
     }
 
+    @Test
+    fun inspectsX86_64DependenciesWhenArchitectureIsExplicitlySelected() {
+        val x86_64 = validFixture().bytes.copyOf().apply { putU16(18, 62) }
+
+        val report = ElfDynamicMetadataInspector.inspect(
+            x86_64,
+            ElfDynamicMetadataInspector.Architecture.X86_64
+        )
+        assertEquals("libjvm.so", report?.soname)
+        assertEquals(listOf("libc.so", "liblog.so"), report?.neededLibraries)
+        assertEquals(listOf("\$ORIGIN/lib"), report?.runPath)
+
+        // Default remains ARM64, and explicit architecture mismatches fail closed.
+        assertNull(ElfDynamicMetadataInspector.inspect(x86_64))
+        assertNull(
+            ElfDynamicMetadataInspector.inspect(
+                x86_64,
+                ElfDynamicMetadataInspector.Architecture.ARM64
+            )
+        )
+    }
+
+    @Test
+    fun fileInspectorSupportsExplicitX86_64Architecture() {
+        val directory = Files.createTempDirectory("flame-elf-x86-dynamic").toFile()
+        val candidate = File(directory, "libjvm.so")
+        val x86_64 = validFixture().bytes.copyOf().apply { putU16(18, 62) }
+        try {
+            candidate.writeBytes(x86_64)
+            val report = ElfDynamicMetadataInspector.inspect(
+                candidate,
+                ElfDynamicMetadataInspector.Architecture.X86_64
+            )
+            assertEquals("libjvm.so", report?.soname)
+            assertEquals(listOf("libc.so", "liblog.so"), report?.neededLibraries)
+            assertNull(ElfDynamicMetadataInspector.inspect(candidate))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     private data class Fixture(val bytes: ByteArray)
 
     private fun validFixture(
