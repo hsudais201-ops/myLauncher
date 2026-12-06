@@ -19,8 +19,13 @@ No user-supplied runtime scan output or physical-device linker trace is attached
 - `ElfDynamicMetadataInspector` extracts `DT_NEEDED`, `DT_SONAME`, `DT_RPATH`, `DT_RUNPATH`, and `DT_TEXTREL` using bounded, data-only parsing.
 - `RuntimeNativeLibraryScanner` inventories shared objects without following symbolic links and reports dependency names, search paths, text relocations, rejected files, truncation, and traversal warnings.
 - No ELF library is loaded or executed by these inspection steps.
+- The ELF metadata inspector and scanner can also be invoked explicitly for x86-64 to support Chromebook investigation. This is diagnostic-only: x86-64 Android system-library names are deliberately left unresolved until ABI/API/device evidence exists, and the runtime importer/manager still accepts ARM64 only.
 
 See `ANDROID_RUNTIME_INTEGRATION_ASSESSMENT.md` and `AMETHYST_DEPENDENCY_AUDIT.md` for the runtime and third-party provenance gates.
+
+## x86-64 diagnostic boundary
+
+The explicit x86-64 scan path validates ELF machine type and extracts metadata only. It does not make x86-64 a supported runtime target. In particular, the x86-64 dependency assessment does not classify `libc.so`, `liblog.so`, or other ARM64 public-NDK name candidates as available Android libraries. The current runtime importer, installed-runtime manager, JVM selection policy, and Play gate remain on the ARM64 path. Chromebook support requires a separate x86-64 runtime import policy, ABI-specific Android linker/API verification, compatible JVM build, renderer/input/audio integration, and physical-device gameplay tests.
 
 ## Required dependency classifications
 
