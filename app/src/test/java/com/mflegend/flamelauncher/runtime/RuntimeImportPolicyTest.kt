@@ -268,6 +268,40 @@ class RuntimeImportPolicyTest {
         }
     }
 
+    @Test
+    fun recognizesX86_64Elf64SharedObjectsAndRejectsArm64MachineMismatch() {
+        val arm64 = validArm64Elf64SharedObject()
+        val x86_64 = arm64.copyOf().apply { putU16(18, 62) }
+
+        assertTrue(RuntimeBinaryPolicy.isArm64Elf64(arm64))
+        assertFalse(RuntimeBinaryPolicy.isX86_64Elf64(arm64))
+        assertTrue(RuntimeBinaryPolicy.isX86_64Elf64(x86_64))
+        assertFalse(RuntimeBinaryPolicy.isArm64Elf64(x86_64))
+
+        val malformedX86_64 = x86_64.copyOf().apply { putU64(96, 257) }
+        assertFalse(RuntimeBinaryPolicy.isX86_64Elf64(malformedX86_64))
+    }
+
+    @Test
+    fun fileClassifierValidatesX86_64Elf64WithoutAcceptingArm64() {
+        val directory = Files.createTempDirectory("flame-elf-x86-64").toFile()
+        val candidate = File(directory, "libjvm.so")
+        val x86_64 = validArm64Elf64SharedObject().apply { putU16(18, 62) }
+        try {
+            candidate.writeBytes(x86_64.copyOf(63))
+            assertFalse(RuntimeBinaryPolicy.isX86_64Elf64(candidate))
+
+            candidate.writeBytes(x86_64)
+            assertTrue(RuntimeBinaryPolicy.isX86_64Elf64(candidate))
+            assertFalse(RuntimeBinaryPolicy.isArm64Elf64(candidate))
+
+            candidate.writeBytes(x86_64.copyOf().apply { putU64(152, 15) })
+            assertFalse(RuntimeBinaryPolicy.isX86_64Elf64(candidate))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     private fun validArm64Elf64SharedObject(): ByteArray = ByteArray(256).apply {
         this[0] = 0x7f
         this[1] = 'E'.code.toByte()
