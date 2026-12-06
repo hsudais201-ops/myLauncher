@@ -79,6 +79,7 @@ internal object RuntimeBinaryPolicy {
     private const val ELF_VERSION_CURRENT = 1
     private const val ET_DYN = 3
     private const val EM_AARCH64 = 183
+    private const val EM_X86_64 = 62
     private const val PT_NULL = 0L
     private const val PT_LOAD = 1L
     private const val PT_DYNAMIC = 2L
@@ -104,10 +105,18 @@ internal object RuntimeBinaryPolicy {
     )
 
     /** The byte-array overload expects the complete file, not just its ELF header. */
-    fun isArm64Elf64(bytes: ByteArray): Boolean {
+    fun isArm64Elf64(bytes: ByteArray): Boolean = isElf64SharedObject(bytes, EM_AARCH64)
+
+    /** Structural x86-64 ELF64 check; not evidence of Android linker compatibility. */
+    fun isX86_64Elf64(bytes: ByteArray): Boolean = isElf64SharedObject(bytes, EM_X86_64)
+
+    private fun isElf64SharedObject(bytes: ByteArray, expectedMachine: Int): Boolean {
         if (bytes.size < ELF64_HEADER_BYTES) return false
-        val table = readProgramHeaderTable(bytes.copyOfRange(0, ELF64_HEADER_BYTES), bytes.size.toLong())
-            ?: return false
+        val table = readProgramHeaderTable(
+            bytes.copyOfRange(0, ELF64_HEADER_BYTES),
+            bytes.size.toLong(),
+            expectedMachine
+        ) ?: return false
         if (table.offset > Int.MAX_VALUE.toLong()) return false
         val start = table.offset.toInt()
         val end = start + table.byteCount
@@ -119,7 +128,11 @@ internal object RuntimeBinaryPolicy {
         )
     }
 
-    private fun readProgramHeaderTable(header: ByteArray, fileLength: Long): ProgramHeaderTable? {
+    private fun readProgramHeaderTable(
+        header: ByteArray,
+        fileLength: Long,
+        expectedMachine: Int
+    ): ProgramHeaderTable? {
         if (header.size < ELF64_HEADER_BYTES || fileLength < ELF64_HEADER_BYTES) return null
         if (header[0] != 0x7f.toByte() || header[1] != 'E'.code.toByte() ||
             header[2] != 'L'.code.toByte() || header[3] != 'F'.code.toByte()
@@ -137,7 +150,7 @@ internal object RuntimeBinaryPolicy {
         val programHeaderCount = readUnsignedShort(header, 56)
 
         if (type != ET_DYN ||
-            machine != EM_AARCH64 ||
+            machine != expectedMachine ||
             version != ELF_VERSION_CURRENT.toLong() ||
             headerSize != ELF64_HEADER_BYTES ||
             programHeaderEntrySize != ELF64_PROGRAM_HEADER_BYTES ||
@@ -251,7 +264,12 @@ internal object RuntimeBinaryPolicy {
         return value
     }
 
-    fun isArm64Elf64(file: File): Boolean {
+    fun isArm64Elf64(file: File): Boolean = isElf64SharedObject(file, EM_AARCH64)
+
+    /** Structural x86-64 ELF64 check; not evidence of Android linker compatibility. */
+    fun isX86_64Elf64(file: File): Boolean = isElf64SharedObject(file, EM_X86_64)
+
+    private fun isElf64SharedObject(file: File, expectedMachine: Int): Boolean {
         return try {
             if (!file.isFile) return false
             java.io.RandomAccessFile(file, "r").use { input ->
@@ -260,7 +278,7 @@ internal object RuntimeBinaryPolicy {
 
                 val header = ByteArray(ELF64_HEADER_BYTES)
                 input.readFully(header)
-                val table = readProgramHeaderTable(header, fileLength) ?: return false
+                val table = readProgramHeaderTable(header, fileLength, expectedMachine) ?: return false
 
                 val programHeaders = ByteArray(table.byteCount)
                 input.seek(table.offset)
