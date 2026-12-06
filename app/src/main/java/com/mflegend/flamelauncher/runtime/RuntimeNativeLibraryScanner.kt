@@ -8,14 +8,15 @@ import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 
 /**
- * Bounded, non-executing inventory of ARM64 shared objects in an imported runtime.
+ * Bounded, non-executing inventory of shared objects for an explicitly selected ELF ABI.
  *
- * Symbolic links are never followed. Invalid, oversized, and non-ARM64 .so files
+ * Symbolic links are never followed. Invalid, oversized, and ABI-mismatched .so files
  * are counted as uninspected; a successful scan is not proof of Android linker
  * compatibility and must never be used as a launch authorization.
  */
 object RuntimeNativeLibraryScanner {
     data class Report(
+        val architecture: ElfDynamicMetadataInspector.Architecture,
         val sharedObjectsFound: Int,
         val inspectedSharedObjects: Int,
         val rejectedSharedObjects: Int,
@@ -26,14 +27,17 @@ object RuntimeNativeLibraryScanner {
         val warnings: List<String>
     )
 
-    fun scan(runtimeHome: File): Report {
+    /** Backwards-compatible default: scan ARM64 runtime binaries. */
+    fun scan(runtimeHome: File): Report = scan(runtimeHome, ElfDynamicMetadataInspector.Architecture.ARM64)
+
+    fun scan(runtimeHome: File, architecture: ElfDynamicMetadataInspector.Architecture): Report {
         if (!runtimeHome.isDirectory || Files.isSymbolicLink(runtimeHome.toPath())) {
-            return emptyReport("Runtime directory is missing, invalid, or a symbolic link.")
+            return emptyReport(architecture, "Runtime directory is missing, invalid, or a symbolic link.")
         }
         val canonicalRoot = try {
             runtimeHome.canonicalFile.toPath()
         } catch (_: IOException) {
-            return emptyReport("Runtime directory could not be resolved safely.")
+            return emptyReport(architecture, "Runtime directory could not be resolved safely.")
         }
 
         var visitedEntries = 0
@@ -81,13 +85,13 @@ object RuntimeNativeLibraryScanner {
                     rejected++
                     return FileVisitResult.CONTINUE
                 }
-                val metadata = ElfDynamicMetadataInspector.inspect(file.toFile())
+                val metadata = ElfDynamicMetadataInspector.inspect(file.toFile(), architecture)
                 if (metadata == null) {
                     rejected++
                     return FileVisitResult.CONTINUE
                 }
                 inspected++
-                val assessment = NativeDependencyAssessment.assess(metadata)
+                val assessment = NativeDependencyAssessment.assess(metadata, architecture)
                 assessment.dependencies.forEach { dependencies.putIfAbsent(it.name, it) }
                 searchPaths += assessment.searchPaths
                 hasTextRelocations = hasTextRelocations || assessment.hasTextRelocations
@@ -109,7 +113,7 @@ object RuntimeNativeLibraryScanner {
         }
 
         val warnings = buildList {
-            if (rejected > 0) add("$rejected shared object file(s) were not valid ARM64 ELF64 metadata inputs.")
+            if (rejected > 0) add("$rejected shared object file(s) were not valid ${architecture.name} ELF64 metadata inputs.")
             if (truncated) add("Runtime scan stopped at the safety limit of $MAX_ENTRIES entries.")
             if (traversalFailed) add("Some runtime paths could not be inspected; this report is incomplete.")
             if (inspected > 0) {
@@ -122,6 +126,7 @@ object RuntimeNativeLibraryScanner {
             }
         }
         return Report(
+            architecture = architecture,
             sharedObjectsFound = found,
             inspectedSharedObjects = inspected,
             rejectedSharedObjects = rejected,
@@ -133,7 +138,8 @@ object RuntimeNativeLibraryScanner {
         )
     }
 
-    private fun emptyReport(warning: String) = Report(
+    private fun emptyReport(architecture: ElfDynamicMetadataInspector.Architecture, warning: String) = Report(
+        architecture = architecture,
         sharedObjectsFound = 0,
         inspectedSharedObjects = 0,
         rejectedSharedObjects = 0,
