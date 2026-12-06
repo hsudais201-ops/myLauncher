@@ -16,11 +16,14 @@ The Dell Chromebook 11 3180 uses an Intel x86-64 platform. The current Flame Lau
 
 1. Open the [latest successful MFLegend CI run](https://github.com/hsudais201-ops/myLauncher/actions/runs/47625524887).
 2. In the Artifacts section, download **flame-launcher-android-debug**.
-3. Extract the ZIP and locate the APK inside it.
-4. Transfer the APK to the Chromebook if the workflow page was opened on another device.
-5. Open the APK using the Chromebook's Files app and follow the Android installation prompt. If ChromeOS blocks the install, stop and use the device's supported app-install settings; do not disable device security protections globally.
+3. Extract the ZIP and locate the APK and **SHA256SUMS.txt** inside it.
+4. If you have the ChromeOS Linux development environment enabled, open a terminal in the extracted artifact folder and run:
+   `sha256sum -c SHA256SUMS.txt`
+   Continue only if the output reports the APK as **OK**. If the checksum tool is unavailable, do not install a file that came from an untrusted mirror; download the artifact again directly from the GitHub Actions run.
+5. Transfer the APK to the Chromebook if the workflow page was opened on another device.
+6. Open the APK using the Chromebook's Files app and follow the Android installation prompt. If ChromeOS blocks the install, stop and use the device's supported app-install settings; do not disable device security protections globally.
 
-The artifact is a debug build for testing, not a signed production release.
+The artifact is a debug build for testing, not a signed production release. The checksum detects accidental or in-transit changes; it does not prove who built the APK or replace a trusted release signature.
 
 ## Smoke-test checklist
 
