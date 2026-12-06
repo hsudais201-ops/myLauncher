@@ -1,6 +1,7 @@
 package com.mflegend.flamelauncher.catalog
 
 import com.mflegend.flamelauncher.runtime.AndroidJavaRuntimeManager
+import com.mflegend.flamelauncher.runtime.ElfDynamicMetadataInspector
 import com.mflegend.flamelauncher.runtime.RuntimeNativeLibraryScanner
 import java.io.File
 import org.junit.Assert.assertEquals
