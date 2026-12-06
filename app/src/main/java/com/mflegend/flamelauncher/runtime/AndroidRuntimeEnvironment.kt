@@ -20,6 +20,13 @@ data class AndroidRuntimeEnvironment(
     val processorCount: Int,
     val supportsInitialArm64Runtime: Boolean
 ) {
+    /**
+     * Diagnostic-only x86-64 process/device check for Chromebook investigation.
+     * The current runtime importer does not accept x86-64 bundles.
+     */
+    val supportsInitialX86_64Runtime: Boolean
+        get() = is64BitProcess && supportedAbis.contains("x86_64")
+
     companion object {
         fun inspect(context: Context): AndroidRuntimeEnvironment {
             val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
