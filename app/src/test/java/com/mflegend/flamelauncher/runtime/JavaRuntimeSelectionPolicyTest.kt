@@ -38,6 +38,7 @@ class JavaRuntimeSelectionPolicyTest {
             jvmLibrary = File("/runtime/$id/lib/server/libjvm.so"),
             isPotentialArm64Candidate = isPotentialArm64Candidate,
             nativeLibraryReport = RuntimeNativeLibraryScanner.Report(
+                architecture = ElfDynamicMetadataInspector.Architecture.ARM64,
                 sharedObjectsFound = 0,
                 inspectedSharedObjects = 0,
                 rejectedSharedObjects = 0,
