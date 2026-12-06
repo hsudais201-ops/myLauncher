@@ -163,6 +163,7 @@ class MinecraftLaunchPreparationTest {
     }
 
     private fun emptyNativeReport() = RuntimeNativeLibraryScanner.Report(
+        architecture = ElfDynamicMetadataInspector.Architecture.ARM64,
         sharedObjectsFound = 0,
         inspectedSharedObjects = 0,
         rejectedSharedObjects = 0,
