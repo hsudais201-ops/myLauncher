@@ -866,6 +866,11 @@ private fun SettingsScreen(folderUri: String?, error: String?, onChooseFolder: (
             Text("Android API: ${runtime.androidApiLevel}", color = Muted, fontSize = 12.sp)
             Text("Device primary ABI: ${runtime.primaryAbi ?: "Unknown"}", color = Muted, fontSize = 12.sp)
             Text("Supported ABIs: ${runtime.supportedAbis.joinToString().ifBlank { "Unknown" }}", color = Muted, fontSize = 12.sp)
+            Text(
+                "x86-64 runtime target: ${if (runtime.supportsInitialX86_64Runtime) "device/process candidate only" else "not confirmed"} · import not enabled",
+                color = Muted,
+                fontSize = 12.sp
+            )
             Text("App process: ${if (runtime.is64BitProcess) "64-bit" else "32-bit"}", color = Muted, fontSize = 12.sp)
             Text("App heap limit: ${runtime.maxHeapMb} MB · Device memory class: ${runtime.memoryClassMb?.let { "$it MB" } ?: "Unknown"}", color = Muted, fontSize = 12.sp)
             Text("Available processor cores: ${runtime.processorCount}", color = Muted, fontSize = 12.sp)
