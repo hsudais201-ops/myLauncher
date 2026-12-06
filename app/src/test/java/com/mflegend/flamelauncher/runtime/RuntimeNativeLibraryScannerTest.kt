@@ -149,7 +149,7 @@ class RuntimeNativeLibraryScannerTest {
             1L to 9L,
             5L to 384L,
             10L to strings.size.toLong(),
-            14L to 18L,
+            14L to 19L,
             0L to 0L
         )
         val dynamicSize = entries.size * 16
