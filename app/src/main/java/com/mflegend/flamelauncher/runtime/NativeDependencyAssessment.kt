@@ -1,7 +1,7 @@
 package com.mflegend.flamelauncher.runtime
 
 /**
- * Conservative classification of DT_NEEDED names for an imported ARM64 runtime.
+ * Conservative classification of DT_NEEDED names for an imported native runtime.
  *
  * This is a triage aid only. An Android NDK name is merely a public-library
  * candidate: availability depends on the device API level and linker namespace.
@@ -21,6 +21,7 @@ object NativeDependencyAssessment {
     )
 
     data class Report(
+        val architecture: ElfDynamicMetadataInspector.Architecture,
         val dependencies: List<Dependency>,
         val hasTextRelocations: Boolean,
         val searchPaths: List<String>,
@@ -32,6 +33,11 @@ object NativeDependencyAssessment {
 
         val warnings: List<String>
             get() = buildList {
+                if (architecture == ElfDynamicMetadataInspector.Architecture.X86_64 &&
+                    dependencies.any { it.name in androidPublicNdkCandidates }
+                ) {
+                    add("x86-64 Android system-library availability is not ABI/API verified; names remain unresolved.")
+                }
                 if (dependencies.any { it.source == Source.THIRD_PARTY_OR_UNKNOWN }) {
                     add("One or more dependencies need a provenance-reviewed runtime or vendor library.")
                 }
@@ -66,10 +72,14 @@ object NativeDependencyAssessment {
         "libnet.so", "libnio.so", "libverify.so", "libzip.so"
     )
 
-    internal fun assess(report: ElfDynamicMetadataInspector.Report): Report {
+    internal fun assess(
+        report: ElfDynamicMetadataInspector.Report,
+        architecture: ElfDynamicMetadataInspector.Architecture = ElfDynamicMetadataInspector.Architecture.ARM64
+    ): Report {
         val dependencies = report.neededLibraries.distinct().map { name ->
             val source = when {
-                name in androidPublicNdkCandidates -> Source.ANDROID_PUBLIC_NDK_CANDIDATE
+                architecture == ElfDynamicMetadataInspector.Architecture.ARM64 &&
+                    name in androidPublicNdkCandidates -> Source.ANDROID_PUBLIC_NDK_CANDIDATE
                 name in javaRuntimeCandidates -> Source.JAVA_RUNTIME_CANDIDATE
                 else -> Source.THIRD_PARTY_OR_UNKNOWN
             }
@@ -77,6 +87,7 @@ object NativeDependencyAssessment {
         }
         val searchPaths = report.rPath + report.runPath
         return Report(
+            architecture = architecture,
             dependencies = dependencies,
             hasTextRelocations = report.hasTextRelocations,
             searchPaths = searchPaths,
