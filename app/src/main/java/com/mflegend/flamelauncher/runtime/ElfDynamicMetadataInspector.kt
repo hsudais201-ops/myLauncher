@@ -13,7 +13,7 @@ import java.nio.file.Files
  * Android's linker can load the library. In particular, dependency names still need
  * to be resolved against a reviewed Android/Bionic runtime bundle on a real device.
  */
-internal object ElfDynamicMetadataInspector {
+object ElfDynamicMetadataInspector {
     data class Report(
         val soname: String?,
         val neededLibraries: List<String>,
