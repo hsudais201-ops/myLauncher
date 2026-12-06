@@ -41,9 +41,16 @@ jobs:
           gradle-version: "8.9"
       - name: Build Android debug APK
         run: gradle --no-daemon testDebugUnitTest assembleDebug
-      - name: Upload Android debug APK
+      - name: Generate APK SHA-256 checksum
+        run: |
+          cd app/build/outputs/apk/debug
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Upload Android debug APK and checksum
         uses: actions/upload-artifact@v4
         with:
           name: flame-launcher-android-debug
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/debug/SHA256SUMS.txt
           if-no-files-found: error
