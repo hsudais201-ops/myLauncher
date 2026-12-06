@@ -50,4 +50,16 @@ internal object JavaRuntimeMetadata {
     ): Boolean = is64BitProcess &&
         supportedAbis.contains("arm64-v8a") &&
         architecture == "arm64"
+
+    /**
+     * Diagnostic-only x86-64 candidate check for future Chromebook support.
+     * The current importer and launcher do not accept or execute x86-64 runtimes.
+     */
+    fun isPotentialX86_64RuntimeCandidate(
+        architecture: String,
+        is64BitProcess: Boolean,
+        supportedAbis: List<String>
+    ): Boolean = is64BitProcess &&
+        supportedAbis.contains("x86_64") &&
+        architecture == "x86_64"
 }
