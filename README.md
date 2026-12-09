@@ -40,7 +40,7 @@ These features were implemented in the previous desktop-oriented app. Each nativ
 
 The Android port is **not yet complete**. In particular, this repository does not yet provide:
 
-- A physical-device-verified Android APK. GitHub Actions now successfully builds and uploads a debug APK; it has not yet been installed or tested on physical hardware. [View the successful build](https://github.com/hsudais201-ops/myLauncher/actions/runs/47625524887).
+- A physical-device-verified Android APK. GitHub Actions now successfully builds and uploads a debug APK; it has not yet been installed or tested on physical hardware. [View the successful build](https://github.com/hsudais201-ops/myLauncher/actions/runs/47681990188).
 - Android Java runtime execution and lifecycle management (a user-supplied ARM64 runtime can be imported and inspected, but no supported JVM is loaded or started by Flame Launcher).
 - OpenGL/Vulkan renderer integration, native library ABI packaging, or touch-to-game input bridge.
 - Complete SAF-backed game installation, recursive scanning, and launcher-engine integration; the Versions tab now coordinates metadata, the vanilla client JAR, unconditional libraries, and asset objects, but still skips OS-specific native dependencies and does not launch the game.

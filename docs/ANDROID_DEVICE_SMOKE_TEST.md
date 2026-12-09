@@ -14,7 +14,7 @@ The Dell Chromebook 11 3180 uses an Intel x86-64 platform. The current Flame Lau
 
 ## Get the debug APK
 
-1. Open the [latest successful MFLegend CI run](https://github.com/hsudais201-ops/myLauncher/actions/runs/47625524887).
+1. Open the [latest successful MFLegend CI run](https://github.com/hsudais201-ops/myLauncher/actions/runs/47681990188).
 2. In the Artifacts section, download **flame-launcher-android-debug**.
 3. Extract the ZIP and locate the APK and **SHA256SUMS.txt** inside it.
 4. If you have the ChromeOS Linux development environment enabled, open a terminal in the extracted artifact folder and run:
