@@ -68,4 +68,16 @@ class MinecraftInstallMetadataParserTest {
         assertFalse(parsed.libraries.isNotEmpty())
         assertTrue(parsed.assets == null)
     }
+
+    @Test fun acceptsStandardClientDescriptorWithoutPath() {
+        val json = """{"id":"v","mainClass":"Main","assetIndex":{"id":"1","url":"https://piston-meta.mojang.com/i","sha1":"$sha","size":1},"downloads":{"client":{"url":"https://piston-data.mojang.com/c","sha1":"$sha","size":1}}}"""
+        val parsed = MinecraftInstallMetadataParser.parse(json, "v", platform)
+        assertEquals("versions/v/v.jar", parsed.client.path)
+    }
+
+    @Test fun acceptsOfficialLibrariesMinecraftNetHost() {
+        val json = """{"id":"v","mainClass":"Main","assetIndex":{"id":"1","url":"https://piston-meta.mojang.com/i","sha1":"$sha","size":1},"downloads":{"client":{"url":"https://piston-data.mojang.com/c","sha1":"$sha","size":1}},"libraries":[{"name":"org.example:lib:1","downloads":{"artifact":{"path":"org/example/lib/1/lib.jar","url":"https://libraries.minecraft.net/org/example/lib.jar","sha1":"$sha","size":5}}}]}"""
+        assertEquals(1, MinecraftInstallMetadataParser.parse(json, "v", platform).libraries.size)
+    }
+
 }
