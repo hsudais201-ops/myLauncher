@@ -120,8 +120,8 @@ internal object MinecraftInstallMetadataParser {
         )
     }
 
-    private fun parseArtifact(name: String, json: JSONObject): MinecraftLibraryArtifact {
-        val path = json.optString("path").trim()
+    private fun parseArtifact(name: String, json: JSONObject, fallbackPath: String? = null): MinecraftLibraryArtifact {
+        val path = json.optString("path").trim().ifEmpty { fallbackPath.orEmpty() }
         val url = json.optString("url").trim()
         val sha1 = json.optString("sha1").trim().lowercase()
         val size = json.optLong("size", -1L)
