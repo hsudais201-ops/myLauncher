@@ -29,6 +29,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +46,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import com.mflegend.flamelauncher.catalog.MojangVersionCatalogClient
 
 private val FlameOrange = Color(0xFFFF6B35)
 private val Night = Color(0xFF111318)
@@ -192,11 +195,7 @@ private fun FlameLauncherApp() {
                             onChooseFolder = { folderPicker.launch(null) },
                             onOpenVersions = { selectedPage = LauncherPage.VERSIONS }
                         )
-                        LauncherPage.VERSIONS -> FeatureScreen(
-                            "Minecraft versions",
-                            "Browse official releases and snapshots, then install verified game files.",
-                            "Version catalog and installation pipeline are the next implementation stage."
-                        )
+                        LauncherPage.VERSIONS -> VersionsScreen()
                         LauncherPage.LIBRARY -> FeatureScreen(
                             "Game library",
                             "Browse versions, assets, saves, mods, resource packs and screenshots.",
@@ -382,6 +381,83 @@ private fun SettingsScreen(
                 Text("Flame Launcher • 0.1.0 • MFLegend")
                 TextButton(onClick = onAbout) { Text("Compatibility and project status") }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun VersionsScreen() {
+    val client = remember { MojangVersionCatalogClient() }
+    val scope = rememberCoroutineScope()
+    var versions by remember { mutableStateOf(emptyList<com.mflegend.flamelauncher.catalog.MojangVersion>()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val refresh: suspend () -> Unit = {
+        loading = true
+        error = null
+        try {
+            versions = client.fetchVersions()
+        } catch (failure: Exception) {
+            error = failure.message ?: "Could not load the official version catalog."
+        } finally {
+            loading = false
+        }
+    }
+
+    LaunchedEffect(Unit) { refresh() }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Minecraft versions", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text(
+            "Official Minecraft: Java Edition releases and snapshots from Mojang's version manifest.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = { scope.launch { refresh() } }, enabled = !loading) {
+                Text(if (loading) "Refreshing…" else "Refresh catalog")
+            }
+            if (loading) CircularProgressIndicator()
+        }
+        if (error != null) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    "Catalog unavailable: $error",
+                    modifier = Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+        if (!loading && versions.isEmpty() && error == null) {
+            Text("No versions loaded yet.")
+        }
+        versions.take(40).forEach { version ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(version.id, fontWeight = FontWeight.SemiBold)
+                        Text(version.releaseTime.take(10), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(version.type.replace('_', ' '), style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+        if (versions.isNotEmpty()) {
+            Text(
+                "Browsing only. Version installation will be enabled after the verified SAF download pipeline is implemented.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
