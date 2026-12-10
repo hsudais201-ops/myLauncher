@@ -103,7 +103,7 @@ internal fun requireMojangHttpsUrl(value: String, label: String) {
     val parsed = URL(value)
     val host = parsed.host.lowercase()
     require(parsed.protocol == "https" && parsed.userInfo == null && parsed.port in listOf(-1, 443) &&
-        (host == "mojang.com" || host.endsWith(".mojang.com"))) {
+        (host == "mojang.com" || host.endsWith(".mojang.com") || host == "libraries.minecraft.net")) {
         "$label contains an untrusted URL."
     }
 }
