@@ -51,4 +51,56 @@ class MojangVersionManifestParserTest {
             MojangVersionManifestParser.parse(json)
         }
     }
+
+    @Test
+    fun parsesAndValidatesSelectedVersionMetadata() {
+        val sha = "0123456789abcdef0123456789abcdef01234567"
+        val json = """
+            {
+              "id":"1.21.4",
+              "mainClass":"net.minecraft.client.main.Main",
+              "assetIndex":{"id":"17","url":"https://piston-meta.mojang.com/assets/index.json","sha1":"$sha","size":1200},
+              "downloads":{"client":{"url":"https://piston-data.mojang.com/client.jar","sha1":"$sha","size":25000000}}
+            }
+        """.trimIndent()
+
+        val parsed = MojangVersionDetailsParser.parse(json, "1.21.4")
+
+        assertEquals("net.minecraft.client.main.Main", parsed.mainClass)
+        assertEquals(25000000L, parsed.clientJarSize)
+        assertEquals("17", parsed.assetIndexId)
+    }
+
+    @Test
+    fun rejectsMetadataForAnotherVersion() {
+        val sha = "0123456789abcdef0123456789abcdef01234567"
+        val json = """
+            {
+              "id":"1.20.1",
+              "mainClass":"net.minecraft.client.main.Main",
+              "assetIndex":{"id":"17","url":"https://piston-meta.mojang.com/assets/index.json","sha1":"$sha","size":1200},
+              "downloads":{"client":{"url":"https://piston-data.mojang.com/client.jar","sha1":"$sha","size":25000000}}
+            }
+        """.trimIndent()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            MojangVersionDetailsParser.parse(json, "1.21.4")
+        }
+    }
+
+    @Test
+    fun rejectsMalformedClientChecksum() {
+        val json = """
+            {
+              "id":"1.21.4",
+              "mainClass":"net.minecraft.client.main.Main",
+              "assetIndex":{"id":"17","url":"https://piston-meta.mojang.com/assets/index.json","sha1":"0123456789abcdef0123456789abcdef01234567","size":1200},
+              "downloads":{"client":{"url":"https://piston-data.mojang.com/client.jar","sha1":"bad","size":25000000}}
+            }
+        """.trimIndent()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            MojangVersionDetailsParser.parse(json, "1.21.4")
+        }
+    }
 }
