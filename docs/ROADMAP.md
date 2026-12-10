@@ -12,7 +12,8 @@
 ## Stage 2 — Minecraft installation
 
 - [x] Fetch and parse Mojang's official version manifest over HTTPS (catalog browsing only).
-- [ ] Fetch and validate the selected version JSON, including inheritance and launch metadata.
+- [x] Fetch and validate selected-version main class, client JAR and asset-index metadata.
+- [ ] Resolve version inheritance and complete launch metadata.
 - [ ] Download client JAR, libraries and assets through SAF.
 - [ ] Verify declared sizes and SHA-1 before final promotion.
 - [ ] Reuse verified files and deduplicate content-addressed assets.
