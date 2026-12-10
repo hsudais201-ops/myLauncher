@@ -12,6 +12,7 @@ This repository is being rebuilt from a clean Android-native foundation. The fir
 - Navigation for Home, Versions, Game Library, Profiles, Mods & Packs, Java Runtime and Settings.
 - Android Storage Access Framework folder selection with persisted read/write URI permission.
 - Persistent dark/light theme preference.
+- An official Mojang version catalog browser with HTTPS metadata URL validation and a bounded manifest response.
 - A fail-closed, unit-tested storage preflight estimation policy.
 - Clear launch-readiness messaging: the Play action is not available until runtime, graphics, input, audio, authentication and physical-device requirements are satisfied.
 
