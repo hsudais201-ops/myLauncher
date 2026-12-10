@@ -95,7 +95,7 @@ internal object MojangVersionDetailsParser {
     }
 }
 
-private fun requireSha1(value: String, label: String) {
+internal fun requireSha1(value: String, label: String) {
     require(value.matches(Regex("[0-9a-f]{40}"))) { "The $label SHA-1 is malformed." }
 }
 
