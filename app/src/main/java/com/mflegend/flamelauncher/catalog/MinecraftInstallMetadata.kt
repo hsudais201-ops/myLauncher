@@ -64,7 +64,7 @@ internal object MinecraftInstallMetadataParser {
         )
 
         val clientJson = root.getJSONObject("downloads").getJSONObject("client")
-        val client = parseArtifact("client", clientJson)
+        val client = parseArtifact("client", clientJson, "versions/$id/$id.jar")
 
         val librariesJson = root.optJSONArray("libraries") ?: JSONArray()
         val libraries = buildList {
