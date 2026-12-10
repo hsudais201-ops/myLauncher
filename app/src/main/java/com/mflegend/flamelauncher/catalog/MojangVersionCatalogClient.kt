@@ -99,9 +99,11 @@ internal fun requireSha1(value: String, label: String) {
     require(value.matches(Regex("[0-9a-f]{40}"))) { "The $label SHA-1 is malformed." }
 }
 
-private fun requireMojangHttpsUrl(value: String, label: String) {
+internal fun requireMojangHttpsUrl(value: String, label: String) {
     val parsed = URL(value)
-    require(parsed.protocol == "https" && (parsed.host == "mojang.com" || parsed.host.endsWith(".mojang.com"))) {
+    val host = parsed.host.lowercase()
+    require(parsed.protocol == "https" && parsed.userInfo == null && parsed.port in listOf(-1, 443) &&
+        (host == "mojang.com" || host.endsWith(".mojang.com"))) {
         "$label contains an untrusted URL."
     }
 }
