@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,6 +62,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.mflegend.flamelauncher.catalog.MojangVersionCatalogClient
+import com.mflegend.flamelauncher.catalog.MojangVersion
+import com.mflegend.flamelauncher.catalog.MojangVersionDetails
 
 private val FlameOrange = Color(0xFFFF6B35)
 private val Night = Color(0xFF111318)
@@ -390,9 +393,13 @@ private fun SettingsScreen(
 private fun VersionsScreen() {
     val client = remember { MojangVersionCatalogClient() }
     val scope = rememberCoroutineScope()
-    var versions by remember { mutableStateOf(emptyList<com.mflegend.flamelauncher.catalog.MojangVersion>()) }
+    var versions by remember { mutableStateOf(emptyList<MojangVersion>()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var selectedVersion by remember { mutableStateOf<MojangVersion?>(null) }
+    var selectedDetails by remember { mutableStateOf<MojangVersionDetails?>(null) }
+    var detailsLoading by remember { mutableStateOf(false) }
+    var detailsError by remember { mutableStateOf<String?>(null) }
 
     val refresh: suspend () -> Unit = {
         loading = true
@@ -436,7 +443,23 @@ private fun VersionsScreen() {
             Text("No versions loaded yet.")
         }
         versions.take(40).forEach { version ->
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable {
+                    selectedVersion = version
+                    selectedDetails = null
+                    detailsError = null
+                    scope.launch {
+                        detailsLoading = true
+                        try {
+                            selectedDetails = client.fetchVersionDetails(version)
+                        } catch (failure: Exception) {
+                            detailsError = failure.message ?: "Could not validate version metadata."
+                        } finally {
+                            detailsLoading = false
+                        }
+                    }
+                }
+            ) {
                 Row(
                     Modifier.fillMaxWidth().padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -452,9 +475,29 @@ private fun VersionsScreen() {
                 }
             }
         }
+        if (selectedVersion != null) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Selected version: ${selectedVersion?.id}", style = MaterialTheme.typography.titleMedium)
+                    when {
+                        detailsLoading -> Text("Validating official version metadata…")
+                        detailsError != null -> Text(
+                            "Metadata validation failed: $detailsError",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        selectedDetails != null -> {
+                            Text("Metadata validated")
+                            Text("Main class: ${selectedDetails?.mainClass}")
+                            Text("Client JAR: ${selectedDetails?.clientJarSize} bytes")
+                            Text("Asset index: ${selectedDetails?.assetIndexId}")
+                        }
+                    }
+                }
+            }
+        }
         if (versions.isNotEmpty()) {
             Text(
-                "Browsing only. Version installation will be enabled after the verified SAF download pipeline is implemented.",
+                "Select a version to validate its official metadata. Download and installation are not enabled yet.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
