@@ -50,6 +50,19 @@ class StoragePreflightTest {
     }
 
     @Test
+    fun duplicateContentKeyWithConflictingSizesIsRejected() {
+        val estimate = StoragePreflight.estimate(
+            listOf(
+                InstallArtifact("sha256:same", 100L),
+                InstallArtifact("sha256:same", 101L)
+            ),
+            availableBytes = null
+        )
+
+        assertEquals(StoragePreflightEstimate.Status.INVALID_METADATA, estimate.status)
+    }
+
+    @Test
     fun stagingCopyAndPercentageMarginAreIncluded() {
         val estimate = StoragePreflight.estimate(
             listOf(InstallArtifact("large", 200L * 1024 * 1024)),
@@ -72,6 +85,14 @@ class StoragePreflightTest {
                 listOf(InstallArtifact("a", Long.MAX_VALUE), InstallArtifact("b", 1L)),
                 100L
             ).status
+        )
+    }
+
+    @Test
+    fun negativeCapacityIsRejected() {
+        assertEquals(
+            StoragePreflightEstimate.Status.INVALID_METADATA,
+            StoragePreflight.estimate(emptyList(), -1L).status
         )
     }
 
