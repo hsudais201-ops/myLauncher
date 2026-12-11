@@ -77,3 +77,35 @@ object StoragePreflight {
         status = StoragePreflightEstimate.Status.INVALID_METADATA
     )
 }
+
+
+/**
+ * User-facing gate for an install coordinator.
+ *
+ * UNKNOWN_CAPACITY must never be treated as an automatic pass: the coordinator
+ * must surface a warning and obtain an explicit user decision before creating
+ * any download/staging documents. Known-insufficient and invalid estimates
+ * cannot be overridden by that confirmation.
+ */
+enum class InstallPreflightDecision {
+    PROCEED,
+    PROCEED_WITH_UNKNOWN_CAPACITY_WARNING,
+    REQUIRE_USER_CONFIRMATION,
+    BLOCK_INSUFFICIENT_CAPACITY,
+    BLOCK_INVALID_METADATA
+}
+
+fun StoragePreflightEstimate.decision(userConfirmedUnknownCapacity: Boolean = false): InstallPreflightDecision =
+    when (status) {
+        StoragePreflightEstimate.Status.SUFFICIENT -> InstallPreflightDecision.PROCEED
+        StoragePreflightEstimate.Status.INSUFFICIENT ->
+            InstallPreflightDecision.BLOCK_INSUFFICIENT_CAPACITY
+        StoragePreflightEstimate.Status.UNKNOWN_CAPACITY ->
+            if (userConfirmedUnknownCapacity) {
+                InstallPreflightDecision.PROCEED_WITH_UNKNOWN_CAPACITY_WARNING
+            } else {
+                InstallPreflightDecision.REQUIRE_USER_CONFIRMATION
+            }
+        StoragePreflightEstimate.Status.INVALID_METADATA ->
+            InstallPreflightDecision.BLOCK_INVALID_METADATA
+    }
