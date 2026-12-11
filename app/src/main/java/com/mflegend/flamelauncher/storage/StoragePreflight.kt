@@ -1,0 +1,79 @@
+package com.mflegend.flamelauncher.storage
+
+/**
+ * Pure, provider-independent storage preflight estimation for an install.
+ *
+ * The caller must supply only files that are not already verified and reusable.
+ * [InstallArtifact.contentKey] should be a stable content hash when available;
+ * otherwise it must be a unique key for that artifact.
+ */
+data class InstallArtifact(
+    val contentKey: String,
+    val sizeBytes: Long
+)
+
+data class StoragePreflightEstimate(
+    val additionalBytes: Long,
+    val availableBytes: Long?,
+    val status: Status
+) {
+    enum class Status { SUFFICIENT, INSUFFICIENT, UNKNOWN_CAPACITY, INVALID_METADATA }
+}
+
+object StoragePreflight {
+    private const val FIXED_SAFETY_MARGIN_BYTES = 16L * 1024 * 1024
+    private const val SAFETY_MARGIN_PERCENT = 10L
+
+    /**
+     * Estimates final downloaded bytes, one largest-file staging copy (SAF
+     * temporary-document promotion can briefly retain both copies), and a
+     * conservative safety margin. Duplicate content keys are counted once.
+     *
+     * A null capacity means the provider could not give a trustworthy reading.
+     */
+    fun estimate(
+        missingArtifacts: List<InstallArtifact>,
+        availableBytes: Long?
+    ): StoragePreflightEstimate {
+        if (availableBytes != null && availableBytes < 0L) {
+            return invalid(availableBytes)
+        }
+        if (missingArtifacts.any { it.contentKey.isBlank() || it.sizeBytes < 0L }) {
+            return invalid(availableBytes)
+        }
+
+        val uniqueArtifacts = missingArtifacts
+            .groupBy { it.contentKey }
+            .values
+            .map { duplicates -> duplicates.maxOf { it.sizeBytes } }
+
+        val downloadBytes = uniqueArtifacts.fold(0L) { total, size ->
+            if (Long.MAX_VALUE - total < size) return invalid(availableBytes)
+            total + size
+        }
+        val largestStagingCopy = uniqueArtifacts.maxOrNull() ?: 0L
+        val percentageMargin = if (downloadBytes > Long.MAX_VALUE / SAFETY_MARGIN_PERCENT) {
+            return invalid(availableBytes)
+        } else {
+            (downloadBytes * SAFETY_MARGIN_PERCENT + 99L) / 100L
+        }
+        val margin = maxOf(FIXED_SAFETY_MARGIN_BYTES, percentageMargin)
+        if (Long.MAX_VALUE - downloadBytes < largestStagingCopy) return invalid(availableBytes)
+        val withStaging = downloadBytes + largestStagingCopy
+        if (Long.MAX_VALUE - withStaging < margin) return invalid(availableBytes)
+        val requiredBytes = withStaging + margin
+
+        val status = when {
+            availableBytes == null -> StoragePreflightEstimate.Status.UNKNOWN_CAPACITY
+            availableBytes < requiredBytes -> StoragePreflightEstimate.Status.INSUFFICIENT
+            else -> StoragePreflightEstimate.Status.SUFFICIENT
+        }
+        return StoragePreflightEstimate(requiredBytes, availableBytes, status)
+    }
+
+    private fun invalid(availableBytes: Long?) = StoragePreflightEstimate(
+        additionalBytes = 0L,
+        availableBytes = availableBytes,
+        status = StoragePreflightEstimate.Status.INVALID_METADATA
+    )
+}
