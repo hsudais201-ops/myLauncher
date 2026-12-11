@@ -1,0 +1,85 @@
+package com.mflegend.flamelauncher.storage
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class StoragePreflightTest {
+    @Test
+    fun sufficientCapacityPassesAtExactBoundary() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("client", 100L)),
+            availableBytes = 16L * 1024 * 1024 + 200L
+        )
+
+        assertEquals(StoragePreflightEstimate.Status.SUFFICIENT, estimate.status)
+        assertEquals(16L * 1024 * 1024 + 200L, estimate.additionalBytes)
+    }
+
+    @Test
+    fun insufficientCapacityIsBlockedByDecision() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("client", 100L)),
+            availableBytes = 16L * 1024 * 1024 + 199L
+        )
+
+        assertEquals(StoragePreflightEstimate.Status.INSUFFICIENT, estimate.status)
+    }
+
+    @Test
+    fun unavailableCapacityRemainsUnknown() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("client", 100L)),
+            availableBytes = null
+        )
+
+        assertEquals(StoragePreflightEstimate.Status.UNKNOWN_CAPACITY, estimate.status)
+        assertEquals(16L * 1024 * 1024 + 200L, estimate.additionalBytes)
+    }
+
+    @Test
+    fun duplicateContentAndReusableFilesAreNotDoubleCounted() {
+        val estimate = StoragePreflight.estimate(
+            listOf(
+                InstallArtifact("sha256:same", 100L),
+                InstallArtifact("sha256:same", 100L)
+            ),
+            availableBytes = null
+        )
+
+        assertEquals(16L * 1024 * 1024 + 200L, estimate.additionalBytes)
+    }
+
+    @Test
+    fun stagingCopyAndPercentageMarginAreIncluded() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("large", 200L * 1024 * 1024)),
+            availableBytes = null
+        )
+
+        // 200 MiB download + 200 MiB staging copy + 20 MiB margin.
+        assertEquals(420L * 1024 * 1024, estimate.additionalBytes)
+    }
+
+    @Test
+    fun invalidAndOverflowingMetadataFailsSafely() {
+        assertEquals(
+            StoragePreflightEstimate.Status.INVALID_METADATA,
+            StoragePreflight.estimate(listOf(InstallArtifact("", 1L)), 100L).status
+        )
+        assertEquals(
+            StoragePreflightEstimate.Status.INVALID_METADATA,
+            StoragePreflight.estimate(
+                listOf(InstallArtifact("a", Long.MAX_VALUE), InstallArtifact("b", 1L)),
+                100L
+            ).status
+        )
+    }
+
+    @Test
+    fun emptyInstallStillIncludesFixedSafetyMargin() {
+        val estimate = StoragePreflight.estimate(emptyList(), availableBytes = 16L * 1024 * 1024)
+
+        assertEquals(StoragePreflightEstimate.Status.SUFFICIENT, estimate.status)
+        assertEquals(16L * 1024 * 1024, estimate.additionalBytes)
+    }
+}
