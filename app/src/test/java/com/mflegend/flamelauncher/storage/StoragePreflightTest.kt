@@ -104,3 +104,59 @@ class StoragePreflightTest {
         assertEquals(16L * 1024 * 1024, estimate.additionalBytes)
     }
 }
+
+
+class StoragePreflightDecisionTest {
+    @Test
+    fun sufficientCapacityProceedsWithoutConfirmation() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("client", 100L)),
+            availableBytes = 16L * 1024 * 1024 + 200L
+        )
+
+        assertEquals(InstallPreflightDecision.PROCEED, estimate.decision())
+    }
+
+    @Test
+    fun insufficientCapacityCannotBeOverriddenByUserConfirmation() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("client", 100L)),
+            availableBytes = 16L * 1024 * 1024 + 199L
+        )
+
+        assertEquals(
+            InstallPreflightDecision.BLOCK_INSUFFICIENT_CAPACITY,
+            estimate.decision(userConfirmedUnknownCapacity = true)
+        )
+    }
+
+    @Test
+    fun unknownCapacityRequiresExplicitConfirmation() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("client", 100L)),
+            availableBytes = null
+        )
+
+        assertEquals(
+            InstallPreflightDecision.REQUIRE_USER_CONFIRMATION,
+            estimate.decision()
+        )
+        assertEquals(
+            InstallPreflightDecision.PROCEED_WITH_UNKNOWN_CAPACITY_WARNING,
+            estimate.decision(userConfirmedUnknownCapacity = true)
+        )
+    }
+
+    @Test
+    fun invalidMetadataAlwaysBlocks() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("client", -1L)),
+            availableBytes = null
+        )
+
+        assertEquals(
+            InstallPreflightDecision.BLOCK_INVALID_METADATA,
+            estimate.decision(userConfirmedUnknownCapacity = true)
+        )
+    }
+}
