@@ -52,11 +52,8 @@ object StoragePreflight {
             total + size
         }
         val largestStagingCopy = uniqueArtifacts.maxOrNull() ?: 0L
-        val percentageMargin = if (downloadBytes > Long.MAX_VALUE / SAFETY_MARGIN_PERCENT) {
-            return invalid(availableBytes)
-        } else {
-            (downloadBytes * SAFETY_MARGIN_PERCENT + 99L) / 100L
-        }
+        val percentageMargin = downloadBytes / 10L +
+            if (downloadBytes % 10L == 0L) 0L else 1L
         val margin = maxOf(FIXED_SAFETY_MARGIN_BYTES, percentageMargin)
         if (Long.MAX_VALUE - downloadBytes < largestStagingCopy) return invalid(availableBytes)
         val withStaging = downloadBytes + largestStagingCopy
