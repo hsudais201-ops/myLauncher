@@ -29,6 +29,8 @@ object StoragePreflight {
      * temporary-document promotion can briefly retain both copies), and a
      * conservative safety margin. Duplicate content keys are counted once.
      *
+     * Repeated keys must describe the same content size. Conflicting sizes
+     * indicate inconsistent metadata and are rejected rather than guessed.
      * A null capacity means the provider could not give a trustworthy reading.
      */
     fun estimate(
@@ -42,10 +44,11 @@ object StoragePreflight {
             return invalid(availableBytes)
         }
 
-        val uniqueArtifacts = missingArtifacts
-            .groupBy { it.contentKey }
-            .values
-            .map { duplicates -> duplicates.maxOf { it.sizeBytes } }
+        val groupedArtifacts = missingArtifacts.groupBy { it.contentKey }
+        if (groupedArtifacts.values.any { duplicates -> duplicates.map { it.sizeBytes }.distinct().size > 1 }) {
+            return invalid(availableBytes)
+        }
+        val uniqueArtifacts = groupedArtifacts.values.map { duplicates -> duplicates.first().sizeBytes }
 
         val downloadBytes = uniqueArtifacts.fold(0L) { total, size ->
             if (Long.MAX_VALUE - total < size) return invalid(availableBytes)
