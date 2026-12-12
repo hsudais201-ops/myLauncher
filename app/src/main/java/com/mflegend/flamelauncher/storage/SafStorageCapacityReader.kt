@@ -35,12 +35,12 @@ class SafStorageCapacityReader(
             val documentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
             contentResolver.query(
                 documentUri,
-                arrayOf(Document.COLUMN_AVAILABLE_BYTES),
+                arrayOf(DocumentsContract.Root.COLUMN_AVAILABLE_BYTES),
                 null,
                 null,
                 null
             )?.use { cursor ->
-                val column = cursor.getColumnIndex(Document.COLUMN_AVAILABLE_BYTES)
+                val column = cursor.getColumnIndex(DocumentsContract.Root.COLUMN_AVAILABLE_BYTES)
                 if (column < 0) {
                     return@withContext SafCapacityResult.Unknown(
                         SafCapacityResult.Reason.COLUMN_UNSUPPORTED
