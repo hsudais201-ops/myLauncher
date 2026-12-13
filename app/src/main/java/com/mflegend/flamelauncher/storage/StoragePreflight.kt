@@ -71,6 +71,21 @@ object StoragePreflight {
         return StoragePreflightEstimate(requiredBytes, availableBytes, status)
     }
 
+    /**
+     * Adapts the SAF reader result without treating unknown capacity as free space.
+     * Known negative values are passed to the estimator so they become INVALID_METADATA.
+     */
+    fun estimate(
+        missingArtifacts: List<InstallArtifact>,
+        capacity: SafCapacityResult
+    ): StoragePreflightEstimate = estimate(
+        missingArtifacts,
+        availableBytes = when (capacity) {
+            is SafCapacityResult.Known -> capacity.availableBytes
+            is SafCapacityResult.Unknown -> null
+        }
+    )
+
     private fun invalid(availableBytes: Long?) = StoragePreflightEstimate(
         additionalBytes = 0L,
         availableBytes = availableBytes,
