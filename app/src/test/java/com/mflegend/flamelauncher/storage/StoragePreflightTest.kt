@@ -89,6 +89,37 @@ class StoragePreflightTest {
     }
 
     @Test
+    fun safUnknownCapacityRemainsUnknownInsteadOfPassing() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("client", 100L)),
+            SafCapacityResult.Unknown(SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT)
+        )
+
+        assertEquals(StoragePreflightEstimate.Status.UNKNOWN_CAPACITY, estimate.status)
+        assertEquals(16L * 1024 * 1024 + 200L, estimate.additionalBytes)
+    }
+
+    @Test
+    fun safKnownCapacityUsesTheSameConservativeBoundary() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("client", 100L)),
+            SafCapacityResult.Known(16L * 1024 * 1024 + 200L)
+        )
+
+        assertEquals(StoragePreflightEstimate.Status.SUFFICIENT, estimate.status)
+    }
+
+    @Test
+    fun safKnownNegativeCapacityIsInvalidRatherThanUnknown() {
+        val estimate = StoragePreflight.estimate(
+            emptyList(),
+            SafCapacityResult.Known(-1L)
+        )
+
+        assertEquals(StoragePreflightEstimate.Status.INVALID_METADATA, estimate.status)
+    }
+
+    @Test
     fun negativeCapacityIsRejected() {
         assertEquals(
             StoragePreflightEstimate.Status.INVALID_METADATA,
