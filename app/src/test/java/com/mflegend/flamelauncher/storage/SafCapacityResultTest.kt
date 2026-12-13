@@ -5,10 +5,15 @@ import org.junit.Test
 
 class SafCapacityResultTest {
     @Test
-    fun standardTreeGrantDoesNotPretendProtectedRootMetadataIsReadable() {
+    fun standardTreeGrantHasAnExplicitUnknownCapacityReason() {
+        val result: SafCapacityResult = SafCapacityResult.Unknown(
+            SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT
+        )
         assertEquals(
-            SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT,
-            SafCapacityResult.Unknown.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT
+            SafCapacityResult.Unknown(
+                SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT
+            ),
+            result
         )
     }
 
