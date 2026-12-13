@@ -1,85 +1,40 @@
 package com.mflegend.flamelauncher.storage
 
-import android.content.ContentResolver
 import android.net.Uri
-import android.provider.DocumentsContract
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
- * Reads capacity from the SAF roots table, where COLUMN_AVAILABLE_BYTES is defined.
- * A tree URI identifies its provider root; querying the document URI is incorrect
- * because root-only columns are not part of DocumentsContract.Document metadata.
+ * A normal ACTION_OPEN_DOCUMENT_TREE grant does not grant access to the
+ * provider's protected roots endpoint. COLUMN_AVAILABLE_BYTES belongs to
+ * DocumentsContract.Root, not Document metadata, so querying /root from an
+ * ordinary app is not a valid generic SAF capacity check.
+ *
+ * Until a provider-specific, permission-safe capacity API is available, report
+ * capacity as unknown. The install decision gate then requires explicit user
+ * confirmation instead of silently assuming there is enough space.
  */
 sealed interface SafCapacityResult {
     data class Known(val availableBytes: Long) : SafCapacityResult
     data class Unknown(val reason: Reason) : SafCapacityResult
 
     enum class Reason {
-        COLUMN_UNSUPPORTED,
+        CAPACITY_NOT_EXPOSED_BY_TREE_GRANT,
         VALUE_UNAVAILABLE,
         INVALID_VALUE,
         PERMISSION_OR_PROVIDER_ERROR
     }
 }
 
-internal fun capacityForRoot(
-    requestedRootId: String,
-    rootRows: List<Pair<String, Long?>>
-): SafCapacityResult {
-    val row = rootRows.firstOrNull { it.first == requestedRootId }
-        ?: return SafCapacityResult.Unknown(SafCapacityResult.Reason.VALUE_UNAVAILABLE)
-    val bytes = row.second
-        ?: return SafCapacityResult.Unknown(SafCapacityResult.Reason.VALUE_UNAVAILABLE)
-    return if (bytes < 0L) {
-        SafCapacityResult.Unknown(SafCapacityResult.Reason.INVALID_VALUE)
-    } else {
-        SafCapacityResult.Known(bytes)
-    }
-}
-
-class SafStorageCapacityReader(
-    private val contentResolver: ContentResolver
-) {
-    suspend fun read(treeUri: Uri): SafCapacityResult = withContext(Dispatchers.IO) {
-        try {
-            val authority = treeUri.authority
-                ?: return@withContext SafCapacityResult.Unknown(
-                    SafCapacityResult.Reason.PERMISSION_OR_PROVIDER_ERROR
-                )
-            val rootId = DocumentsContract.getRootId(treeUri)
-            val projection = arrayOf(
-                DocumentsContract.Root.COLUMN_ROOT_ID,
-                DocumentsContract.Root.COLUMN_AVAILABLE_BYTES
-            )
-            contentResolver.query(
-                DocumentsContract.buildRootsUri(authority),
-                projection,
-                null,
-                null,
-                null
-            )?.use { cursor ->
-                val rootIdColumn = cursor.getColumnIndex(DocumentsContract.Root.COLUMN_ROOT_ID)
-                val bytesColumn = cursor.getColumnIndex(DocumentsContract.Root.COLUMN_AVAILABLE_BYTES)
-                if (rootIdColumn < 0 || bytesColumn < 0) {
-                    return@withContext SafCapacityResult.Unknown(
-                        SafCapacityResult.Reason.COLUMN_UNSUPPORTED
-                    )
-                }
-                val rows = buildList {
-                    while (cursor.moveToNext()) {
-                        val id = cursor.getString(rootIdColumn) ?: continue
-                        val bytes = if (cursor.isNull(bytesColumn)) null else cursor.getLong(bytesColumn)
-                        add(id to bytes)
-                    }
-                }
-                capacityForRoot(rootId, rows)
-            } ?: SafCapacityResult.Unknown(SafCapacityResult.Reason.VALUE_UNAVAILABLE)
-        } catch (_: Exception) {
-            // SAF providers are external and may throw for stale or revoked trees.
-            SafCapacityResult.Unknown(
+class SafStorageCapacityReader {
+    suspend fun read(treeUri: Uri): SafCapacityResult {
+        // Validate that the caller supplied a SAF content URI, but do not query
+        // the protected roots table using a tree grant.
+        if (treeUri.scheme != "content" || treeUri.authority.isNullOrBlank()) {
+            return SafCapacityResult.Unknown(
                 SafCapacityResult.Reason.PERMISSION_OR_PROVIDER_ERROR
             )
         }
+        return SafCapacityResult.Unknown(
+            SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT
+        )
     }
 }
