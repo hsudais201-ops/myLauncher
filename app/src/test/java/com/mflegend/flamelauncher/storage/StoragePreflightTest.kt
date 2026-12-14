@@ -50,6 +50,37 @@ class StoragePreflightTest {
     }
 
     @Test
+    fun verifiedReusableArtifactsAreExcludedBeforeEstimation() {
+        val candidates = listOf(
+            InstallArtifact("verified-client", 500L),
+            InstallArtifact("missing-library", 200L),
+            InstallArtifact("verified-client", 500L)
+        )
+
+        val missing = StoragePreflight.missingArtifacts(
+            candidates,
+            verifiedReusableContentKeys = setOf("verified-client")
+        )
+
+        assertEquals(listOf(InstallArtifact("missing-library", 200L)), missing)
+        val estimate = StoragePreflight.estimate(missing, availableBytes = null)
+        // Only the missing 200-byte artifact plus its staging copy and fixed margin.
+        assertEquals(16L * 1024 * 1024 + 400L, estimate.additionalBytes)
+    }
+
+    @Test
+    fun unverifiedMatchingNamesAreNotExcludedUnlessTheirContentKeyIsVerified() {
+        val candidates = listOf(InstallArtifact("sha256:abc", 200L))
+
+        val missing = StoragePreflight.missingArtifacts(
+            candidates,
+            verifiedReusableContentKeys = emptySet()
+        )
+
+        assertEquals(candidates, missing)
+    }
+
+    @Test
     fun duplicateContentKeyWithConflictingSizesIsRejected() {
         val estimate = StoragePreflight.estimate(
             listOf(
