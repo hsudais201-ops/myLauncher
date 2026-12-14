@@ -21,6 +21,21 @@ data class StoragePreflightEstimate(
 }
 
 object StoragePreflight {
+    /**
+     * Removes artifacts whose content keys are already present in the verified,
+     * reusable set. Callers must add a key only after hash/size verification;
+     * merely finding a file with a matching name is not sufficient.
+     *
+     * The estimator still deduplicates repeated missing content keys, so this
+     * function can preserve metadata rows from version and asset manifests.
+     */
+    fun missingArtifacts(
+        candidates: List<InstallArtifact>,
+        verifiedReusableContentKeys: Set<String>
+    ): List<InstallArtifact> = candidates.filterNot { artifact ->
+        artifact.contentKey in verifiedReusableContentKeys
+    }
+
     private const val FIXED_SAFETY_MARGIN_BYTES = 16L * 1024 * 1024
     private const val SAFETY_MARGIN_PERCENT = 10L
 
