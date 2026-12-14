@@ -25,7 +25,7 @@ sealed interface SafCapacityResult {
 }
 
 class SafStorageCapacityReader {
-    suspend fun read(treeUri: Uri): SafCapacityResult {
+    fun read(treeUri: Uri): SafCapacityResult {
         // Validate that the caller supplied a SAF content URI, but do not query
         // the protected roots table using a tree grant.
         if (treeUri.scheme != "content" || treeUri.authority.isNullOrBlank()) {
