@@ -1,6 +1,5 @@
 package com.mflegend.flamelauncher.storage
 
-import android.net.Uri
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -20,7 +19,6 @@ class SafCapacityResultTest {
 
     @Test
     fun unknownReasonsRemainDistinctForActionableUi() {
-        val reasons = SafCapacityResult.Reason.values().toSet()
         assertEquals(
             setOf(
                 SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT,
@@ -28,13 +26,14 @@ class SafCapacityResultTest {
                 SafCapacityResult.Reason.INVALID_VALUE,
                 SafCapacityResult.Reason.PERMISSION_OR_PROVIDER_ERROR
             ),
-            reasons
+            SafCapacityResult.Reason.values().toSet()
         )
     }
+
     @Test
     fun validTreeGrantReturnsUnknownWithoutQueryingProtectedRoots() {
         val result = SafStorageCapacityReader().read(
-            Uri.parse("content://com.example.documents/tree/primary%3ADocuments")
+            "content://com.example.documents/tree/primary%3ADocuments"
         )
 
         assertEquals(
@@ -47,7 +46,7 @@ class SafCapacityResultTest {
 
     @Test
     fun nonContentUriIsRejectedAsProviderError() {
-        val result = SafStorageCapacityReader().read(Uri.parse("file:///storage/emulated/0"))
+        val result = SafStorageCapacityReader().read("file:///storage/emulated/0")
 
         assertEquals(
             SafCapacityResult.Unknown(
@@ -59,7 +58,19 @@ class SafCapacityResultTest {
 
     @Test
     fun contentUriWithoutAuthorityIsRejectedAsProviderError() {
-        val result = SafStorageCapacityReader().read(Uri.parse("content:///tree/primary"))
+        val result = SafStorageCapacityReader().read("content:///tree/primary")
+
+        assertEquals(
+            SafCapacityResult.Unknown(
+                SafCapacityResult.Reason.PERMISSION_OR_PROVIDER_ERROR
+            ),
+            result
+        )
+    }
+
+    @Test
+    fun malformedUriIsRejectedAsProviderError() {
+        val result = SafStorageCapacityReader().read("content://[invalid")
 
         assertEquals(
             SafCapacityResult.Unknown(
