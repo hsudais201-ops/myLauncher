@@ -85,6 +85,41 @@ class StoragePreflightTest {
     }
 
     @Test
+    fun conflictingSizesAreRetainedWhenContentKeyIsMarkedReusable() {
+        val candidates = listOf(
+            InstallArtifact("sha256:conflict", 100L),
+            InstallArtifact("sha256:conflict", 101L)
+        )
+
+        val missing = StoragePreflight.missingArtifacts(
+            candidates,
+            verifiedReusableContentKeys = setOf("sha256:conflict")
+        )
+
+        assertEquals(candidates, missing)
+        assertEquals(
+            StoragePreflightEstimate.Status.INVALID_METADATA,
+            StoragePreflight.estimate(missing, availableBytes = 1_000_000_000L).status
+        )
+    }
+
+    @Test
+    fun negativeSizeIsRetainedWhenContentKeyIsMarkedReusable() {
+        val candidates = listOf(InstallArtifact("sha256:bad-size", -1L))
+
+        val missing = StoragePreflight.missingArtifacts(
+            candidates,
+            verifiedReusableContentKeys = setOf("sha256:bad-size")
+        )
+
+        assertEquals(candidates, missing)
+        assertEquals(
+            StoragePreflightEstimate.Status.INVALID_METADATA,
+            StoragePreflight.estimate(missing, availableBytes = 1_000_000_000L).status
+        )
+    }
+
+    @Test
     fun unverifiedMatchingNamesAreNotExcludedUnlessTheirContentKeyIsVerified() {
         val candidates = listOf(InstallArtifact("sha256:abc", 200L))
 
