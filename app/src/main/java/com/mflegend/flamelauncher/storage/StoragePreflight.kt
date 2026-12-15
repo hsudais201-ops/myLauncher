@@ -26,14 +26,14 @@ object StoragePreflight {
      * reusable set. Callers must add a key only after hash/size verification;
      * merely finding a file with a matching name is not sufficient.
      *
-     * The estimator still deduplicates repeated missing content keys, so this
-     * function can preserve metadata rows from version and asset manifests.
+     * Invalid blank keys are deliberately retained so estimate() can reject
+     * malformed metadata instead of silently dropping it as reusable.
      */
     fun missingArtifacts(
         candidates: List<InstallArtifact>,
         verifiedReusableContentKeys: Set<String>
-    ): List<InstallArtifact> = candidates.filterNot { artifact ->
-        artifact.contentKey in verifiedReusableContentKeys
+    ): List<InstallArtifact> = candidates.filter { artifact ->
+        artifact.contentKey.isBlank() || artifact.contentKey !in verifiedReusableContentKeys
     }
 
     private const val FIXED_SAFETY_MARGIN_BYTES = 16L * 1024 * 1024
