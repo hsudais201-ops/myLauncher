@@ -69,6 +69,22 @@ class StoragePreflightTest {
     }
 
     @Test
+    fun blankContentKeyIsRetainedSoEstimatorCanRejectInvalidMetadata() {
+        val candidates = listOf(InstallArtifact("", 200L))
+
+        val missing = StoragePreflight.missingArtifacts(
+            candidates,
+            verifiedReusableContentKeys = setOf("")
+        )
+
+        assertEquals(candidates, missing)
+        assertEquals(
+            StoragePreflightEstimate.Status.INVALID_METADATA,
+            StoragePreflight.estimate(missing, availableBytes = null).status
+        )
+    }
+
+    @Test
     fun unverifiedMatchingNamesAreNotExcludedUnlessTheirContentKeyIsVerified() {
         val candidates = listOf(InstallArtifact("sha256:abc", 200L))
 
