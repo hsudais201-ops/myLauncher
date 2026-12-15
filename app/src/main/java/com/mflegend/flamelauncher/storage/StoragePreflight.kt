@@ -32,8 +32,22 @@ object StoragePreflight {
     fun missingArtifacts(
         candidates: List<InstallArtifact>,
         verifiedReusableContentKeys: Set<String>
-    ): List<InstallArtifact> = candidates.filter { artifact ->
-        artifact.contentKey.isBlank() || artifact.contentKey !in verifiedReusableContentKeys
+    ): List<InstallArtifact> {
+        // Validate manifest consistency before excluding reusable content. If a key
+        // has conflicting sizes, retain every row so estimate() rejects the manifest
+        // instead of silently hiding the conflict behind the reusable-key set.
+        val conflictingKeys = candidates
+            .filter { it.contentKey.isNotBlank() && it.sizeBytes >= 0L }
+            .groupBy { it.contentKey }
+            .filterValues { rows -> rows.map { it.sizeBytes }.distinct().size > 1 }
+            .keys
+
+        return candidates.filter { artifact ->
+            artifact.contentKey.isBlank() ||
+                artifact.sizeBytes < 0L ||
+                artifact.contentKey in conflictingKeys ||
+                artifact.contentKey !in verifiedReusableContentKeys
+        }
     }
 
     private const val FIXED_SAFETY_MARGIN_BYTES = 16L * 1024 * 1024
