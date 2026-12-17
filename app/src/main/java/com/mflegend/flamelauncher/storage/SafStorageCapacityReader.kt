@@ -5,6 +5,18 @@ import java.net.URISyntaxException
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
+sealed interface SafCapacityResult {
+    data class Known(val availableBytes: Long) : SafCapacityResult
+    data class Unknown(val reason: Reason) : SafCapacityResult
+
+    enum class Reason {
+        CAPACITY_NOT_EXPOSED_BY_TREE_GRANT,
+        VALUE_UNAVAILABLE,
+        INVALID_VALUE,
+        PERMISSION_OR_PROVIDER_ERROR
+    }
+}
+
 /**
  * Root metadata exposed by a Storage Access Framework document provider.
  *
