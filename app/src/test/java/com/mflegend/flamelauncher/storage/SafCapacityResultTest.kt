@@ -111,6 +111,52 @@ class SafCapacityResultTest {
     }
 
     @Test
+    fun zeroAvailableBytesIsAValidKnownCapacity() {
+        val source = FakeSafRootMetadataSource(
+            roots = listOf(SafRootMetadata("primary:", 0L, supportsChildChecks = false))
+        )
+
+        assertEquals(
+            SafCapacityResult.Known(0L),
+            SafStorageCapacityReader(source).read(
+                "content://com.example.documents/tree/primary%3A"
+            )
+        )
+    }
+
+    @Test
+    fun ambiguousMatchingRootsRemainUnknown() {
+        val source = FakeSafRootMetadataSource(
+            roots = listOf(
+                SafRootMetadata("primary:", 8_000L, supportsChildChecks = false),
+                SafRootMetadata("primary:", 9_000L, supportsChildChecks = false)
+            )
+        )
+
+        assertEquals(
+            SafCapacityResult.Unknown(SafCapacityResult.Reason.VALUE_UNAVAILABLE),
+            SafStorageCapacityReader(source).read(
+                "content://com.example.documents/tree/primary%3A"
+            )
+        )
+    }
+
+    @Test
+    fun childRelationshipProviderFailureRemainsUnknown() {
+        val source = FakeSafRootMetadataSource(
+            roots = listOf(SafRootMetadata("primary:", 8_000L, supportsChildChecks = true)),
+            throwOnChildCheck = true
+        )
+
+        assertEquals(
+            SafCapacityResult.Unknown(SafCapacityResult.Reason.PERMISSION_OR_PROVIDER_ERROR),
+            SafStorageCapacityReader(source).read(
+                "content://com.example.documents/tree/primary%3ADocuments"
+            )
+        )
+    }
+
+    @Test
     fun malformedTreeUriDoesNotQueryProvider() {
         val source = FakeSafRootMetadataSource()
 
@@ -179,7 +225,8 @@ class SafCapacityResultTest {
 private class FakeSafRootMetadataSource(
     private val roots: List<SafRootMetadata> = emptyList(),
     private val childMatches: Boolean = false,
-    private val throwOnQuery: Boolean = false
+    private val throwOnQuery: Boolean = false,
+    private val throwOnChildCheck: Boolean = false
 ) : SafRootMetadataSource {
     var queryWasCalled = false
         private set
@@ -199,6 +246,7 @@ private class FakeSafRootMetadataSource(
         selectedDocumentId: String
     ): Boolean {
         childCheckWasCalled = true
+        check(!throwOnChildCheck) { "provider child check unavailable" }
         return childMatches
     }
 }
