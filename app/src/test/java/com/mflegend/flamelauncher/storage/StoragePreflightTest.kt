@@ -50,6 +50,53 @@ class StoragePreflightTest {
     }
 
     @Test
+    fun verifiedReusableArtifactsAreExcludedBeforeEstimation() {
+        val candidates = listOf(
+            InstallArtifact("verified-client", 500L),
+            InstallArtifact("missing-library", 200L),
+            InstallArtifact("verified-client", 500L)
+        )
+
+        val missing = StoragePreflight.missingArtifacts(
+            candidates,
+            verifiedReusableContentKeys = setOf("verified-client")
+        )
+
+        assertEquals(listOf(InstallArtifact("missing-library", 200L)), missing)
+        val estimate = StoragePreflight.estimate(missing, availableBytes = null)
+        // Only the missing 200-byte artifact plus its staging copy and fixed margin.
+        assertEquals(16L * 1024 * 1024 + 400L, estimate.additionalBytes)
+    }
+
+    @Test
+    fun blankContentKeyIsRetainedSoEstimatorCanRejectInvalidMetadata() {
+        val candidates = listOf(InstallArtifact("", 200L))
+
+        val missing = StoragePreflight.missingArtifacts(
+            candidates,
+            verifiedReusableContentKeys = setOf("")
+        )
+
+        assertEquals(candidates, missing)
+        assertEquals(
+            StoragePreflightEstimate.Status.INVALID_METADATA,
+            StoragePreflight.estimate(missing, availableBytes = null).status
+        )
+    }
+
+    @Test
+    fun unverifiedMatchingNamesAreNotExcludedUnlessTheirContentKeyIsVerified() {
+        val candidates = listOf(InstallArtifact("sha256:abc", 200L))
+
+        val missing = StoragePreflight.missingArtifacts(
+            candidates,
+            verifiedReusableContentKeys = emptySet()
+        )
+
+        assertEquals(candidates, missing)
+    }
+
+    @Test
     fun duplicateContentKeyWithConflictingSizesIsRejected() {
         val estimate = StoragePreflight.estimate(
             listOf(
@@ -89,6 +136,37 @@ class StoragePreflightTest {
     }
 
     @Test
+    fun safUnknownCapacityRemainsUnknownInsteadOfPassing() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("client", 100L)),
+            SafCapacityResult.Unknown(SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT)
+        )
+
+        assertEquals(StoragePreflightEstimate.Status.UNKNOWN_CAPACITY, estimate.status)
+        assertEquals(16L * 1024 * 1024 + 200L, estimate.additionalBytes)
+    }
+
+    @Test
+    fun safKnownCapacityUsesTheSameConservativeBoundary() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("client", 100L)),
+            SafCapacityResult.Known(16L * 1024 * 1024 + 200L)
+        )
+
+        assertEquals(StoragePreflightEstimate.Status.SUFFICIENT, estimate.status)
+    }
+
+    @Test
+    fun safKnownNegativeCapacityIsInvalidRatherThanUnknown() {
+        val estimate = StoragePreflight.estimate(
+            emptyList(),
+            SafCapacityResult.Known(-1L)
+        )
+
+        assertEquals(StoragePreflightEstimate.Status.INVALID_METADATA, estimate.status)
+    }
+
+    @Test
     fun negativeCapacityIsRejected() {
         assertEquals(
             StoragePreflightEstimate.Status.INVALID_METADATA,
@@ -102,5 +180,61 @@ class StoragePreflightTest {
 
         assertEquals(StoragePreflightEstimate.Status.SUFFICIENT, estimate.status)
         assertEquals(16L * 1024 * 1024, estimate.additionalBytes)
+    }
+}
+
+
+class StoragePreflightDecisionTest {
+    @Test
+    fun sufficientCapacityProceedsWithoutConfirmation() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("client", 100L)),
+            availableBytes = 16L * 1024 * 1024 + 200L
+        )
+
+        assertEquals(InstallPreflightDecision.PROCEED, estimate.decision())
+    }
+
+    @Test
+    fun insufficientCapacityCannotBeOverriddenByUserConfirmation() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("client", 100L)),
+            availableBytes = 16L * 1024 * 1024 + 199L
+        )
+
+        assertEquals(
+            InstallPreflightDecision.BLOCK_INSUFFICIENT_CAPACITY,
+            estimate.decision(userConfirmedUnknownCapacity = true)
+        )
+    }
+
+    @Test
+    fun unknownCapacityRequiresExplicitConfirmation() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("client", 100L)),
+            availableBytes = null
+        )
+
+        assertEquals(
+            InstallPreflightDecision.REQUIRE_USER_CONFIRMATION,
+            estimate.decision()
+        )
+        assertEquals(
+            InstallPreflightDecision.PROCEED_WITH_UNKNOWN_CAPACITY_WARNING,
+            estimate.decision(userConfirmedUnknownCapacity = true)
+        )
+    }
+
+    @Test
+    fun invalidMetadataAlwaysBlocks() {
+        val estimate = StoragePreflight.estimate(
+            listOf(InstallArtifact("client", -1L)),
+            availableBytes = null
+        )
+
+        assertEquals(
+            InstallPreflightDecision.BLOCK_INVALID_METADATA,
+            estimate.decision(userConfirmedUnknownCapacity = true)
+        )
     }
 }
