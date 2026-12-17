@@ -2,7 +2,7 @@ package com.mflegend.flamelauncher.storage
 
 import android.content.ContentResolver
 import android.content.Context
-import android.database.Cursor
+import android.os.Build
 import android.net.Uri
 import android.provider.DocumentsContract
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +96,10 @@ private class AndroidSafRootMetadataSource(
         rootDocumentId: String,
         selectedDocumentId: String
     ): Boolean {
+        // DocumentsContract.isChildDocument(ContentResolver, Uri, Uri) was added in API 29.
+        // On older supported Android versions, only exact root-document matches are trusted.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+
         val rootDocumentUri = DocumentsContract.buildDocumentUri(
             authority,
             rootDocumentId
