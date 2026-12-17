@@ -137,10 +137,8 @@ class InstallPreflightCoordinatorTest {
             (result as InstallPreflightRunResult.Blocked).decision
         )
         assertEquals(
-            SafCapacityResult.Reason.PERMISSION_OR_PROVIDER_ERROR,
-            (result.estimate.availableBytes == null).let {
-                SafCapacityResult.Reason.PERMISSION_OR_PROVIDER_ERROR
-            }
+            StoragePreflightEstimate.Status.UNKNOWN_CAPACITY,
+            result.estimate.status
         )
     }
 
