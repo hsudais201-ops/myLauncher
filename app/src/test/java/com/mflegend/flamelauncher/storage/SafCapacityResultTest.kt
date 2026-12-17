@@ -1,38 +1,13 @@
 package com.mflegend.flamelauncher.storage
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SafCapacityResultTest {
     @Test
-    fun standardTreeGrantHasAnExplicitUnknownCapacityReason() {
-        val result: SafCapacityResult = SafCapacityResult.Unknown(
-            SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT
-        )
-        assertEquals(
-            SafCapacityResult.Unknown(
-                SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT
-            ),
-            result
-        )
-    }
-
-    @Test
-    fun unknownReasonsRemainDistinctForActionableUi() {
-        assertEquals(
-            setOf(
-                SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT,
-                SafCapacityResult.Reason.VALUE_UNAVAILABLE,
-                SafCapacityResult.Reason.INVALID_VALUE,
-                SafCapacityResult.Reason.PERMISSION_OR_PROVIDER_ERROR
-            ),
-            SafCapacityResult.Reason.values().toSet()
-        )
-    }
-
-    @Test
-    fun validTreeGrantReturnsUnknownWithoutQueryingProtectedRoots() {
-        val result = SafStorageCapacityReader().read(
+    fun standardTreeGrantWithoutProviderSourceHasExplicitUnknownReason() {
+        val result: SafCapacityResult = SafStorageCapacityReader().read(
             "content://com.example.documents/tree/primary%3ADocuments"
         )
 
@@ -42,6 +17,110 @@ class SafCapacityResultTest {
             ),
             result
         )
+    }
+
+    @Test
+    fun providerAvailableBytesAreReturnedForExactRoot() {
+        val source = FakeSafRootMetadataSource(
+            roots = listOf(SafRootMetadata("primary:", 8_000L, supportsChildChecks = false))
+        )
+
+        val result = SafStorageCapacityReader(source).read(
+            "content://com.example.documents/tree/primary%3A"
+        )
+
+        assertEquals(SafCapacityResult.Known(8_000L), result)
+    }
+
+    @Test
+    fun providerAvailableBytesAreReturnedForDescendantOfSupportedRoot() {
+        val source = FakeSafRootMetadataSource(
+            roots = listOf(SafRootMetadata("primary:", 8_000L, supportsChildChecks = true)),
+            childMatches = true
+        )
+
+        val result = SafStorageCapacityReader(source).read(
+            "content://com.example.documents/tree/primary%3ADocuments"
+        )
+
+        assertEquals(SafCapacityResult.Known(8_000L), result)
+        assertTrue(source.childCheckWasCalled)
+    }
+
+    @Test
+    fun descendantIsNotAssumedToBelongToRootWhenProviderCannotCheckChildren() {
+        val source = FakeSafRootMetadataSource(
+            roots = listOf(SafRootMetadata("primary:", 8_000L, supportsChildChecks = false))
+        )
+
+        val result = SafStorageCapacityReader(source).read(
+            "content://com.example.documents/tree/primary%3ADocuments"
+        )
+
+        assertEquals(
+            SafCapacityResult.Unknown(SafCapacityResult.Reason.VALUE_UNAVAILABLE),
+            result
+        )
+        assertTrue(!source.childCheckWasCalled)
+    }
+
+    @Test
+    fun nullAvailableBytesRemainUnknown() {
+        val source = FakeSafRootMetadataSource(
+            roots = listOf(SafRootMetadata("primary:", null, supportsChildChecks = false))
+        )
+
+        val result = SafStorageCapacityReader(source).read(
+            "content://com.example.documents/tree/primary%3A"
+        )
+
+        assertEquals(
+            SafCapacityResult.Unknown(SafCapacityResult.Reason.VALUE_UNAVAILABLE),
+            result
+        )
+    }
+
+    @Test
+    fun negativeAvailableBytesAreRejected() {
+        val source = FakeSafRootMetadataSource(
+            roots = listOf(SafRootMetadata("primary:", -1L, supportsChildChecks = false))
+        )
+
+        val result = SafStorageCapacityReader(source).read(
+            "content://com.example.documents/tree/primary%3A"
+        )
+
+        assertEquals(
+            SafCapacityResult.Unknown(SafCapacityResult.Reason.INVALID_VALUE),
+            result
+        )
+    }
+
+    @Test
+    fun providerFailureRemainsUnknownAndDoesNotEscape() {
+        val source = FakeSafRootMetadataSource(throwOnQuery = true)
+
+        val result = SafStorageCapacityReader(source).read(
+            "content://com.example.documents/tree/primary%3A"
+        )
+
+        assertEquals(
+            SafCapacityResult.Unknown(SafCapacityResult.Reason.PERMISSION_OR_PROVIDER_ERROR),
+            result
+        )
+    }
+
+    @Test
+    fun malformedTreeUriDoesNotQueryProvider() {
+        val source = FakeSafRootMetadataSource()
+
+        val result = SafStorageCapacityReader(source).read("content://[invalid")
+
+        assertEquals(
+            SafCapacityResult.Unknown(SafCapacityResult.Reason.PERMISSION_OR_PROVIDER_ERROR),
+            result
+        )
+        assertTrue(!source.queryWasCalled)
     }
 
     @Test
@@ -95,16 +174,31 @@ class SafCapacityResultTest {
             result
         )
     }
+}
 
-    @Test
-    fun malformedUriIsRejectedAsProviderError() {
-        val result = SafStorageCapacityReader().read("content://[invalid")
+private class FakeSafRootMetadataSource(
+    private val roots: List<SafRootMetadata> = emptyList(),
+    private val childMatches: Boolean = false,
+    private val throwOnQuery: Boolean = false
+) : SafRootMetadataSource {
+    var queryWasCalled = false
+        private set
+    var childCheckWasCalled = false
+        private set
 
-        assertEquals(
-            SafCapacityResult.Unknown(
-                SafCapacityResult.Reason.PERMISSION_OR_PROVIDER_ERROR
-            ),
-            result
-        )
+    override fun queryRoots(authority: String): List<SafRootMetadata> {
+        queryWasCalled = true
+        check(!throwOnQuery) { "provider unavailable" }
+        return roots
+    }
+
+    override fun isChildDocument(
+        treeUri: String,
+        authority: String,
+        rootDocumentId: String,
+        selectedDocumentId: String
+    ): Boolean {
+        childCheckWasCalled = true
+        return childMatches
     }
 }
