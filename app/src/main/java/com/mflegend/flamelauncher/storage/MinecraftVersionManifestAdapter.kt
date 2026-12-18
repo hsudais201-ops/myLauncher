@@ -1,0 +1,102 @@
+package com.mflegend.flamelauncher.storage
+
+import java.net.URI
+
+/**
+ * Minimal, transport-independent projection of Mojang's version metadata.
+ * JSON/network parsing belongs to the manifest repository; this adapter only
+ * converts validated metadata into the install preflight's artifact model.
+ */
+data class MinecraftVersionDetail(
+    val id: String,
+    val client: MinecraftDownload,
+    val libraries: List<MinecraftLibrary>,
+    val assetIndex: MinecraftDownload?
+)
+
+data class MinecraftLibrary(val artifact: MinecraftDownload?)
+
+data class MinecraftDownload(
+    val url: String,
+    val sha1: String,
+    val sizeBytes: Long
+)
+
+sealed interface MinecraftManifestPlanResult {
+    data class Ready(val request: InstallPreflightRequest) : MinecraftManifestPlanResult
+    data class Invalid(val reason: Reason) : MinecraftManifestPlanResult
+
+    enum class Reason {
+        VERSION_ID_MISMATCH,
+        INVALID_VERSION_ID,
+        INVALID_DOWNLOAD_URL,
+        INVALID_SHA1,
+        INVALID_SIZE
+    }
+}
+
+/**
+ * Converts a resolved Minecraft Java version detail into preflight inputs.
+ * Native classifiers and downloads without a resolved artifact are deliberately
+ * not guessed here; a later resolver must supply those concrete artifacts.
+ */
+fun adaptMinecraftVersionDetail(
+    selectedVersionId: String,
+    detail: MinecraftVersionDetail,
+    capacity: SafCapacityResult,
+    verifiedReusableContentKeys: Set<String> = emptySet()
+): MinecraftManifestPlanResult {
+    if (selectedVersionId.isBlank() || detail.id.isBlank()) {
+        return MinecraftManifestPlanResult.Invalid(
+            MinecraftManifestPlanResult.Reason.INVALID_VERSION_ID
+        )
+    }
+    if (selectedVersionId != detail.id) {
+        return MinecraftManifestPlanResult.Invalid(
+            MinecraftManifestPlanResult.Reason.VERSION_ID_MISMATCH
+        )
+    }
+
+    val downloads = buildList {
+        add(detail.client)
+        detail.libraries.mapNotNullTo(this) { it.artifact }
+        detail.assetIndex?.let(::add)
+    }
+
+    val artifacts = downloads.map { download ->
+        if (!isHttpsUrl(download.url)) {
+            return MinecraftManifestPlanResult.Invalid(
+                MinecraftManifestPlanResult.Reason.INVALID_DOWNLOAD_URL
+            )
+        }
+        if (!download.sha1.matches(Regex("[a-fA-F0-9]{40}"))) {
+            return MinecraftManifestPlanResult.Invalid(
+                MinecraftManifestPlanResult.Reason.INVALID_SHA1
+            )
+        }
+        if (download.sizeBytes < 0L) {
+            return MinecraftManifestPlanResult.Invalid(
+                MinecraftManifestPlanResult.Reason.INVALID_SIZE
+            )
+        }
+        InstallArtifact("sha1:${download.sha1.lowercase()}", download.sizeBytes)
+    }
+
+    return MinecraftManifestPlanResult.Ready(
+        InstallPreflightRequest(
+            versionId = detail.id,
+            artifacts = artifacts,
+            verifiedReusableContentKeys = verifiedReusableContentKeys,
+            capacity = capacity
+        )
+    )
+}
+
+private fun isHttpsUrl(value: String): Boolean = try {
+    val uri = URI(value)
+    uri.scheme.equals("https", ignoreCase = true) &&
+        !uri.host.isNullOrBlank() &&
+        uri.userInfo == null
+} catch (_: Exception) {
+    false
+}
