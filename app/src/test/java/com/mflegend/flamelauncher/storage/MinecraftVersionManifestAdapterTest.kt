@@ -1,0 +1,97 @@
+package com.mflegend.flamelauncher.storage
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MinecraftVersionManifestAdapterTest {
+    private val capacity = SafCapacityResult.Unknown(
+        SafCapacityResult.Reason.VALUE_UNAVAILABLE
+    )
+
+    private fun download(hash: String = "a".repeat(40), size: Long = 100L) =
+        MinecraftDownload("https://resources.download.minecraft.net/file", hash, size)
+
+    @Test
+    fun mapsClientLibrariesAndAssetIndexToSha1Artifacts() {
+        val detail = MinecraftVersionDetail(
+            id = "1.21.4",
+            client = download(),
+            libraries = listOf(MinecraftLibrary(download("b".repeat(40), 200L))),
+            assetIndex = download("c".repeat(40), 300L)
+        )
+
+        val result = adaptMinecraftVersionDetail("1.21.4", detail, capacity)
+
+        assertTrue(result is MinecraftManifestPlanResult.Ready)
+        val request = (result as MinecraftManifestPlanResult.Ready).request
+        assertEquals(listOf(
+            InstallArtifact("sha1:${"a".repeat(40)}", 100L),
+            InstallArtifact("sha1:${"b".repeat(40)}", 200L),
+            InstallArtifact("sha1:${"c".repeat(40)}", 300L)
+        ), request.artifacts)
+        assertEquals(capacity, request.capacity)
+    }
+
+    @Test
+    fun rejectsSelectedVersionMismatch() {
+        val result = adaptMinecraftVersionDetail(
+            "1.20.1",
+            MinecraftVersionDetail("1.21.4", download(), emptyList(), null),
+            capacity
+        )
+        assertEquals(
+            MinecraftManifestPlanResult.Invalid(
+                MinecraftManifestPlanResult.Reason.VERSION_ID_MISMATCH
+            ),
+            result
+        )
+    }
+
+    @Test
+    fun rejectsNonHttpsDownloadUrls() {
+        val result = adaptMinecraftVersionDetail(
+            "1.21.4",
+            MinecraftVersionDetail(
+                "1.21.4",
+                download().copy(url = "http://example.com/client.jar"),
+                emptyList(),
+                null
+            ),
+            capacity
+        )
+        assertEquals(
+            MinecraftManifestPlanResult.Invalid(
+                MinecraftManifestPlanResult.Reason.INVALID_DOWNLOAD_URL
+            ),
+            result
+        )
+    }
+
+    @Test
+    fun rejectsMalformedHashesAndNegativeSizes() {
+        val badHash = adaptMinecraftVersionDetail(
+            "1.21.4",
+            MinecraftVersionDetail("1.21.4", download(hash = "not-a-hash"), emptyList(), null),
+            capacity
+        )
+        assertEquals(
+            MinecraftManifestPlanResult.Invalid(
+                MinecraftManifestPlanResult.Reason.INVALID_SHA1
+            ),
+            badHash
+        )
+
+        val badSize = adaptMinecraftVersionDetail(
+            "1.21.4",
+            MinecraftVersionDetail("1.21.4", download(size = -1L), emptyList(), null),
+            capacity
+        )
+        assertEquals(
+            MinecraftManifestPlanResult.Invalid(
+                MinecraftManifestPlanResult.Reason.INVALID_SIZE
+            ),
+            badSize
+        )
+    }
+}
