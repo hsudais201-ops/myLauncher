@@ -11,7 +11,9 @@ data class MinecraftVersionDetail(
     val id: String,
     val client: MinecraftDownload,
     val libraries: List<MinecraftLibrary>,
-    val assetIndex: MinecraftDownload?
+    val assetIndex: MinecraftDownload?,
+    /** Resolved objects from the asset index; hashes deduplicate shared assets. */
+    val assetObjects: List<MinecraftDownload> = emptyList()
 )
 
 data class MinecraftLibrary(val artifact: MinecraftDownload?)
@@ -61,6 +63,7 @@ fun adaptMinecraftVersionDetail(
         add(detail.client)
         detail.libraries.mapNotNullTo(this) { it.artifact }
         detail.assetIndex?.let(::add)
+        addAll(detail.assetObjects)
     }
 
     val artifacts = downloads.map { download ->
