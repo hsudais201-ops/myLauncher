@@ -13,12 +13,14 @@ class MinecraftVersionManifestAdapterTest {
         MinecraftDownload("https://resources.download.minecraft.net/file", hash, size)
 
     @Test
-    fun mapsClientLibrariesAndAssetIndexToSha1Artifacts() {
+    fun mapsClientLibrariesAssetIndexAndResolvedObjectsToSha1Artifacts() {
         val detail = MinecraftVersionDetail(
             id = "1.21.4",
             client = download(),
             libraries = listOf(MinecraftLibrary(download("b".repeat(40), 200L))),
-            assetIndex = download("c".repeat(40), 300L)
+            assetIndex = download("c".repeat(40), 300L),
+            assetObjects = listOf(download("d".repeat(40), 400L)),
+            assetObjectsResolved = true
         )
 
         val result = adaptMinecraftVersionDetail("1.21.4", detail, capacity)
@@ -28,9 +30,35 @@ class MinecraftVersionManifestAdapterTest {
         assertEquals(listOf(
             InstallArtifact("sha1:${"a".repeat(40)}", 100L),
             InstallArtifact("sha1:${"b".repeat(40)}", 200L),
-            InstallArtifact("sha1:${"c".repeat(40)}", 300L)
+            InstallArtifact("sha1:${"c".repeat(40)}", 300L),
+            InstallArtifact("sha1:${"d".repeat(40)}", 400L)
         ), request.artifacts)
         assertEquals(capacity, request.capacity)
+    }
+
+    @Test
+    fun rejectsAssetIndexUntilAllObjectsAreResolved() {
+        val result = adaptMinecraftVersionDetail(
+            "1.21.4",
+            MinecraftVersionDetail("1.21.4", download(), emptyList(), download("c".repeat(40))),
+            capacity
+        )
+        assertEquals(
+            MinecraftManifestPlanResult.Invalid(
+                MinecraftManifestPlanResult.Reason.ASSET_OBJECTS_NOT_RESOLVED
+            ),
+            result
+        )
+    }
+
+    @Test
+    fun permitsVersionWithoutAssetIndex() {
+        val result = adaptMinecraftVersionDetail(
+            "1.21.4",
+            MinecraftVersionDetail("1.21.4", download(), emptyList(), null),
+            capacity
+        )
+        assertTrue(result is MinecraftManifestPlanResult.Ready)
     }
 
     @Test
