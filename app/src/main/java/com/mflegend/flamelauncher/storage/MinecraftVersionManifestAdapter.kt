@@ -18,7 +18,15 @@ data class MinecraftVersionDetail(
     val assetObjectsResolved: Boolean = false
 )
 
-data class MinecraftLibrary(val artifact: MinecraftDownload?)
+/**
+ * [required] is false only when the current platform/rule evaluation proves
+ * this library entry is inapplicable. A required entry with no resolved
+ * artifact is incomplete metadata and must block preflight.
+ */
+data class MinecraftLibrary(
+    val artifact: MinecraftDownload?,
+    val required: Boolean = true
+)
 
 data class MinecraftDownload(
     val url: String,
@@ -36,7 +44,8 @@ sealed interface MinecraftManifestPlanResult {
         INVALID_DOWNLOAD_URL,
         INVALID_SHA1,
         INVALID_SIZE,
-        ASSET_OBJECTS_NOT_RESOLVED
+        ASSET_OBJECTS_NOT_RESOLVED,
+        UNRESOLVED_REQUIRED_LIBRARY
     }
 }
 
@@ -66,6 +75,14 @@ fun adaptMinecraftVersionDetail(
     if (detail.assetIndex != null && !detail.assetObjectsResolved) {
         return MinecraftManifestPlanResult.Invalid(
             MinecraftManifestPlanResult.Reason.ASSET_OBJECTS_NOT_RESOLVED
+        )
+    }
+    // A missing artifact is skippable only when platform/rule evaluation has
+    // explicitly marked that library entry inapplicable. Required libraries
+    // (including unresolved native classifiers) must never disappear silently.
+    if (detail.libraries.any { it.required && it.artifact == null }) {
+        return MinecraftManifestPlanResult.Invalid(
+            MinecraftManifestPlanResult.Reason.UNRESOLVED_REQUIRED_LIBRARY
         )
     }
 
