@@ -13,7 +13,9 @@ data class MinecraftVersionDetail(
     val libraries: List<MinecraftLibrary>,
     val assetIndex: MinecraftDownload?,
     /** Resolved objects from the asset index; hashes deduplicate shared assets. */
-    val assetObjects: List<MinecraftDownload> = emptyList()
+    val assetObjects: List<MinecraftDownload> = emptyList(),
+    /** True only after every asset-index object has been parsed and validated. */
+    val assetObjectsResolved: Boolean = false
 )
 
 data class MinecraftLibrary(val artifact: MinecraftDownload?)
@@ -33,7 +35,8 @@ sealed interface MinecraftManifestPlanResult {
         INVALID_VERSION_ID,
         INVALID_DOWNLOAD_URL,
         INVALID_SHA1,
-        INVALID_SIZE
+        INVALID_SIZE,
+        ASSET_OBJECTS_NOT_RESOLVED
     }
 }
 
@@ -56,6 +59,13 @@ fun adaptMinecraftVersionDetail(
     if (selectedVersionId != detail.id) {
         return MinecraftManifestPlanResult.Invalid(
             MinecraftManifestPlanResult.Reason.VERSION_ID_MISMATCH
+        )
+    }
+    // The asset-index JSON lists the actual downloadable objects. Counting only
+    // the index file would understate required space, so fail closed until resolved.
+    if (detail.assetIndex != null && !detail.assetObjectsResolved) {
+        return MinecraftManifestPlanResult.Invalid(
+            MinecraftManifestPlanResult.Reason.ASSET_OBJECTS_NOT_RESOLVED
         )
     }
 
