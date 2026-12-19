@@ -36,8 +36,11 @@ class SafStorageCapacityReader {
             return providerError()
         }
 
+        val path = parsed.rawPath.orEmpty()
         if (!parsed.scheme.equals("content", ignoreCase = true) ||
-            parsed.rawAuthority.isNullOrBlank()
+            parsed.rawAuthority.isNullOrBlank() ||
+            !path.startsWith("/tree/") ||
+            path.removePrefix("/tree/").isBlank()
         ) {
             return providerError()
         }
