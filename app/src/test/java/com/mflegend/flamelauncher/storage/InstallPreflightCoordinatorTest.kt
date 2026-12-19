@@ -183,4 +183,31 @@ class InstallPreflightCoordinatorTest {
 
         coordinator.start(treeUri, artifacts, emptySet()) { }
     }
+
+    @Test
+    fun stagingFailurePropagatesInsteadOfReportingStarted() = runBlocking {
+        val coordinator = InstallPreflightCoordinator {
+            SafCapacityResult.Known(128L * 1024 * 1024)
+        }
+
+        val failure = runCatching {
+            coordinator.start(treeUri, artifacts, emptySet()) {
+                error("temporary document creation failed")
+            }
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertEquals("temporary document creation failed", failure?.message)
+    }
+
+    @Test(expected = CancellationException::class)
+    fun cancellationDuringStagingIsPropagated() = runBlocking {
+        val coordinator = InstallPreflightCoordinator {
+            SafCapacityResult.Known(128L * 1024 * 1024)
+        }
+
+        coordinator.start(treeUri, artifacts, emptySet()) {
+            throw CancellationException("staging cancelled")
+        }
+    }
 }
