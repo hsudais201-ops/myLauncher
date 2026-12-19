@@ -21,6 +21,35 @@ data class StoragePreflightEstimate(
 }
 
 object StoragePreflight {
+    /**
+     * Removes artifacts whose content keys are already present in the verified,
+     * reusable set. Callers must add a key only after hash/size verification;
+     * merely finding a file with a matching name is not sufficient.
+     *
+     * Invalid blank keys are deliberately retained so estimate() can reject
+     * malformed metadata instead of silently dropping it as reusable.
+     */
+    fun missingArtifacts(
+        candidates: List<InstallArtifact>,
+        verifiedReusableContentKeys: Set<String>
+    ): List<InstallArtifact> {
+        // Validate manifest consistency before excluding reusable content. If a key
+        // has conflicting sizes, retain every row so estimate() rejects the manifest
+        // instead of silently hiding the conflict behind the reusable-key set.
+        val conflictingKeys = candidates
+            .filter { it.contentKey.isNotBlank() && it.sizeBytes >= 0L }
+            .groupBy { it.contentKey }
+            .filterValues { rows -> rows.map { it.sizeBytes }.distinct().size > 1 }
+            .keys
+
+        return candidates.filter { artifact ->
+            artifact.contentKey.isBlank() ||
+                artifact.sizeBytes < 0L ||
+                artifact.contentKey in conflictingKeys ||
+                artifact.contentKey !in verifiedReusableContentKeys
+        }
+    }
+
     private const val FIXED_SAFETY_MARGIN_BYTES = 16L * 1024 * 1024
     private const val SAFETY_MARGIN_PERCENT = 10L
 
@@ -71,9 +100,56 @@ object StoragePreflight {
         return StoragePreflightEstimate(requiredBytes, availableBytes, status)
     }
 
+    /**
+     * Adapts the SAF reader result without treating unknown capacity as free space.
+     * Known negative values are passed to the estimator so they become INVALID_METADATA.
+     */
+    fun estimate(
+        missingArtifacts: List<InstallArtifact>,
+        capacity: SafCapacityResult
+    ): StoragePreflightEstimate = estimate(
+        missingArtifacts,
+        availableBytes = when (capacity) {
+            is SafCapacityResult.Known -> capacity.availableBytes
+            is SafCapacityResult.Unknown -> null
+        }
+    )
+
     private fun invalid(availableBytes: Long?) = StoragePreflightEstimate(
         additionalBytes = 0L,
         availableBytes = availableBytes,
         status = StoragePreflightEstimate.Status.INVALID_METADATA
     )
 }
+
+
+/**
+ * User-facing gate for an install coordinator.
+ *
+ * UNKNOWN_CAPACITY must never be treated as an automatic pass: the coordinator
+ * must surface a warning and obtain an explicit user decision before creating
+ * any download/staging documents. Known-insufficient and invalid estimates
+ * cannot be overridden by that confirmation.
+ */
+enum class InstallPreflightDecision {
+    PROCEED,
+    PROCEED_WITH_UNKNOWN_CAPACITY_WARNING,
+    REQUIRE_USER_CONFIRMATION,
+    BLOCK_INSUFFICIENT_CAPACITY,
+    BLOCK_INVALID_METADATA
+}
+
+fun StoragePreflightEstimate.decision(userConfirmedUnknownCapacity: Boolean = false): InstallPreflightDecision =
+    when (status) {
+        StoragePreflightEstimate.Status.SUFFICIENT -> InstallPreflightDecision.PROCEED
+        StoragePreflightEstimate.Status.INSUFFICIENT ->
+            InstallPreflightDecision.BLOCK_INSUFFICIENT_CAPACITY
+        StoragePreflightEstimate.Status.UNKNOWN_CAPACITY ->
+            if (userConfirmedUnknownCapacity) {
+                InstallPreflightDecision.PROCEED_WITH_UNKNOWN_CAPACITY_WARNING
+            } else {
+                InstallPreflightDecision.REQUIRE_USER_CONFIRMATION
+            }
+        StoragePreflightEstimate.Status.INVALID_METADATA ->
+            InstallPreflightDecision.BLOCK_INVALID_METADATA
+    }
