@@ -13,8 +13,9 @@ class MinecraftAssetIndexParserTest {
             """{"objects":{"music/menu.ogg":{"hash":"$hashA","size":120},"icons/icon.png":{"hash":"$hashB","size":45}}}"""
         )
         assertEquals(2, parsed.size)
-        assertEquals("objects/01/$hashA", parsed[0].relativePath)
-        assertEquals(120L, parsed[0].size)
+        val assetA = parsed.single { it.hash == hashA }
+        assertEquals("objects/01/$hashA", assetA.relativePath)
+        assertEquals(120L, assetA.size)
     }
 
     @Test fun duplicateHashesAreCountedOnlyOnce() {
