@@ -68,9 +68,7 @@ class MinecraftAssetIndexDocumentParserTest {
     fun rejectsNonIntegralAndNegativeSizes() {
         for (size in listOf("-1", "1.5", "\"large\"", "null")) {
             assertEquals(
-                MinecraftAssetIndexDocumentResult.Invalid(MinecraftAssetIndexDocumentResult.Reason.INVALID_SIZE_TYPE)
-                    .takeIf { size != "-1" }
-                    ?: MinecraftAssetIndexDocumentResult.Invalid(MinecraftAssetIndexDocumentResult.Reason.INVALID_OBJECT_ENTRY),
+                MinecraftAssetIndexDocumentResult.Invalid(MinecraftAssetIndexDocumentResult.Reason.INVALID_SIZE_TYPE),
                 parseMinecraftAssetIndexDocument(
                     """{"objects":{"file":{"hash":"${hash('a')}","size":$size}}}"""
                 )
