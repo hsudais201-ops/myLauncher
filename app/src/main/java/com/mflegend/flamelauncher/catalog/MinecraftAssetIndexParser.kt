@@ -30,7 +30,11 @@ internal object MinecraftAssetIndexParser {
             val descriptor = objects.getJSONObject(logicalName)
             val hash = descriptor.optString("hash").trim().lowercase()
             requireSha1Value(hash, "asset object")
-            val size = descriptor.optLong("size", -1L)
+            val rawSize = descriptor.opt("size")
+            require(rawSize is Int || rawSize is Long) {
+                "Asset object $logicalName must declare size as a whole JSON integer."
+            }
+            val size = (rawSize as Number).toLong()
             require(size >= 0L) { "Asset object $logicalName has an invalid size." }
 
             val objectPath = "objects/${hash.substring(0, 2)}/$hash"
