@@ -70,12 +70,14 @@ fun parseMinecraftAssetIndexDocument(json: String): MinecraftAssetIndexDocumentR
             MinecraftAssetIndexDocumentResult.Ready(decoded.sortedBy { it.logicalName })
         is MinecraftAssetIndexResolution.Invalid ->
             MinecraftAssetIndexDocumentResult.Invalid(
-                MinecraftAssetIndexDocumentParserReason.from(resolution.reason)
+                when (resolution.reason) {
+                    MinecraftAssetIndexResolution.Reason.INVALID_SIZE ->
+                        MinecraftAssetIndexDocumentResult.Reason.INVALID_SIZE_TYPE
+                    MinecraftAssetIndexResolution.Reason.EMPTY_LOGICAL_NAME,
+                    MinecraftAssetIndexResolution.Reason.INVALID_SHA1,
+                    MinecraftAssetIndexResolution.Reason.CONFLICTING_SIZE_FOR_HASH ->
+                        MinecraftAssetIndexDocumentResult.Reason.INVALID_OBJECT_ENTRY
+                }
             )
     }
-}
-
-private object MinecraftAssetIndexDocumentParserReason {
-    fun from(reason: MinecraftAssetIndexResolution.Reason) =
-        MinecraftAssetIndexDocumentResult.Reason.INVALID_OBJECT_ENTRY
 }
