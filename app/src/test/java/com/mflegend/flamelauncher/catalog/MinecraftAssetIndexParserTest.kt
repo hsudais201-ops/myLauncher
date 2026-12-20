@@ -42,6 +42,19 @@ class MinecraftAssetIndexParserTest {
         }
     }
 
+    @Test fun nonIntegerAssetSizesAreRejectedInsteadOfCoerced() {
+        assertThrows(IllegalArgumentException::class.java) {
+            MinecraftAssetIndexParser.parse(
+                """{"objects":{"string-size":{"hash":"$hashA","size":"120"}}}"""
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            MinecraftAssetIndexParser.parse(
+                """{"objects":{"fractional-size":{"hash":"$hashA","size":120.5}}}"""
+            )
+        }
+    }
+
     @Test fun missingObjectsMapIsRejected() {
         assertThrows(IllegalArgumentException::class.java) {
             MinecraftAssetIndexParser.parse("""{"virtual":true}""")
