@@ -140,11 +140,12 @@ fun adaptMinecraftVersionDetail(
             )
         }
         val artifact = InstallArtifact("sha1:${download.sha1.lowercase()}", download.sizeBytes)
-        if (expectedByPath.putIfAbsent(path, artifact) != null) {
+        if (path in expectedByPath) {
             return MinecraftManifestPlanResult.Invalid(
                 MinecraftManifestPlanResult.Reason.DUPLICATE_ARTIFACT_PATH
             )
         }
+        expectedByPath[path] = artifact
     }
 
     val artifacts = expectedByPath.values.toList()
