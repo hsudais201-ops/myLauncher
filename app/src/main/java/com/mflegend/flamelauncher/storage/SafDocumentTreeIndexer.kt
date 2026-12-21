@@ -28,9 +28,9 @@ data class SafTreeIndex(
 /**
  * Recursively indexes a SAF tree without relying on provider query ordering.
  *
- * Unsafe path segments and path collisions fail closed: those paths are not
- * returned. Repeated document IDs are visited once, preventing provider cycles.
- * The returned document IDs must still be converted to URIs and passed through
+ * Unsafe path segments and any file/directory path collisions fail closed.
+ * Repeated document IDs are visited once, preventing provider cycles. The
+ * returned document IDs must still be converted to URIs and passed through
  * [SafArtifactReuseAdapter] for byte-level verification before reuse.
  */
 fun indexSafDocumentTree(
@@ -41,12 +41,26 @@ fun indexSafDocumentTree(
 
     val files = linkedMapOf<String, String>()
     val rejected = linkedSetOf<String>()
+    val pathKinds = mutableMapOf<String, Boolean>()
     val visitedIds = hashSetOf(rootDocumentId)
     val pending = ArrayDeque<Pair<String, String>>()
     pending.add(rootDocumentId to "")
 
+    fun hasRejectedAncestor(path: String): Boolean {
+        var ancestor = path
+        while (ancestor.isNotEmpty()) {
+            if (ancestor in rejected) return true
+            ancestor = ancestor.substringBeforeLast('/', missingDelimiterValue = "")
+        }
+        return false
+    }
+
     while (pending.isNotEmpty()) {
         val (parentId, parentPath) = pending.removeFirst()
+        // A directory may have been queued before a sibling exposed a
+        // file/directory collision at the same path. Never traverse it.
+        if (hasRejectedAncestor(parentPath)) continue
+
         val entries = children.children(parentId)
             .sortedWith(compareBy<SafTreeEntry> { it.displayName }.thenBy { it.documentId })
 
@@ -60,6 +74,16 @@ fun indexSafDocumentTree(
 
             if (!safe) {
                 rejected += candidatePath
+                files.remove(candidatePath)
+                continue
+            }
+            if (candidatePath in rejected || hasRejectedAncestor(parentPath)) continue
+
+            // Track directories as well as files: a provider can expose both
+            // kinds under the same display path, making the mapping ambiguous.
+            if (candidatePath in pathKinds) {
+                files.remove(candidatePath)
+                rejected += candidatePath
                 continue
             }
             if (!visitedIds.add(entry.documentId)) {
@@ -67,12 +91,10 @@ fun indexSafDocumentTree(
                 continue
             }
 
+            pathKinds[candidatePath] = entry.isDirectory
             if (entry.isDirectory) {
                 pending.add(entry.documentId to candidatePath)
-            } else if (candidatePath in files) {
-                files.remove(candidatePath)
-                rejected += candidatePath
-            } else if (candidatePath !in rejected) {
+            } else {
                 files[candidatePath] = entry.documentId
             }
         }
