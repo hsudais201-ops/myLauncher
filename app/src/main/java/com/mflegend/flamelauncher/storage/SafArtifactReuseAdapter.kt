@@ -1,5 +1,7 @@
 package com.mflegend.flamelauncher.storage
 
+import android.content.ContentResolver
+import android.net.Uri
 import java.io.InputStream
 
 /**
@@ -42,6 +44,17 @@ object SafArtifactReuseAdapter {
             unreadableContentKeys = scanned.unreadableContentKeys +
                 (invalidUriKeys - scanned.verifiedContentKeys)
         )
+    }
+
+    /**
+     * Android SAF entry point. Call from a background dispatcher; persisted
+     * tree permissions must already be held by the application.
+     */
+    fun scanWithContentResolver(
+        documents: Collection<SafArtifactDocument>,
+        contentResolver: ContentResolver
+    ): VerifiedArtifactReuseScan = scan(documents) { documentUri ->
+        contentResolver.openInputStream(Uri.parse(documentUri))
     }
 
     private fun String.isContentUri(): Boolean =
