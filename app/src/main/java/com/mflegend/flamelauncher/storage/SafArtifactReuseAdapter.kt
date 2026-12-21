@@ -56,6 +56,24 @@ object SafArtifactReuseAdapter {
         )
     }
 
+
+    /**
+     * Maps exact relative paths from a completed SAF tree index to manifest
+     * artifacts. Missing paths are retained with an empty locator so the
+     * scanner reports them unreadable rather than silently omitting them.
+     */
+    fun mapExpectedArtifacts(
+        expectedArtifactsByRelativePath: Map<String, InstallArtifact>,
+        documentUrisByRelativePath: Map<String, String>
+    ): List<SafArtifactDocument> = expectedArtifactsByRelativePath
+        .toSortedMap()
+        .map { (relativePath, artifact) ->
+            SafArtifactDocument(
+                artifact = artifact,
+                documentUri = documentUrisByRelativePath[relativePath].orEmpty()
+            )
+        }
+
     /**
      * Android SAF entry point. Call from a background dispatcher; persisted
      * tree permissions must already be held by the application.
