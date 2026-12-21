@@ -200,11 +200,16 @@ class SafMinecraftInstallOperations(
                     ?: throw IllegalStateException("SAF provider cannot promote verified artifact")
             } catch (failure: Exception) {
                 if (backup != null) {
-                    try {
-                        val restored = gateway.rename(backup.uri, finalName)
-                        if (restored != null) owned.temporaryDocuments.remove(backup.uri)
+                    val restored = try {
+                        gateway.rename(backup.uri, finalName)
                     } catch (_: Exception) {
-                        // Preserve promotion failure; cleanup reports any leftover temporary documents.
+                        null
+                    }
+                    // If rollback is unsupported, preserve the backup rather than
+                    // allowing generic workspace cleanup to delete the user's old file.
+                    owned.temporaryDocuments.remove(backup.uri)
+                    if (restored == null) {
+                        // The backup remains in the selected tree for manual recovery.
                     }
                 }
                 throw failure
