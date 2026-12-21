@@ -26,6 +26,8 @@ class SafMinecraftInstallOperationsTest {
         )
         private var nextId = 0
         var failRename = false
+        var failRenameOnCall: Int? = null
+        private var renameCalls = 0
 
         override fun rootDocumentUri() = "root"
 
@@ -65,7 +67,8 @@ class SafMinecraftInstallOperationsTest {
         override fun delete(documentUri: String): Boolean = nodes.remove(documentUri) != null
 
         override fun rename(documentUri: String, newDisplayName: String): SafInstallDocument? {
-            if (failRename) return null
+            renameCalls++
+            if (failRename || renameCalls == failRenameOnCall) return null
             val node = nodes[documentUri] ?: return null
             if (nodes.values.any { it.parent == node.parent && it.name == newDisplayName }) return null
             node.name = newDisplayName
@@ -167,6 +170,73 @@ class SafMinecraftInstallOperationsTest {
             throw AssertionError("Expected SHA-1 mismatch")
         } catch (_: java.io.IOException) {
             // Expected: only the temporary document was written.
+        }
+
+        assertTrue(original.contentEquals(gateway.bytesAt("versions/1.21.4/client.jar")))
+        operations.removeWorkspace(workspace)
+    }
+
+    @Test
+    fun verifiedReplacementPromotesNewArtifactAndRemovesBackup() = runBlocking {
+        val original = "old artifact".toByteArray()
+        val replacement = "new verified artifact".toByteArray()
+        val gateway = FakeGateway()
+        val seed = SafMinecraftInstallOperations(
+            "content://provider/tree/root",
+            gateway,
+            VerifiedMinecraftArtifactDownloader(connectionFactory = { connection(original) })
+        )
+        seed.downloadVerifyAndPromote(
+            MinecraftInstallStage("seed", listOf(artifact("versions/1.21.4/client.jar", original))),
+            seed.createWorkspace()
+        ) { _, _ -> }
+
+        val operations = SafMinecraftInstallOperations(
+            "content://provider/tree/root",
+            gateway,
+            VerifiedMinecraftArtifactDownloader(connectionFactory = { connection(replacement) })
+        )
+        val workspace = operations.createWorkspace()
+        operations.downloadVerifyAndPromote(
+            MinecraftInstallStage("client", listOf(artifact("versions/1.21.4/client.jar", replacement))),
+            workspace
+        ) { _, _ -> }
+
+        assertTrue(replacement.contentEquals(gateway.bytesAt("versions/1.21.4/client.jar")))
+        assertFalse(gateway.names().any { it.contains(".flame-backup-") })
+        operations.removeWorkspace(workspace)
+    }
+
+    @Test
+    fun failedPromotionRollsBackPreviousArtifact() = runBlocking {
+        val original = "old artifact stays".toByteArray()
+        val replacement = "new verified artifact".toByteArray()
+        val gateway = FakeGateway()
+        val seed = SafMinecraftInstallOperations(
+            "content://provider/tree/root",
+            gateway,
+            VerifiedMinecraftArtifactDownloader(connectionFactory = { connection(original) })
+        )
+        seed.downloadVerifyAndPromote(
+            MinecraftInstallStage("seed", listOf(artifact("versions/1.21.4/client.jar", original))),
+            seed.createWorkspace()
+        ) { _, _ -> }
+
+        gateway.failRenameOnCall = 2
+        val operations = SafMinecraftInstallOperations(
+            "content://provider/tree/root",
+            gateway,
+            VerifiedMinecraftArtifactDownloader(connectionFactory = { connection(replacement) })
+        )
+        val workspace = operations.createWorkspace()
+        try {
+            operations.downloadVerifyAndPromote(
+                MinecraftInstallStage("client", listOf(artifact("versions/1.21.4/client.jar", replacement))),
+                workspace
+            ) { _, _ -> }
+            throw AssertionError("Expected promotion failure")
+        } catch (_: IllegalStateException) {
+            // Expected: backup is renamed back to the final path.
         }
 
         assertTrue(original.contentEquals(gateway.bytesAt("versions/1.21.4/client.jar")))
