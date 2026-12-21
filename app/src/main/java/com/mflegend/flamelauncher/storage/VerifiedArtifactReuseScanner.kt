@@ -59,12 +59,16 @@ object VerifiedArtifactReuseScanner {
                 continue
             }
 
-            val result = stream.use {
-                MinecraftArtifactVerifier.verify(
-                    input = it,
-                    expectedSha1 = hash,
-                    expectedSizeBytes = entries.first().sizeBytes
-                )
+            val result = try {
+                stream.use {
+                    MinecraftArtifactVerifier.verify(
+                        input = it,
+                        expectedSha1 = hash,
+                        expectedSizeBytes = entries.first().sizeBytes
+                    )
+                }
+            } catch (_: Exception) {
+                MinecraftArtifactVerifier.Result.Unreadable
             }
             when (result) {
                 is MinecraftArtifactVerifier.Result.Verified -> verified += key
