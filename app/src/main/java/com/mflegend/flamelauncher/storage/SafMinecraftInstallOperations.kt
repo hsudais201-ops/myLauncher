@@ -226,7 +226,7 @@ class SafMinecraftInstallOperations(
         }
     }
 
-    override suspend fun removeWorkspace(workspace: MinecraftInstallWorkspace) =
+    override suspend fun removeWorkspace(workspace: MinecraftInstallWorkspace): Unit =
         withContext(ioDispatcher) {
             val owned = workspace as? Workspace
                 ?: throw IllegalArgumentException("Workspace was not created by this SAF adapter")
