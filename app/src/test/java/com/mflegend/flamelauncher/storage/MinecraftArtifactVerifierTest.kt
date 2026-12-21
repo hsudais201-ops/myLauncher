@@ -108,4 +108,21 @@ class MinecraftArtifactVerifierTest {
             MinecraftArtifactVerifier.verify(stream, "a".repeat(40), 1L)
         )
     }
+
+    @Test
+    fun handlesZeroLengthBulkReadsWithoutSpinning() {
+        val bytes = "fallback".toByteArray()
+        val stream = object : InputStream() {
+            private val delegate = ByteArrayInputStream(bytes)
+
+            override fun read(): Int = delegate.read()
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int = 0
+        }
+
+        assertEquals(
+            MinecraftArtifactVerifier.Result.Verified(sha1(bytes), bytes.size.toLong()),
+            MinecraftArtifactVerifier.verify(stream, sha1(bytes), bytes.size.toLong())
+        )
+    }
 }
