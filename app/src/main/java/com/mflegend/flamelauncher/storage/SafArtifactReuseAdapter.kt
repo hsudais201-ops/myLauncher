@@ -39,10 +39,14 @@ object SafArtifactReuseAdapter {
         // rejects conflicting sizes before invoking this opener. Avoid an O(n²)
         // search when an asset index contains thousands of distinct objects.
         val documentByContentKey = eligible
+            .sortedBy { it.documentUri }
             .distinctBy { it.artifact.contentKey }
             .associateBy { it.artifact.contentKey }
 
-        val scanned = VerifiedArtifactReuseScanner.scan(eligible.map { it.artifact }) { artifact ->
+        // Include every manifest candidate in metadata consistency checks,
+        // even when its locator is invalid. Otherwise a conflicting size on
+        // an invalid-URI duplicate could be silently filtered out.
+        val scanned = VerifiedArtifactReuseScanner.scan(documents.map { it.artifact }) { artifact ->
             documentByContentKey[artifact.contentKey]?.let { openDocument(it.documentUri) }
         }
 
