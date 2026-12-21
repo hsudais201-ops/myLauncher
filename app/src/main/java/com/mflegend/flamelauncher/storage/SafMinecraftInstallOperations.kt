@@ -182,6 +182,7 @@ class SafMinecraftInstallOperations(
                 val backupName = "." + finalName + ".flame-backup-" + UUID.randomUUID()
                 backup = gateway.rename(previous.uri, backupName)
                     ?: throw IllegalStateException("SAF provider cannot safely replace existing artifact")
+                owned.temporaryDocuments += backup.uri
             }
 
             val promoted = try {
@@ -190,7 +191,8 @@ class SafMinecraftInstallOperations(
             } catch (failure: Exception) {
                 if (backup != null) {
                     try {
-                        gateway.rename(backup.uri, finalName)
+                        val restored = gateway.rename(backup.uri, finalName)
+                        if (restored != null) owned.temporaryDocuments.remove(backup.uri)
                     } catch (_: Exception) {
                         // Preserve promotion failure; cleanup reports any leftover temporary documents.
                     }
@@ -199,8 +201,11 @@ class SafMinecraftInstallOperations(
             }
 
             owned.temporaryDocuments.remove(temporary.uri)
-            if (backup != null && !gateway.delete(backup.uri)) {
-                throw IllegalStateException("Verified artifact promoted but backup cleanup failed")
+            if (backup != null) {
+                if (!gateway.delete(backup.uri)) {
+                    throw IllegalStateException("Verified artifact promoted but backup cleanup failed")
+                }
+                owned.temporaryDocuments.remove(backup.uri)
             }
             check(promoted.uri.isNotBlank())
         }
