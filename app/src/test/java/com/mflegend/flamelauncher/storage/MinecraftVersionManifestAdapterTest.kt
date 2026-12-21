@@ -101,6 +101,47 @@ class MinecraftVersionManifestAdapterTest {
     }
 
     @Test
+    fun rejectsRequiredLibraryWithoutResolvedArtifact() {
+        val result = adaptMinecraftVersionDetail(
+            "1.21.4",
+            MinecraftVersionDetail(
+                "1.21.4",
+                download(),
+                libraries = listOf(MinecraftLibrary(artifact = null)),
+                assetIndex = null
+            ),
+            capacity
+        )
+
+        assertEquals(
+            MinecraftManifestPlanResult.Invalid(
+                MinecraftManifestPlanResult.Reason.UNRESOLVED_REQUIRED_LIBRARY
+            ),
+            result
+        )
+    }
+
+    @Test
+    fun skipsLibraryOnlyWhenRulesMarkItInapplicable() {
+        val result = adaptMinecraftVersionDetail(
+            "1.21.4",
+            MinecraftVersionDetail(
+                "1.21.4",
+                download(),
+                libraries = listOf(MinecraftLibrary(artifact = null, required = false)),
+                assetIndex = null
+            ),
+            capacity
+        )
+
+        assertTrue(result is MinecraftManifestPlanResult.Ready)
+        assertEquals(
+            1,
+            (result as MinecraftManifestPlanResult.Ready).request.artifacts.size
+        )
+    }
+
+    @Test
     fun rejectsSelectedVersionMismatch() {
         val result = adaptMinecraftVersionDetail(
             "1.20.1",
