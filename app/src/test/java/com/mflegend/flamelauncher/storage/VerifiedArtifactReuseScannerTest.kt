@@ -2,6 +2,7 @@ package com.mflegend.flamelauncher.storage
 
 import java.io.ByteArrayInputStream
 import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -97,4 +98,21 @@ class VerifiedArtifactReuseScannerTest {
         assertEquals(setOf(candidate.contentKey), result.unreadableContentKeys)
         assertTrue(result.verifiedContentKeys.isEmpty())
     }
+    @Test(expected = CancellationException::class)
+    fun cancellationWhileOpeningDocumentIsPropagated() {
+        val candidate = artifact("cancel-open".toByteArray())
+        VerifiedArtifactReuseScanner.scan(listOf(candidate)) {
+            throw CancellationException("scan cancelled while opening")
+        }
+    }
+
+    @Test(expected = CancellationException::class)
+    fun cancellationWhileReadingDocumentIsPropagated() {
+        val candidate = artifact("cancel-read".toByteArray())
+        val stream = object : java.io.InputStream() {
+            override fun read(): Int = throw CancellationException("scan cancelled while reading")
+        }
+        VerifiedArtifactReuseScanner.scan(listOf(candidate)) { stream }
+    }
+
 }
