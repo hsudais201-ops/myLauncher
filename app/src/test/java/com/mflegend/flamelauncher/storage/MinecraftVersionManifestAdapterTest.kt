@@ -68,7 +68,7 @@ class MinecraftVersionManifestAdapterTest {
             MinecraftVersionDetail(
                 "1.21.4",
                 download(),
-                libraries = listOf(MinecraftLibrary(artifact = null, required = true)),
+                libraries = listOf(MinecraftLibrary(artifact = null)),
                 assetIndex = null
             ),
             capacity
