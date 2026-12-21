@@ -51,6 +51,22 @@ class SafArtifactReuseAdapterTest {
     }
 
     @Test
+    fun conflictingSizeOnInvalidUriStillInvalidatesContentKey() {
+        val bytes = "valid content".toByteArray()
+        val expected = artifact(bytes)
+        val conflicting = InstallArtifact(expected.contentKey, expected.sizeBytes + 1L)
+        val result = SafArtifactReuseAdapter.scan(
+            listOf(
+                SafArtifactDocument(expected, "content://provider/document/valid"),
+                SafArtifactDocument(conflicting, "file:///not-a-saf-uri")
+            )
+        ) { ByteArrayInputStream(bytes) }
+
+        assertTrue(result.verifiedContentKeys.isEmpty())
+        assertEquals(setOf(expected.contentKey), result.invalidMetadataContentKeys)
+    }
+
+    @Test
     fun providerOpenFailureIsNotReusable() {
         val bytes = "provider error".toByteArray()
         val expected = artifact(bytes)
