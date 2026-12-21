@@ -31,6 +31,9 @@ object MinecraftArtifactVerifier {
      * Reads [input] to EOF, counting bytes and computing SHA-1 in one pass.
      * Returns early when the stream exceeds the expected size. I/O failures are
      * reported as Unreadable; metadata errors never cause the stream to be read.
+     *
+     * A defensive single-byte fallback handles non-conforming streams that
+     * return zero from a non-empty bulk read, avoiding a busy loop.
      */
     fun verify(
         input: InputStream,
@@ -52,7 +55,17 @@ object MinecraftArtifactVerifier {
             while (true) {
                 val read = input.read(buffer)
                 if (read < 0) break
-                if (read == 0) continue
+
+                if (read == 0) {
+                    val singleByte = input.read()
+                    if (singleByte < 0) break
+                    if (totalBytes >= expectedSizeBytes) {
+                        return Result.Mismatch(Reason.SIZE_MISMATCH)
+                    }
+                    totalBytes++
+                    digest.update(singleByte.toByte())
+                    continue
+                }
 
                 if (read.toLong() > expectedSizeBytes - totalBytes) {
                     return Result.Mismatch(Reason.SIZE_MISMATCH)
