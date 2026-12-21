@@ -33,11 +33,24 @@ class MinecraftVersionManifestAdapterTest {
 
         assertTrue(result is MinecraftManifestPlanResult.Ready)
         val request = (result as MinecraftManifestPlanResult.Ready).request
+        val url = "https://resources.download.minecraft.net/file"
         assertEquals(listOf(
-            InstallArtifact("sha1:${"a".repeat(40)}", 100L),
-            InstallArtifact("sha1:${"b".repeat(40)}", 200L),
-            InstallArtifact("sha1:${"c".repeat(40)}", 300L),
-            InstallArtifact("sha1:${"d".repeat(40)}", 400L)
+            InstallArtifact(
+                "sha1:${"a".repeat(40)}", 100L,
+                "versions/1.21.4/1.21.4.jar", url
+            ),
+            InstallArtifact(
+                "sha1:${"b".repeat(40)}", 200L,
+                "libraries/test/${"b".repeat(40)}.jar", url
+            ),
+            InstallArtifact(
+                "sha1:${"c".repeat(40)}", 300L,
+                "assets/indexes/1.21.4.json", url
+            ),
+            InstallArtifact(
+                "sha1:${"d".repeat(40)}", 400L,
+                "assets/objects/dd/${"d".repeat(40)}", url
+            )
         ), request.artifacts)
         assertEquals(capacity, request.capacity)
         assertEquals(
