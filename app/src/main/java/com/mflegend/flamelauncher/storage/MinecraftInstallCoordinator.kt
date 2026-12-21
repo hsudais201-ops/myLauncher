@@ -189,6 +189,14 @@ class MinecraftInstallCoordinator(
             }
         }
 
-        return MinecraftInstallResult.Completed(completedStages)
+        return try {
+            operations.removeWorkspace(workspace)
+            MinecraftInstallResult.Completed(completedStages)
+        } catch (_: Exception) {
+            MinecraftInstallResult.Failed(
+                completedStages,
+                MinecraftInstallResult.FailureReason.CLEANUP_FAILED
+            )
+        }
     }
 }
