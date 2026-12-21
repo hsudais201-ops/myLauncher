@@ -16,7 +16,7 @@ data class SafArtifactDocument(
 
 /**
  * Bridges SAF document locators to the content verifier without depending on
- * Android framework classes, so the mapping and failure behavior are JVM-testable.
+ * Android framework classes, so mapping and failure behavior are JVM-testable.
  *
  * The caller must enumerate documents under the user-selected tree, map exact
  * expected relative artifact paths to document URIs, and invoke this function
@@ -27,23 +27,23 @@ object SafArtifactReuseAdapter {
         documents: Collection<SafArtifactDocument>,
         openDocument: (documentUri: String) -> InputStream?
     ): VerifiedArtifactReuseScan {
-        val invalidUris = documents
-            .filter { it.documentUri.isBlank() || !it.documentUri.startsWith("content://", ignoreCase = true) }
+        val eligible = documents.filter { it.documentUri.isContentUri() }
+        val invalidUriKeys = documents
+            .filterNot { it.documentUri.isContentUri() }
             .map { it.artifact.contentKey }
             .toSet()
 
-        val eligible = documents.filter {
-            it.documentUri.isNotBlank() && it.documentUri.startsWith("content://", ignoreCase = true)
-        }
-
         val scanned = VerifiedArtifactReuseScanner.scan(eligible.map { it.artifact }) { artifact ->
-            val document = eligible.firstOrNull { it.artifact.contentKey == artifact.contentKey }
-                ?: return@scan null
-            openDocument(document.documentUri)
+            eligible.firstOrNull { it.artifact.contentKey == artifact.contentKey }
+                ?.let { openDocument(it.documentUri) }
         }
 
         return scanned.copy(
-            unreadableContentKeys = scanned.unreadableContentKeys + invalidUris
+            unreadableContentKeys = scanned.unreadableContentKeys +
+                (invalidUriKeys - scanned.verifiedContentKeys)
         )
     }
+
+    private fun String.isContentUri(): Boolean =
+        startsWith("content://", ignoreCase = true)
 }
