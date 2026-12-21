@@ -128,6 +128,7 @@ class MinecraftInstallCoordinatorTest {
         assertEquals(MinecraftInstallResult.Completed(2), result)
         assertEquals(listOf("libraries", "client"), operations.completed)
         assertEquals(listOf(0, 1), progressStages)
+        assertTrue(operations.cleanupCalled)
     }
 
     @Test
