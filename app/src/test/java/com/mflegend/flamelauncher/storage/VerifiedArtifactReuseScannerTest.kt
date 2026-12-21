@@ -17,7 +17,7 @@ class VerifiedArtifactReuseScannerTest {
     @Test
     fun onlyVerifiedBytesBecomeReusable() {
         val good = "verified".toByteArray()
-        val bad = "tampered".toByteArray()
+        val bad = "tampered-data".toByteArray()
         val expected = artifact(good)
         val tampered = InstallArtifact(expected.contentKey, bad.size.toLong())
         val result = VerifiedArtifactReuseScanner.scan(listOf(expected, tampered)) {
