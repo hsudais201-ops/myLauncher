@@ -1,6 +1,7 @@
 package com.mflegend.flamelauncher.storage
 
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -11,7 +12,8 @@ class MinecraftInstallCoordinatorTest {
 
     private class FakeOperations(
         var failStage: Boolean = false,
-        var failCleanup: Boolean = false
+        var failCleanup: Boolean = false,
+        var cancelStage: Boolean = false
     ) : MinecraftInstallOperations {
         var workspaceCreated = false
         var cleanupCalled = false
@@ -27,6 +29,7 @@ class MinecraftInstallCoordinatorTest {
             workspace: MinecraftInstallWorkspace,
             onProgress: (Long, Long) -> Unit
         ) {
+            if (cancelStage) throw CancellationException("cancelled")
             if (failStage) error("stage failed")
             onProgress(10L, 10L)
             completed += stage.id
@@ -205,6 +208,24 @@ class MinecraftInstallCoordinatorTest {
             ),
             result
         )
+    }
+
+    @Test
+    fun cancellationStillCleansWorkspaceBeforePropagating() = runBlocking {
+        val operations = FakeOperations(cancelStage = true)
+        var cancellationObserved = false
+        try {
+            MinecraftInstallCoordinator(
+                preflight = { ready(SafCapacityResult.Known(Long.MAX_VALUE)) },
+                confirmUnknownCapacity = { false },
+                operations = operations
+            ).install(stages)
+        } catch (_: CancellationException) {
+            cancellationObserved = true
+        }
+
+        assertTrue(cancellationObserved)
+        assertTrue(operations.cleanupCalled)
     }
 
     @Test
