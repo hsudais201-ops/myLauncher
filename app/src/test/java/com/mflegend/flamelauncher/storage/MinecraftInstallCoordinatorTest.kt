@@ -47,7 +47,10 @@ class MinecraftInstallCoordinatorTest {
         val plan = prepareInstallPreflight(
             InstallPreflightRequest(
                 versionId = "1.21.4",
-                artifacts = listOf(InstallArtifact("client", 20L)),
+                artifacts = listOf(
+                    InstallArtifact("library", 10L),
+                    InstallArtifact("client", 20L)
+                ),
                 verifiedReusableContentKeys = emptySet(),
                 capacity = capacity
             )
@@ -125,6 +128,26 @@ class MinecraftInstallCoordinatorTest {
         assertEquals(MinecraftInstallResult.Completed(2), result)
         assertEquals(listOf("libraries", "client"), operations.completed)
         assertEquals(listOf(0, 1), progressStages)
+    }
+
+    @Test
+    fun stageArtifactsNotCoveredByPreflightAreBlocked() = runBlocking {
+        val operations = FakeOperations()
+        val result = MinecraftInstallCoordinator(
+            preflight = { ready(SafCapacityResult.Known(Long.MAX_VALUE)) },
+            confirmUnknownCapacity = { false },
+            operations = operations
+        ).install(
+            listOf(MinecraftInstallStage("unexpected", listOf(InstallArtifact("other", 5L))))
+        )
+
+        assertEquals(
+            MinecraftInstallResult.Blocked(
+                MinecraftInstallResult.BlockReason.INVALID_METADATA
+            ),
+            result
+        )
+        assertFalse(operations.workspaceCreated)
     }
 
     @Test
