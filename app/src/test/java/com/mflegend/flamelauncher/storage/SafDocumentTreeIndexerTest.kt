@@ -28,7 +28,7 @@ class SafDocumentTreeIndexerTest {
             result.filesByRelativePath.filterKeys { it != "assets/objects/ab/hash" }
         )
         assertTrue("unsafe slash-containing names must be rejected", result.rejectedRelativePaths.contains("assets/objects/ab/hash"))
-        assertEquals(4, result.visitedDocumentCount)
+        assertEquals(5, result.visitedDocumentCount)
     }
 
     @Test
