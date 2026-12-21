@@ -25,7 +25,7 @@ class SafDocumentTreeIndexerTest {
 
         assertEquals(
             mapOf("assets/objects/sound.ogg" to "sound", "client.jar" to "client"),
-            result.filesByRelativePath.filterKeys { it != "assets/objects/ab/hash" }
+            result.filesByRelativePath
         )
         assertTrue("unsafe slash-containing names must be rejected", result.rejectedRelativePaths.contains("assets/objects/ab/hash"))
         assertEquals(5, result.visitedDocumentCount)
@@ -59,6 +59,38 @@ class SafDocumentTreeIndexerTest {
 
         assertTrue(result.filesByRelativePath.isEmpty())
         assertEquals(setOf("same.jar"), result.rejectedRelativePaths)
+    }
+
+    @Test
+    fun fileAndDirectoryWithSamePathAreRejectedAndDirectoryIsNotTraversed() {
+        val tree = mapOf(
+            "root" to listOf(
+                SafTreeEntry("directory", "shared", true),
+                SafTreeEntry("file", "shared", false)
+            ),
+            "directory" to listOf(SafTreeEntry("child", "nested.jar", false))
+        )
+        val result = indexSafDocumentTree("root") { tree[it].orEmpty() }
+
+        assertTrue(result.filesByRelativePath.isEmpty())
+        assertEquals(setOf("shared"), result.rejectedRelativePaths)
+        assertEquals(3, result.visitedDocumentCount)
+    }
+
+    @Test
+    fun fileThenDirectoryCollisionAlsoRemovesFile() {
+        val tree = mapOf(
+            "root" to listOf(
+                SafTreeEntry("a-file", "shared", false),
+                SafTreeEntry("z-directory", "shared", true)
+            ),
+            "z-directory" to listOf(SafTreeEntry("child", "nested.jar", false))
+        )
+        val result = indexSafDocumentTree("root") { tree[it].orEmpty() }
+
+        assertTrue(result.filesByRelativePath.isEmpty())
+        assertEquals(setOf("shared"), result.rejectedRelativePaths)
+        assertEquals(3, result.visitedDocumentCount)
     }
 
     @Test
