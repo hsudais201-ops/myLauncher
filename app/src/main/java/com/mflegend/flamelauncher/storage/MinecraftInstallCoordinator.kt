@@ -1,6 +1,8 @@
 package com.mflegend.flamelauncher.storage
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
  * A resolved, ordered unit of Minecraft installation work.
@@ -169,7 +171,9 @@ class MinecraftInstallCoordinator(
             }
         } catch (cancelled: CancellationException) {
             try {
-                operations.removeWorkspace(workspace)
+                withContext(NonCancellable) {
+                    operations.removeWorkspace(workspace)
+                }
             } catch (_: Exception) {
                 // Cancellation remains observable even if best-effort cleanup fails.
             }
