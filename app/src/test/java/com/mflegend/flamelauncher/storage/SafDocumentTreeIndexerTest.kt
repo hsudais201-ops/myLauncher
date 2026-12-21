@@ -90,7 +90,8 @@ class SafDocumentTreeIndexerTest {
 
         assertTrue(result.filesByRelativePath.isEmpty())
         assertEquals(setOf("shared"), result.rejectedRelativePaths)
-        assertEquals(3, result.visitedDocumentCount)
+        // The colliding directory is deliberately not traversed.
+        assertEquals(2, result.visitedDocumentCount)
     }
 
     @Test
