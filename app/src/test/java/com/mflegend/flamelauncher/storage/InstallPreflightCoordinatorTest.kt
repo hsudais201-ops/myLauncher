@@ -176,7 +176,7 @@ class InstallPreflightCoordinatorTest {
     }
 
     @Test(expected = CancellationException::class)
-    fun cancellationFromCapacityReaderIsNotConvertedToUnknown() = runBlocking {
+    fun cancellationFromCapacityReaderIsNotConvertedToUnknown(): Unit = runBlocking {
         val coordinator = InstallPreflightCoordinator {
             throw CancellationException("cancelled")
         }
@@ -201,7 +201,7 @@ class InstallPreflightCoordinatorTest {
     }
 
     @Test(expected = CancellationException::class)
-    fun cancellationDuringStagingIsPropagated() = runBlocking {
+    fun cancellationDuringStagingIsPropagated(): Unit = runBlocking {
         val coordinator = InstallPreflightCoordinator {
             SafCapacityResult.Known(128L * 1024 * 1024)
         }
