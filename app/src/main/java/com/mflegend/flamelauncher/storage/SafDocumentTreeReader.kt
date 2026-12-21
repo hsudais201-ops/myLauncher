@@ -70,4 +70,28 @@ object SafDocumentTreeReader {
             DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId).toString()
         }
     }
+    /**
+     * Enumerates a complete SAF tree, maps expected manifest paths exactly,
+     * and verifies candidate bytes before returning reusable content keys.
+     *
+     * Missing expected paths are reported as unreadable by the adapter. Any
+     * provider/query or ambiguous-tree failure aborts the scan; callers must
+     * not continue with a partial reusable set.
+     */
+    fun scanReusableArtifacts(
+        contentResolver: ContentResolver,
+        treeUri: Uri,
+        expectedArtifactsByRelativePath: Map<String, InstallArtifact>
+    ): VerifiedArtifactReuseScan {
+        val documentUris = index(contentResolver, treeUri)
+        val documents = SafArtifactReuseAdapter.mapExpectedArtifacts(
+            expectedArtifactsByRelativePath,
+            documentUris
+        )
+        return SafArtifactReuseAdapter.scanWithContentResolver(
+            documents,
+            contentResolver
+        )
+    }
+
 }
