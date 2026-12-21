@@ -9,7 +9,8 @@ import kotlinx.coroutines.withContext
 /** Pure projection of an Android persisted URI permission for testable grant checks. */
 data class SafPersistedReadGrant(
     val uri: String,
-    val canRead: Boolean
+    val canRead: Boolean,
+    val canWrite: Boolean = false
 )
 
 sealed interface SafInstallPreflightResult {
@@ -19,6 +20,7 @@ sealed interface SafInstallPreflightResult {
     ) : SafInstallPreflightResult
 
     data object MissingPersistedReadGrant : SafInstallPreflightResult
+    data object MissingPersistedWriteGrant : SafInstallPreflightResult
     data object ProviderUnavailable : SafInstallPreflightResult
 }
 
@@ -30,6 +32,12 @@ fun hasPersistedReadGrant(
     selectedTreeUri: String,
     grants: Collection<SafPersistedReadGrant>
 ): Boolean = grants.any { it.uri == selectedTreeUri && it.canRead }
+
+/** A writable grant is required before any installation document can be created. */
+fun hasPersistedWriteGrant(
+    selectedTreeUri: String,
+    grants: Collection<SafPersistedReadGrant>
+): Boolean = grants.any { it.uri == selectedTreeUri && it.canRead && it.canWrite }
 
 /**
  * Runs the SAF scan and storage estimate as one preflight operation.
@@ -48,11 +56,15 @@ suspend fun prepareSafInstallPreflight(
     val grants = context.contentResolver.persistedUriPermissions.map { permission ->
         SafPersistedReadGrant(
             uri = permission.uri.toString(),
-            canRead = permission.isReadPermission
+            canRead = permission.isReadPermission,
+            canWrite = permission.isWritePermission
         )
     }
     if (!hasPersistedReadGrant(treeUri.toString(), grants)) {
         return SafInstallPreflightResult.MissingPersistedReadGrant
+    }
+    if (!hasPersistedWriteGrant(treeUri.toString(), grants)) {
+        return SafInstallPreflightResult.MissingPersistedWriteGrant
     }
 
     return try {
