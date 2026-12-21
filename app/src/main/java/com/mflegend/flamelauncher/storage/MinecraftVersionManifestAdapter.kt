@@ -137,7 +137,12 @@ fun adaptMinecraftVersionDetail(
                 MinecraftManifestPlanResult.Reason.INVALID_SIZE
             )
         }
-        val artifact = InstallArtifact(\n            contentKey = "sha1:${download.sha1.lowercase()}",\n            sizeBytes = download.sizeBytes,\n            relativePath = path,\n            downloadUrl = download.url\n        )
+        val artifact = InstallArtifact(
+            contentKey = "sha1:${download.sha1.lowercase()}",
+            sizeBytes = download.sizeBytes,
+            relativePath = path,
+            downloadUrl = download.url
+        )
         if (path in expectedByPath) {
             return MinecraftManifestPlanResult.Invalid(
                 MinecraftManifestPlanResult.Reason.DUPLICATE_ARTIFACT_PATH
