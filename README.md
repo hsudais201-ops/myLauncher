@@ -20,7 +20,16 @@ The repository was intentionally reset for a clean rebuild. The current first st
 - Unit tests for stable navigation keys and required Minecraft workflows.
 - GitHub Actions workflow for Android unit tests and debug APK assembly.
 
-This foundation is not a playable launcher. Minecraft installation, Java runtime execution, renderer/input/audio integration, Microsoft authentication, and physical-device gameplay validation remain gated work. The UI must not imply that Play is ready until all launch prerequisites are implemented and verified.
+This foundation is not yet a playable launcher. The storage layer now contains a verified artifact downloader, a preflight-gated install coordinator, ordered stage generation, and a SAF document adapter that stages, verifies, and promotes artifacts. The SAF adapter requires provider rename support and is not yet connected to an in-app install flow. Java runtime execution, renderer/input/audio integration, Microsoft authentication, and physical-device gameplay validation remain gated work. The UI must not imply that Play is ready until all launch prerequisites are implemented and verified.
+
+### Installation pipeline status
+
+- Manifest artifact metadata carries exact Minecraft-relative paths and HTTPS download URLs.
+- Preflight checks persisted SAF read access, verified reusable files, and conservative storage requirements before workspace creation.
+- Downloads stream to temporary SAF documents and verify exact byte count plus SHA-1 before promotion.
+- Failed downloads are kept away from final artifact paths; temporary and backup documents are tracked for cleanup.
+- GitHub Actions is the validation source for this branch. The current SAF adapter and its regression tests are still awaiting CI confirmation; no device/provider compatibility claim is made.
+- The app UI does not yet expose this pipeline, and a successful file install is not equivalent to a launch-ready Minecraft runtime.
 
 ## Established product requirements
 
