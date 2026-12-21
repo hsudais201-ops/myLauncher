@@ -86,6 +86,12 @@ fun adaptMinecraftVersionDetail(
         )
     }
 
+    if (detail.libraries.any { it.required && it.artifact == null }) {
+        return MinecraftManifestPlanResult.Invalid(
+            MinecraftManifestPlanResult.Reason.UNRESOLVED_REQUIRED_LIBRARY
+        )
+    }
+
     val downloads = buildList {
         add(detail.client)
         detail.libraries.mapNotNullTo(this) { it.artifact }
