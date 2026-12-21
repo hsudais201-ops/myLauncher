@@ -89,3 +89,15 @@ class VerifiedArtifactReuseScannerTest {
         assertEquals(setOf(candidate.contentKey), result.verifiedContentKeys)
     }
 }
+    @Test
+    fun closeFailureIsNotMarkedReusable() {
+        val bytes = "close failure".toByteArray()
+        val candidate = artifact(bytes)
+        val stream = object : ByteArrayInputStream(bytes) {
+            override fun close() { throw java.io.IOException("close failed") }
+        }
+        val result = VerifiedArtifactReuseScanner.scan(listOf(candidate)) { stream }
+        assertEquals(setOf(candidate.contentKey), result.unreadableContentKeys)
+        assertTrue(result.verifiedContentKeys.isEmpty())
+    }
+\n}
