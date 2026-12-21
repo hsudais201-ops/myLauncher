@@ -37,7 +37,12 @@ class AndroidSafInstallDocumentGateway(
         }
     }
 
-    override fun rootDocumentUri(): String = DocumentsContract.buildDocumentUriUsingTree(\n        treeUri,\n        DocumentsContract.getTreeDocumentId(treeUri)\n    ).toString()\n\n    override fun findChild(parentUri: String, displayName: String): SafInstallDocument? {
+    override fun rootDocumentUri(): String = DocumentsContract.buildDocumentUriUsingTree(
+        treeUri,
+        DocumentsContract.getTreeDocumentId(treeUri)
+    ).toString()
+
+    override fun findChild(parentUri: String, displayName: String): SafInstallDocument? {
         val parentId = DocumentsContract.getDocumentId(Uri.parse(parentUri))
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
         contentResolver.query(
@@ -129,7 +134,12 @@ class SafMinecraftInstallOperations(
         val temporaryDocuments = linkedSetOf<String>()
     }
 
-    init {\n        require(treeUri.startsWith(\"content://\")) { \"SAF tree URI must use the content scheme\" }\n    }\n\n    override suspend fun createWorkspace(): MinecraftInstallWorkspace =\n        withContext(ioDispatcher) { Workspace(treeUri) }
+    init {
+        require(treeUri.startsWith(\"content://\")) { \"SAF tree URI must use the content scheme\" }
+    }
+
+    override suspend fun createWorkspace(): MinecraftInstallWorkspace =
+        withContext(ioDispatcher) { Workspace(treeUri) }
 
     override suspend fun downloadVerifyAndPromote(
         stage: MinecraftInstallStage,
