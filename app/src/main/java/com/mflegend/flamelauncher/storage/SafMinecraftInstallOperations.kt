@@ -119,18 +119,17 @@ class AndroidSafInstallDocumentGateway(
  * final document untouched. Providers without rename support fail closed.
  */
 class SafMinecraftInstallOperations(
-    private val treeUri: Uri,
+    private val treeUri: String,
     private val gateway: SafInstallDocumentGateway,
     private val downloader: VerifiedMinecraftArtifactDownloader =
         VerifiedMinecraftArtifactDownloader(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) : MinecraftInstallOperations {
-    private class Workspace(val treeUri: Uri) : MinecraftInstallWorkspace {
+    private class Workspace(val treeUri: String) : MinecraftInstallWorkspace {
         val temporaryDocuments = linkedSetOf<String>()
     }
 
-    override suspend fun createWorkspace(): MinecraftInstallWorkspace =
-        withContext(ioDispatcher) { Workspace(treeUri) }
+    init {\n        require(treeUri.startsWith(\"content://\")) { \"SAF tree URI must use the content scheme\" }\n    }\n\n    override suspend fun createWorkspace(): MinecraftInstallWorkspace =\n        withContext(ioDispatcher) { Workspace(treeUri) }
 
     override suspend fun downloadVerifyAndPromote(
         stage: MinecraftInstallStage,
