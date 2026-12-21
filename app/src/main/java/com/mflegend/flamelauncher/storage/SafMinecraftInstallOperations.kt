@@ -45,6 +45,7 @@ class AndroidSafInstallDocumentGateway(
     override fun findChild(parentUri: String, displayName: String): SafInstallDocument? {
         val parentId = DocumentsContract.getDocumentId(Uri.parse(parentUri))
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+        var match: SafInstallDocument? = null
         contentResolver.query(
             childrenUri,
             arrayOf(
@@ -67,15 +68,18 @@ class AndroidSafInstallDocumentGateway(
             )
             while (cursor.moveToNext()) {
                 if (cursor.getString(nameColumn) == displayName) {
+                    check(match == null) {
+                        "SAF provider returned duplicate documents named $displayName"
+                    }
                     val id = cursor.getString(idColumn)
-                    return SafInstallDocument(
+                    match = SafInstallDocument(
                         DocumentsContract.buildDocumentUriUsingTree(treeUri, id).toString(),
                         cursor.getString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR
                     )
                 }
             }
         } ?: throw IllegalStateException("SAF provider returned no child cursor")
-        return null
+        return match
     }
 
     override fun createDirectory(parentUri: String, displayName: String): SafInstallDocument =
