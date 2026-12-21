@@ -287,6 +287,7 @@ class SafMinecraftInstallOperationsTest {
 
         assertFalse(gateway.bytesAt("versions/1.21.4/client.jar") != null)
         operations.removeWorkspace(workspace)
+        assertFalse(gateway.names().any { it.endsWith(".part") })
     }
 
 }
