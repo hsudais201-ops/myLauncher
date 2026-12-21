@@ -181,10 +181,10 @@ class SafMinecraftInstallOperations(
                 "application/octet-stream",
                 temporaryName
             )
+            owned.temporaryDocuments += temporary.uri
             require(!temporary.isDirectory) {
                 "SAF provider created a directory instead of a temporary artifact file"
             }
-            owned.temporaryDocuments += temporary.uri
 
             val output = gateway.openOutputStream(temporary.uri)
                 ?: throw IllegalStateException("SAF provider could not open temporary artifact")
