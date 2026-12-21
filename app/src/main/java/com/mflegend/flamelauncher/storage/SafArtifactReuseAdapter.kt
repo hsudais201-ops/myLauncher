@@ -35,9 +35,15 @@ object SafArtifactReuseAdapter {
             .map { it.artifact.contentKey }
             .toSet()
 
+        // Keep the first deterministic URI per content key; the scanner itself
+        // rejects conflicting sizes before invoking this opener. Avoid an O(n²)
+        // search when an asset index contains thousands of distinct objects.
+        val documentByContentKey = eligible
+            .distinctBy { it.artifact.contentKey }
+            .associateBy { it.artifact.contentKey }
+
         val scanned = VerifiedArtifactReuseScanner.scan(eligible.map { it.artifact }) { artifact ->
-            eligible.firstOrNull { it.artifact.contentKey == artifact.contentKey }
-                ?.let { openDocument(it.documentUri) }
+            documentByContentKey[artifact.contentKey]?.let { openDocument(it.documentUri) }
         }
 
         return scanned.copy(
