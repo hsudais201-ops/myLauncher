@@ -9,7 +9,11 @@ package com.mflegend.flamelauncher.storage
  */
 data class InstallArtifact(
     val contentKey: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    /** Exact Minecraft-relative destination path, when sourced from a manifest. */
+    val relativePath: String? = null,
+    /** Validated HTTPS download URL, when this artifact still needs downloading. */
+    val downloadUrl: String? = null
 )
 
 data class StoragePreflightEstimate(
