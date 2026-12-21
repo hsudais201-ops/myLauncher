@@ -5,7 +5,7 @@ import java.net.URI
 /**
  * Minimal, transport-independent projection of Mojang's version metadata.
  * JSON/network parsing belongs to the manifest repository; this adapter only
- * converts validated metadata into the install preflight's artifact model.
+ * converts validated metadata into install artifacts and their exact SAF paths.
  */
 data class MinecraftVersionDetail(
     val id: String,
@@ -15,7 +15,9 @@ data class MinecraftVersionDetail(
     /** Resolved objects from the asset index; hashes deduplicate shared assets. */
     val assetObjects: List<MinecraftDownload> = emptyList(),
     /** True only after every asset-index object has been parsed and validated. */
-    val assetObjectsResolved: Boolean = false
+    val assetObjectsResolved: Boolean = false,
+    /** Mojang asset-index identifier, used under assets/indexes/. */
+    val assetIndexId: String? = null
 )
 
 /**
@@ -28,10 +30,12 @@ data class MinecraftLibrary(
     val required: Boolean = true
 )
 
+/** relativePath is required for library artifacts and is ignored for derived paths. */
 data class MinecraftDownload(
     val url: String,
     val sha1: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val relativePath: String? = null
 )
 
 sealed interface MinecraftManifestPlanResult {
@@ -45,7 +49,11 @@ sealed interface MinecraftManifestPlanResult {
         INVALID_SHA1,
         INVALID_SIZE,
         ASSET_OBJECTS_NOT_RESOLVED,
-        UNRESOLVED_REQUIRED_LIBRARY
+        UNRESOLVED_REQUIRED_LIBRARY,
+        MISSING_LIBRARY_PATH,
+        MISSING_ASSET_INDEX_ID,
+        INVALID_ARTIFACT_PATH,
+        DUPLICATE_ARTIFACT_PATH
     }
 }
 
@@ -53,6 +61,9 @@ sealed interface MinecraftManifestPlanResult {
  * Converts a resolved Minecraft Java version detail into preflight inputs.
  * Native classifiers and downloads without a resolved artifact are deliberately
  * not guessed here; a later resolver must supply those concrete artifacts.
+ *
+ * Exact relative paths are carried into the request so SAF reuse checks can
+ * match the selected tree by full path, never by basename or content hash alone.
  */
 fun adaptMinecraftVersionDetail(
     selectedVersionId: String,
@@ -70,30 +81,47 @@ fun adaptMinecraftVersionDetail(
             MinecraftManifestPlanResult.Reason.VERSION_ID_MISMATCH
         )
     }
-    // The asset-index JSON lists the actual downloadable objects. Counting only
-    // the index file would understate required space, so fail closed until resolved.
     if (detail.assetIndex != null && !detail.assetObjectsResolved) {
         return MinecraftManifestPlanResult.Invalid(
             MinecraftManifestPlanResult.Reason.ASSET_OBJECTS_NOT_RESOLVED
         )
     }
-    // A missing artifact is skippable only when platform/rule evaluation has
-    // explicitly marked that library entry inapplicable. Required libraries
-    // (including unresolved native classifiers) must never disappear silently.
     if (detail.libraries.any { it.required && it.artifact == null }) {
         return MinecraftManifestPlanResult.Invalid(
             MinecraftManifestPlanResult.Reason.UNRESOLVED_REQUIRED_LIBRARY
         )
     }
-
-    val downloads = buildList {
-        add(detail.client)
-        detail.libraries.mapNotNullTo(this) { it.artifact }
-        detail.assetIndex?.let(::add)
-        addAll(detail.assetObjects)
+    if (detail.assetIndex != null && detail.assetIndexId.isNullOrBlank()) {
+        return MinecraftManifestPlanResult.Invalid(
+            MinecraftManifestPlanResult.Reason.MISSING_ASSET_INDEX_ID
+        )
     }
 
-    val artifacts = downloads.map { download ->
+    val pathDownloads = mutableListOf<Pair<String, MinecraftDownload>>()
+    pathDownloads += "versions/${detail.id}/${detail.id}.jar" to detail.client
+    for (library in detail.libraries) {
+        val artifact = library.artifact ?: continue
+        val path = artifact.relativePath
+            ?: return MinecraftManifestPlanResult.Invalid(
+                MinecraftManifestPlanResult.Reason.MISSING_LIBRARY_PATH
+            )
+        pathDownloads += path to artifact
+    }
+    detail.assetIndex?.let { index ->
+        pathDownloads += "assets/indexes/${detail.assetIndexId}.json" to index
+    }
+    for (asset in detail.assetObjects) {
+        val hash = asset.sha1.lowercase()
+        pathDownloads += "assets/objects/${hash.take(2)}/$hash" to asset
+    }
+
+    val expectedByPath = linkedMapOf<String, InstallArtifact>()
+    for ((path, download) in pathDownloads) {
+        if (!isSafeRelativeArtifactPath(path)) {
+            return MinecraftManifestPlanResult.Invalid(
+                MinecraftManifestPlanResult.Reason.INVALID_ARTIFACT_PATH
+            )
+        }
         if (!isHttpsUrl(download.url)) {
             return MinecraftManifestPlanResult.Invalid(
                 MinecraftManifestPlanResult.Reason.INVALID_DOWNLOAD_URL
@@ -109,17 +137,36 @@ fun adaptMinecraftVersionDetail(
                 MinecraftManifestPlanResult.Reason.INVALID_SIZE
             )
         }
-        InstallArtifact("sha1:${download.sha1.lowercase()}", download.sizeBytes)
+        val artifact = InstallArtifact(
+            contentKey = "sha1:${download.sha1.lowercase()}",
+            sizeBytes = download.sizeBytes,
+            relativePath = path,
+            downloadUrl = download.url
+        )
+        if (path in expectedByPath) {
+            return MinecraftManifestPlanResult.Invalid(
+                MinecraftManifestPlanResult.Reason.DUPLICATE_ARTIFACT_PATH
+            )
+        }
+        expectedByPath[path] = artifact
     }
 
+    val artifacts = expectedByPath.values.toList()
     return MinecraftManifestPlanResult.Ready(
         InstallPreflightRequest(
             versionId = detail.id,
             artifacts = artifacts,
             verifiedReusableContentKeys = verifiedReusableContentKeys,
-            capacity = capacity
+            capacity = capacity,
+            expectedArtifactsByRelativePath = expectedByPath
         )
     )
+}
+
+private fun isSafeRelativeArtifactPath(path: String): Boolean {
+    if (path.isBlank() || path.startsWith('/') || '\\' in path) return false
+    val segments = path.split('/')
+    return segments.all { it.isNotBlank() && it != "." && it != ".." }
 }
 
 private fun isHttpsUrl(value: String): Boolean = try {

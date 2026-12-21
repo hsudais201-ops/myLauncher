@@ -10,7 +10,9 @@ data class InstallPreflightRequest(
     val versionId: String,
     val artifacts: List<InstallArtifact>,
     val verifiedReusableContentKeys: Set<String>,
-    val capacity: SafCapacityResult
+    val capacity: SafCapacityResult,
+    /** Exact Minecraft-relative paths used to map expected artifacts into SAF. */
+    val expectedArtifactsByRelativePath: Map<String, InstallArtifact> = emptyMap()
 )
 
 /** A prepared, side-effect-free plan. Preparing it never creates SAF documents. */
@@ -20,10 +22,7 @@ data class InstallPreflightPlan(
     val estimate: StoragePreflightEstimate
 )
 
-/**
- * Builds the storage plan from a single version's manifest and verified cache.
- * Invalid version identifiers fail closed as invalid metadata.
- */
+/** Builds the storage plan from a single version's manifest and verified cache. */
 fun prepareInstallPreflight(request: InstallPreflightRequest): InstallPreflightPlan {
     val missing = StoragePreflight.missingArtifacts(
         request.artifacts,
