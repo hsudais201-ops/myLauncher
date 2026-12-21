@@ -17,6 +17,7 @@ data class SafInstallDocument(
 
 /** Narrow SAF boundary for installation writes, restricted to a persisted tree grant. */
 interface SafInstallDocumentGateway {
+    fun rootDocumentUri(): String
     fun findChild(parentUri: String, displayName: String): SafInstallDocument?
     fun createDirectory(parentUri: String, displayName: String): SafInstallDocument
     fun createFile(parentUri: String, mimeType: String, displayName: String): SafInstallDocument
@@ -36,7 +37,7 @@ class AndroidSafInstallDocumentGateway(
         }
     }
 
-    override fun findChild(parentUri: String, displayName: String): SafInstallDocument? {
+    override fun rootDocumentUri(): String = DocumentsContract.buildDocumentUriUsingTree(\n        treeUri,\n        DocumentsContract.getTreeDocumentId(treeUri)\n    ).toString()\n\n    override fun findChild(parentUri: String, displayName: String): SafInstallDocument? {
         val parentId = DocumentsContract.getDocumentId(Uri.parse(parentUri))
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
         contentResolver.query(
@@ -150,10 +151,7 @@ class SafMinecraftInstallOperations(
                 it.isNotBlank() && it != "." && it != ".." && '\\' !in it
             }) { "Artifact path is unsafe" }
 
-            var parentUri = DocumentsContract.buildDocumentUriUsingTree(
-                treeUri,
-                DocumentsContract.getTreeDocumentId(treeUri)
-            ).toString()
+            var parentUri = gateway.rootDocumentUri()
             for (directoryName in segments.dropLast(1)) {
                 val existing = gateway.findChild(parentUri, directoryName)
                 val directory = existing ?: gateway.createDirectory(parentUri, directoryName)
