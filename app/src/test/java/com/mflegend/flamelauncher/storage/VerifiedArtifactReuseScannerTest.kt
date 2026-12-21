@@ -1,7 +1,6 @@
 package com.mflegend.flamelauncher.storage
 
 import java.io.ByteArrayInputStream
-import java.io.InputStream
 import java.security.MessageDigest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -24,7 +23,6 @@ class VerifiedArtifactReuseScannerTest {
         val result = VerifiedArtifactReuseScanner.scan(listOf(expected, tampered)) {
             ByteArrayInputStream(good)
         }
-        // Conflicting sizes for one content key are invalid, never reusable.
         assertTrue(result.verifiedContentKeys.isEmpty())
         assertEquals(setOf(expected.contentKey), result.invalidMetadataContentKeys)
     }
@@ -59,7 +57,6 @@ class VerifiedArtifactReuseScannerTest {
         val candidate = artifact("file".toByteArray())
         val missing = VerifiedArtifactReuseScanner.scan(listOf(candidate)) { null }
         assertEquals(setOf(candidate.contentKey), missing.unreadableContentKeys)
-
         val throwing = VerifiedArtifactReuseScanner.scan(listOf(candidate)) {
             throw SecurityException("permission revoked")
         }
@@ -88,7 +85,7 @@ class VerifiedArtifactReuseScannerTest {
         assertEquals(1, opens)
         assertEquals(setOf(candidate.contentKey), result.verifiedContentKeys)
     }
-}
+
     @Test
     fun closeFailureIsNotMarkedReusable() {
         val bytes = "close failure".toByteArray()
@@ -100,4 +97,4 @@ class VerifiedArtifactReuseScannerTest {
         assertEquals(setOf(candidate.contentKey), result.unreadableContentKeys)
         assertTrue(result.verifiedContentKeys.isEmpty())
     }
-\n}
+}
