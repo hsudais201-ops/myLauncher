@@ -1,5 +1,6 @@
 package com.mflegend.flamelauncher.storage
 
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -107,6 +108,14 @@ class SafCapacityResultTest {
         assertEquals(
             SafCapacityResult.Unknown(SafCapacityResult.Reason.PERMISSION_OR_PROVIDER_ERROR),
             result
+        )
+    }
+
+    @Test(expected = CancellationException::class)
+    fun providerCancellationIsPropagated() {
+        val source = FakeSafRootMetadataSource(cancelOnQuery = true)
+        SafStorageCapacityReader(source).read(
+            "content://com.example.documents/tree/primary%3A"
         )
     }
 
@@ -226,6 +235,7 @@ private class FakeSafRootMetadataSource(
     private val roots: List<SafRootMetadata> = emptyList(),
     private val childMatches: Boolean = false,
     private val throwOnQuery: Boolean = false,
+    private val cancelOnQuery: Boolean = false,
     private val throwOnChildCheck: Boolean = false
 ) : SafRootMetadataSource {
     var queryWasCalled = false
@@ -235,6 +245,7 @@ private class FakeSafRootMetadataSource(
 
     override fun queryRoots(authority: String): List<SafRootMetadata> {
         queryWasCalled = true
+        if (cancelOnQuery) throw CancellationException("provider query cancelled")
         check(!throwOnQuery) { "provider unavailable" }
         return roots
     }
