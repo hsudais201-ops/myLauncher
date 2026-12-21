@@ -51,6 +51,7 @@ sealed interface MinecraftInstallResult {
 
     enum class BlockReason {
         MISSING_PERSISTED_READ_GRANT,
+        MISSING_PERSISTED_WRITE_GRANT,
         PREFLIGHT_PROVIDER_UNAVAILABLE,
         INSUFFICIENT_CAPACITY,
         INVALID_METADATA,
@@ -97,6 +98,10 @@ class MinecraftInstallCoordinator(
             SafInstallPreflightResult.MissingPersistedReadGrant ->
                 return MinecraftInstallResult.Blocked(
                     MinecraftInstallResult.BlockReason.MISSING_PERSISTED_READ_GRANT
+                )
+            SafInstallPreflightResult.MissingPersistedWriteGrant ->
+                return MinecraftInstallResult.Blocked(
+                    MinecraftInstallResult.BlockReason.MISSING_PERSISTED_WRITE_GRANT
                 )
             SafInstallPreflightResult.ProviderUnavailable ->
                 return MinecraftInstallResult.Blocked(
