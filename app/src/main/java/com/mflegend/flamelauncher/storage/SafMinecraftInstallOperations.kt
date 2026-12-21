@@ -135,7 +135,7 @@ class SafMinecraftInstallOperations(
     }
 
     init {
-        require(treeUri.startsWith(\"content://\")) { \"SAF tree URI must use the content scheme\" }
+        require(treeUri.startsWith("content://")) { "SAF tree URI must use the content scheme" }
     }
 
     override suspend fun createWorkspace(): MinecraftInstallWorkspace =
