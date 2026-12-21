@@ -1,5 +1,6 @@
 package com.mflegend.flamelauncher.storage
 
+import kotlinx.coroutines.CancellationException
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLDecoder
@@ -112,6 +113,8 @@ class SafStorageCapacityReader(
                     SafCapacityResult.Unknown(SafCapacityResult.Reason.INVALID_VALUE)
                 else -> SafCapacityResult.Known(availableBytes)
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             providerError()
         }
