@@ -54,4 +54,27 @@ class SafInstallPreflightTest {
             )
         )
     }
+    @Test
+    fun requiresReadAndWritePermissionForInstallation() {
+        val selected = "content://provider/tree/primary%3AFlame"
+        assertFalse(
+            hasPersistedWriteGrant(
+                selected,
+                listOf(SafPersistedReadGrant(selected, canRead = true, canWrite = false))
+            )
+        )
+        assertFalse(
+            hasPersistedWriteGrant(
+                selected,
+                listOf(SafPersistedReadGrant(selected, canRead = false, canWrite = true))
+            )
+        )
+        assertTrue(
+            hasPersistedWriteGrant(
+                selected,
+                listOf(SafPersistedReadGrant(selected, canRead = true, canWrite = true))
+            )
+        )
+    }
+
 }
