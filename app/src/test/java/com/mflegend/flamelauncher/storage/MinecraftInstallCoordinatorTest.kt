@@ -174,6 +174,24 @@ class MinecraftInstallCoordinatorTest {
     }
 
     @Test
+    fun missingWriteGrantBlocksBeforeWorkspaceCreation() = runBlocking {
+        val operations = FakeOperations()
+        val result = MinecraftInstallCoordinator(
+            preflight = { SafInstallPreflightResult.MissingPersistedWriteGrant },
+            confirmUnknownCapacity = { true },
+            operations = operations
+        ).install(stages)
+
+        assertEquals(
+            MinecraftInstallResult.Blocked(
+                MinecraftInstallResult.BlockReason.MISSING_PERSISTED_WRITE_GRANT
+            ),
+            result
+        )
+        assertFalse(operations.workspaceCreated)
+    }
+
+    @Test
     fun providerFailureBlocksBeforeWorkspaceCreation() = runBlocking {
         val operations = FakeOperations()
         val result = MinecraftInstallCoordinator(
