@@ -25,7 +25,7 @@ This foundation is not yet a playable launcher. The storage layer now contains a
 ### Installation pipeline status
 
 - Manifest artifact metadata carries exact Minecraft-relative paths and HTTPS download URLs.
-- Preflight checks persisted SAF read access, verified reusable files, and conservative storage requirements before workspace creation.
+- Preflight checks persisted SAF read-and-write access, verified reusable files, and conservative storage requirements before workspace creation.
 - Downloads stream to temporary SAF documents and verify exact byte count plus SHA-1 before promotion.
 - Failed downloads are kept away from final artifact paths; temporary and backup documents are tracked for cleanup.
 - GitHub Actions is the validation source for this branch. The current SAF adapter and its regression tests are still awaiting CI confirmation; no device/provider compatibility claim is made.
