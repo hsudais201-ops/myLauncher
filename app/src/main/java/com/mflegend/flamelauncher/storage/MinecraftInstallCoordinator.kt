@@ -103,6 +103,23 @@ class MinecraftInstallCoordinator(
             is SafInstallPreflightResult.Ready -> preflightResult
         }
 
+        // The transfer stages must describe exactly the non-reusable artifacts
+        // covered by this preflight. Otherwise a caller could accidentally
+        // schedule an unestimated download after the storage gate passes.
+        val stagedArtifacts = stages.flatMap { it.artifacts }
+        val stagedSizes = stagedArtifacts.groupBy { it.contentKey }
+            .mapValues { (_, rows) -> rows.map { it.sizeBytes }.distinct() }
+        val plannedSizes = ready.plan.missingArtifacts.groupBy { it.contentKey }
+            .mapValues { (_, rows) -> rows.map { it.sizeBytes }.distinct() }
+        if (stagedSizes.values.any { it.size != 1 } ||
+            plannedSizes.values.any { it.size != 1 } ||
+            stagedSizes != plannedSizes
+        ) {
+            return MinecraftInstallResult.Blocked(
+                MinecraftInstallResult.BlockReason.INVALID_METADATA
+            )
+        }
+
         val decision = ready.plan.estimate.decision()
         when (decision) {
             InstallPreflightDecision.BLOCK_INSUFFICIENT_CAPACITY ->
