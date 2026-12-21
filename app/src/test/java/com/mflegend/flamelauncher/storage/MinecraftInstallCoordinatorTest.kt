@@ -56,10 +56,9 @@ class MinecraftInstallCoordinatorTest {
             plan,
             VerifiedArtifactReuseScan(
                 verifiedContentKeys = emptySet(),
-                missingContentKeys = emptySet(),
-                unreadableContentKeys = emptySet(),
                 mismatchedContentKeys = emptySet(),
-                invalidContentKeys = emptySet()
+                unreadableContentKeys = emptySet(),
+                invalidMetadataContentKeys = emptySet()
             )
         )
     }
