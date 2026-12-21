@@ -79,4 +79,52 @@ class SafArtifactReuseAdapterTest {
         assertTrue(result.verifiedContentKeys.isEmpty())
         assertEquals(setOf(expected.contentKey), result.unreadableContentKeys)
     }
+    @Test
+    fun mapsExpectedRelativePathsExactlyAndKeepsMissingFilesUnreadable() {
+        val presentBytes = "present".toByteArray()
+        val present = artifact(presentBytes)
+        val missing = artifact("missing".toByteArray())
+        val mapped = SafArtifactReuseAdapter.mapExpectedArtifacts(
+            mapOf(
+                "versions/1.20.1/1.20.1.jar" to missing,
+                "libraries/example/library.jar" to present
+            ),
+            mapOf(
+                "libraries/example/library.jar" to
+                    "content://provider/document/library"
+            )
+        )
+
+        assertEquals(
+            listOf(
+                "content://provider/document/library",
+                ""
+            ),
+            mapped.map { it.documentUri }
+        )
+
+        val result = SafArtifactReuseAdapter.scan(mapped) { uri ->
+            if (uri.endsWith("/library")) ByteArrayInputStream(presentBytes) else null
+        }
+        assertEquals(setOf(present.contentKey), result.verifiedContentKeys)
+        assertEquals(setOf(missing.contentKey), result.unreadableContentKeys)
+    }
+
+    @Test
+    fun doesNotMatchSimilarButDifferentRelativePaths() {
+        val bytes = "right file".toByteArray()
+        val expected = artifact(bytes)
+        val mapped = SafArtifactReuseAdapter.mapExpectedArtifacts(
+            mapOf("versions/release/client.jar" to expected),
+            mapOf("versions/other/client.jar" to "content://provider/document/wrong")
+        )
+
+        val result = SafArtifactReuseAdapter.scan(mapped) {
+            ByteArrayInputStream(bytes)
+        }
+
+        assertTrue(result.verifiedContentKeys.isEmpty())
+        assertEquals(setOf(expected.contentKey), result.unreadableContentKeys)
+    }
+
 }
