@@ -27,6 +27,7 @@ class SafMinecraftInstallOperationsTest {
         private var nextId = 0
         var failRename = false
         var failRenameOnCall: Int? = null
+        var createFileAsDirectory = false
         private var renameCalls = 0
 
         override fun rootDocumentUri() = "root"
@@ -45,7 +46,7 @@ class SafMinecraftInstallOperationsTest {
             parentUri: String,
             mimeType: String,
             displayName: String
-        ): SafInstallDocument = create(parentUri, displayName, false)
+        ): SafInstallDocument = create(parentUri, displayName, createFileAsDirectory)
 
         private fun create(parentUri: String, name: String, directory: Boolean): SafInstallDocument {
             require(nodes[parentUri]?.directory == true)
@@ -260,4 +261,32 @@ class SafMinecraftInstallOperationsTest {
         assertNull(gateway.bytesAt("missing"))
         assertFalse(gateway.names().any { it.endsWith(".part") })
     }
+    @Test
+    fun providerReturningDirectoryForTemporaryArtifactIsRejected() = runBlocking {
+        val bytes = "artifact bytes".toByteArray()
+        val gateway = FakeGateway().apply { createFileAsDirectory = true }
+        val operations = SafMinecraftInstallOperations(
+            "content://provider/tree/root",
+            gateway,
+            VerifiedMinecraftArtifactDownloader(connectionFactory = { connection(bytes) })
+        )
+        val workspace = operations.createWorkspace()
+
+        try {
+            operations.downloadVerifyAndPromote(
+                MinecraftInstallStage(
+                    "client",
+                    listOf(artifact("versions/1.21.4/client.jar", bytes))
+                ),
+                workspace
+            ) { _, _ -> }
+            throw AssertionError("Expected provider type mismatch to be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected: a directory must never be opened as a temporary artifact.
+        }
+
+        assertFalse(gateway.bytesAt("versions/1.21.4/client.jar") != null)
+        operations.removeWorkspace(workspace)
+    }
+
 }
