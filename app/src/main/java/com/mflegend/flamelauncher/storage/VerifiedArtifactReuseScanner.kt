@@ -1,6 +1,7 @@
 package com.mflegend.flamelauncher.storage
 
 import java.io.InputStream
+import kotlinx.coroutines.CancellationException
 
 /**
  * Result of checking existing files for content-addressed reuse.
@@ -51,6 +52,8 @@ object VerifiedArtifactReuseScanner {
 
             val stream = try {
                 openStream(entries.first())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 null
             }
@@ -67,6 +70,8 @@ object VerifiedArtifactReuseScanner {
                         expectedSizeBytes = entries.first().sizeBytes
                     )
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 MinecraftArtifactVerifier.Result.Unreadable
             }
