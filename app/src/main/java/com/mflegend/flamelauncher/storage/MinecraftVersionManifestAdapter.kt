@@ -97,24 +97,22 @@ fun adaptMinecraftVersionDetail(
         )
     }
 
-    val pathDownloads = buildList {
-        add("versions/${detail.id}/${detail.id}.jar" to detail.client)
-        detail.libraries.forEach { library ->
-            library.artifact?.let { artifact ->
-                val path = artifact.relativePath
-                    ?: return MinecraftManifestPlanResult.Invalid(
-                        MinecraftManifestPlanResult.Reason.MISSING_LIBRARY_PATH
-                    )
-                add(path to artifact)
-            }
-        }
-        detail.assetIndex?.let { index ->
-            add("assets/indexes/${detail.assetIndexId}.json" to index)
-        }
-        detail.assetObjects.forEach { asset ->
-            val hash = asset.sha1.lowercase()
-            add("assets/objects/${hash.take(2)}/$hash" to asset)
-        }
+    val pathDownloads = mutableListOf<Pair<String, MinecraftDownload>>()
+    pathDownloads += "versions/${detail.id}/${detail.id}.jar" to detail.client
+    for (library in detail.libraries) {
+        val artifact = library.artifact ?: continue
+        val path = artifact.relativePath
+            ?: return MinecraftManifestPlanResult.Invalid(
+                MinecraftManifestPlanResult.Reason.MISSING_LIBRARY_PATH
+            )
+        pathDownloads += path to artifact
+    }
+    detail.assetIndex?.let { index ->
+        pathDownloads += "assets/indexes/${detail.assetIndexId}.json" to index
+    }
+    for (asset in detail.assetObjects) {
+        val hash = asset.sha1.lowercase()
+        pathDownloads += "assets/objects/${hash.take(2)}/$hash" to asset
     }
 
     val expectedByPath = linkedMapOf<String, InstallArtifact>()
