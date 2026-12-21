@@ -35,7 +35,7 @@ class VerifiedMinecraftArtifactDownloaderTest {
     )
 
     @Test
-    fun streamsExactBytesAndReportsProgressAfterEachChunk() = runBlocking {
+    fun streamsExactBytesAndReportsProgressAfterEachChunk(): Unit = runBlocking {
         val bytes = "Minecraft artifact bytes".toByteArray()
         val connection = FakeConnection(URL("https://libraries.minecraft.net/test.jar"), bytes)
         val output = ByteArrayOutputStream()
@@ -58,7 +58,7 @@ class VerifiedMinecraftArtifactDownloaderTest {
     }
 
     @Test(expected = IOException::class)
-    fun rejectsHashMismatch() = runBlocking {
+    fun rejectsHashMismatch(): Unit = runBlocking {
         val expected = artifact("expected".toByteArray())
         val connection = FakeConnection(URL("https://example.com/file"), "tampered".toByteArray())
         VerifiedMinecraftArtifactDownloader({ connection }).download(
@@ -67,7 +67,7 @@ class VerifiedMinecraftArtifactDownloaderTest {
     }
 
     @Test(expected = IOException::class)
-    fun rejectsShortResponse() = runBlocking {
+    fun rejectsShortResponse(): Unit = runBlocking {
         val expected = artifact("longer expected bytes".toByteArray())
         val connection = FakeConnection(
             URL("https://example.com/file"),
@@ -80,7 +80,7 @@ class VerifiedMinecraftArtifactDownloaderTest {
     }
 
     @Test(expected = IOException::class)
-    fun rejectsResponseLargerThanManifest() = runBlocking {
+    fun rejectsResponseLargerThanManifest(): Unit = runBlocking {
         val expected = artifact("tiny".toByteArray())
         val connection = FakeConnection(
             URL("https://example.com/file"),
@@ -93,7 +93,7 @@ class VerifiedMinecraftArtifactDownloaderTest {
     }
 
     @Test(expected = IOException::class)
-    fun rejectsNonSuccessfulHttpResponse() = runBlocking {
+    fun rejectsNonSuccessfulHttpResponse(): Unit = runBlocking {
         val bytes = "file".toByteArray()
         val connection = FakeConnection(URL("https://example.com/file"), bytes, status = 404)
         VerifiedMinecraftArtifactDownloader({ connection }).download(
@@ -102,7 +102,7 @@ class VerifiedMinecraftArtifactDownloaderTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsNonHttpsDownloadUrlBeforeConnecting() = runBlocking {
+    fun rejectsNonHttpsDownloadUrlBeforeConnecting(): Unit = runBlocking {
         val bytes = "file".toByteArray()
         VerifiedMinecraftArtifactDownloader().download(
             "http://example.com/file", artifact(bytes), ByteArrayOutputStream()
@@ -110,7 +110,7 @@ class VerifiedMinecraftArtifactDownloaderTest {
     }
 
     @Test(expected = IOException::class)
-    fun rejectsIncorrectDeclaredContentLength() = runBlocking {
+    fun rejectsIncorrectDeclaredContentLength(): Unit = runBlocking {
         val bytes = "file".toByteArray()
         val connection = FakeConnection(
             URL("https://example.com/file"), bytes, declaredLength = bytes.size.toLong() + 1
