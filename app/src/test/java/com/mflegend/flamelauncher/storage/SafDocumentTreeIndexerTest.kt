@@ -72,8 +72,10 @@ class SafDocumentTreeIndexerTest {
         )
         val result = indexSafDocumentTree("root") { tree[it].orEmpty() }
 
-        assertEquals(mapOf("folder/item.jar" to "file"), result.filesByRelativePath)
-        assertTrue("alias" in result.rejectedRelativePaths)
+        // Entries are sorted by display name before traversal, so "alias" is
+        // the deterministic first path for this repeated document ID.
+        assertEquals(mapOf("alias/item.jar" to "file"), result.filesByRelativePath)
+        assertTrue("folder" in result.rejectedRelativePaths)
         assertEquals(3, result.visitedDocumentCount)
     }
 }
