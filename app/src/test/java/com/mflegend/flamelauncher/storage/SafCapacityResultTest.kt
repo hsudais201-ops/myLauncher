@@ -69,6 +69,34 @@ class SafCapacityResultTest {
     }
 
     @Test
+    fun contentDocumentUriIsNotAcceptedAsTreeGrant() {
+        val result = SafStorageCapacityReader().read(
+            "content://com.example.documents/document/primary%3Afile.txt"
+        )
+
+        assertEquals(
+            SafCapacityResult.Unknown(
+                SafCapacityResult.Reason.PERMISSION_OR_PROVIDER_ERROR
+            ),
+            result
+        )
+    }
+
+    @Test
+    fun treeUriWithoutTreeDocumentIdIsRejected() {
+        val result = SafStorageCapacityReader().read(
+            "content://com.example.documents/tree/"
+        )
+
+        assertEquals(
+            SafCapacityResult.Unknown(
+                SafCapacityResult.Reason.PERMISSION_OR_PROVIDER_ERROR
+            ),
+            result
+        )
+    }
+
+    @Test
     fun malformedUriIsRejectedAsProviderError() {
         val result = SafStorageCapacityReader().read("content://[invalid")
 
