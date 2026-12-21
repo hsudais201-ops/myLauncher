@@ -13,7 +13,8 @@ class MinecraftInstallCoordinatorTest {
     private class FakeOperations(
         var failStage: Boolean = false,
         var failCleanup: Boolean = false,
-        var cancelStage: Boolean = false
+        var cancelStage: Boolean = false,
+        var failStageId: String? = null
     ) : MinecraftInstallOperations {
         var workspaceCreated = false
         var cleanupCalled = false
@@ -30,7 +31,7 @@ class MinecraftInstallCoordinatorTest {
             onProgress: (Long, Long) -> Unit
         ) {
             if (cancelStage) throw CancellationException("cancelled")
-            if (failStage) error("stage failed")
+            if (failStage || stage.id == failStageId) error("stage failed")
             onProgress(10L, 10L)
             completed += stage.id
         }
@@ -208,6 +209,26 @@ class MinecraftInstallCoordinatorTest {
             ),
             result
         )
+    }
+
+    @Test
+    fun failureReportsStagesCompletedBeforeFailure() = runBlocking {
+        val operations = FakeOperations(failStageId = "client")
+        val result = MinecraftInstallCoordinator(
+            preflight = { ready(SafCapacityResult.Known(Long.MAX_VALUE)) },
+            confirmUnknownCapacity = { false },
+            operations = operations
+        ).install(stages)
+
+        assertEquals(
+            MinecraftInstallResult.Failed(
+                1,
+                MinecraftInstallResult.FailureReason.STAGE_FAILED
+            ),
+            result
+        )
+        assertEquals(listOf("libraries"), operations.completed)
+        assertTrue(operations.cleanupCalled)
     }
 
     @Test
