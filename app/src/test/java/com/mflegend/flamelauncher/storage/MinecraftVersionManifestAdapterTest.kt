@@ -10,7 +10,12 @@ class MinecraftVersionManifestAdapterTest {
     )
 
     private fun download(hash: String = "a".repeat(40), size: Long = 100L) =
-        MinecraftDownload("https://resources.download.minecraft.net/file", hash, size)
+        MinecraftDownload(
+            "https://resources.download.minecraft.net/file",
+            hash,
+            size,
+            relativePath = "libraries/test/$hash.jar"
+        )
 
     @Test
     fun mapsClientLibrariesAssetIndexAndResolvedObjectsToSha1Artifacts() {
@@ -20,7 +25,8 @@ class MinecraftVersionManifestAdapterTest {
             libraries = listOf(MinecraftLibrary(download("b".repeat(40), 200L))),
             assetIndex = download("c".repeat(40), 300L),
             assetObjects = listOf(download("d".repeat(40), 400L)),
-            assetObjectsResolved = true
+            assetObjectsResolved = true,
+            assetIndexId = "1.21.4"
         )
 
         val result = adaptMinecraftVersionDetail("1.21.4", detail, capacity)
@@ -34,6 +40,15 @@ class MinecraftVersionManifestAdapterTest {
             InstallArtifact("sha1:${"d".repeat(40)}", 400L)
         ), request.artifacts)
         assertEquals(capacity, request.capacity)
+        assertEquals(
+            setOf(
+                "versions/1.21.4/1.21.4.jar",
+                "libraries/test/${"b".repeat(40)}.jar",
+                "assets/indexes/1.21.4.json",
+                "assets/objects/dd/${"d".repeat(40)}"
+            ),
+            request.expectedArtifactsByRelativePath.keys
+        )
     }
 
     @Test
