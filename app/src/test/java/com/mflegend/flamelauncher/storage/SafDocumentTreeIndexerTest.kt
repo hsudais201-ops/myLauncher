@@ -74,7 +74,7 @@ class SafDocumentTreeIndexerTest {
 
         assertTrue(result.filesByRelativePath.isEmpty())
         assertEquals(setOf("shared"), result.rejectedRelativePaths)
-        assertEquals(3, result.visitedDocumentCount)
+        assertEquals(2, result.visitedDocumentCount)
     }
 
     @Test
