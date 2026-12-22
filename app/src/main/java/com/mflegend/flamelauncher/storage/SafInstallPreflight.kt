@@ -74,7 +74,7 @@ suspend fun prepareSafInstallPreflight(
                 treeUri = treeUri,
                 expectedArtifactsByRelativePath = request.expectedArtifactsByRelativePath
             )
-            val capacity = SafStorageCapacityReader().read(treeUri.toString())
+            val capacity = AndroidSafStorageCapacityReader(context).read(treeUri.toString())
             val prepared = prepareInstallPreflight(
                 request.copy(
                     verifiedReusableContentKeys =
