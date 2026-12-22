@@ -326,12 +326,14 @@ class MinecraftInstallCoordinatorTest {
     fun capacityIsRecheckedBeforeLaterStageAndPartialInstallIsReported() = runBlocking {
         val operations = FakeOperations()
         var checks = 0
+        val checkedContentKeys = mutableListOf<List<String>>()
         val result = MinecraftInstallCoordinator(
             preflight = { ready(SafCapacityResult.Known(Long.MAX_VALUE)) },
             confirmUnknownCapacity = { true },
             operations = operations,
-            recheckCapacity = {
+            recheckCapacity = { remaining ->
                 checks++
+                checkedContentKeys += remaining.map { it.contentKey }
                 if (checks == 1) {
                     SafCapacityResult.Known(Long.MAX_VALUE)
                 } else {
@@ -348,6 +350,7 @@ class MinecraftInstallCoordinatorTest {
             result
         )
         assertEquals(2, checks)
+        assertEquals(listOf(listOf("library", "client"), listOf("client")), checkedContentKeys)
         assertEquals(listOf("libraries"), operations.completed)
         assertTrue(operations.cleanupCalled)
     }
@@ -379,6 +382,7 @@ class MinecraftInstallCoordinatorTest {
         assertEquals(1, confirmationCount)
         assertFalse(operations.workspaceCreated)
     }
+
     @Test
     fun cancellationDuringWorkspaceCleanupIsPropagated() = runBlocking {
         val operations = FakeOperations(cancelCleanup = true)
@@ -398,5 +402,4 @@ class MinecraftInstallCoordinatorTest {
         assertTrue(operations.cleanupCalled)
         assertEquals(listOf("libraries", "client"), operations.completed)
     }
-
 }
