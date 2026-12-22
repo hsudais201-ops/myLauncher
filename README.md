@@ -28,8 +28,8 @@ This foundation is not yet a playable launcher. The storage layer now contains a
 - Preflight checks persisted SAF read-and-write access, verified reusable files, and conservative storage requirements before workspace creation.
 - Downloads stream to temporary SAF documents and verify exact byte count plus SHA-1 before promotion.
 - Failed downloads are kept away from final artifact paths; temporary and backup documents are tracked for cleanup.
-- GitHub Actions is the validation source for this branch. The current SAF adapter and its regression tests are still awaiting CI confirmation; no device/provider compatibility claim is made.
-- The app UI does not yet expose this pipeline, and a successful file install is not equivalent to a launch-ready Minecraft runtime.
+- GitHub Actions is the validation source for this branch. The SAF install adapter and coordinator passed Android CI run #151; the downloader zero-read and boundary regression stages passed runs #152 and #153. The capacity-recheck coordinator changes are under validation in PR #19. No local Gradle build or physical-device/provider compatibility claim is made.
+- The install coordinator now requires a capacity-recheck callback: it rechecks the full remaining plan before workspace creation and remaining artifacts before later stages, with explicit confirmation for unknown readings. PR #19 adds this behavior; it is not yet wired into the app UI. A successful file install is not equivalent to a launch-ready Minecraft runtime.
 
 ## Established product requirements
 
