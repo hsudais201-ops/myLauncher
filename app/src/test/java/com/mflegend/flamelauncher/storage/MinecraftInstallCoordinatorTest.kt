@@ -402,4 +402,30 @@ class MinecraftInstallCoordinatorTest {
         assertTrue(operations.cleanupCalled)
         assertEquals(listOf("libraries", "client"), operations.completed)
     }
+    @Test
+    fun unknownCapacityConfirmationIsReusedAcrossStageRechecks() = runBlocking {
+        val operations = FakeOperations()
+        var checks = 0
+        var confirmations = 0
+        val result = MinecraftInstallCoordinator(
+            preflight = { ready(SafCapacityResult.Known(Long.MAX_VALUE)) },
+            confirmUnknownCapacity = {
+                confirmations++
+                true
+            },
+            operations = operations,
+            recheckCapacity = {
+                checks++
+                SafCapacityResult.Unknown(
+                    SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT
+                )
+            }
+        ).install(stages)
+
+        assertEquals(MinecraftInstallResult.Completed(2), result)
+        assertEquals(2, checks)
+        assertEquals(1, confirmations)
+        assertEquals(listOf("libraries", "client"), operations.completed)
+    }
+
 }
