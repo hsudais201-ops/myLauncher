@@ -2,6 +2,8 @@ package com.mflegend.flamelauncher.storage
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -245,11 +247,21 @@ class MinecraftInstallCoordinator(
         false
     }
 
-    private suspend fun cleanup(workspace: MinecraftInstallWorkspace): Boolean = try {
-        operations.removeWorkspace(workspace)
-        true
-    } catch (_: Exception) {
-        false
+    private suspend fun cleanup(workspace: MinecraftInstallWorkspace): Boolean {
+        val succeeded = try {
+            withContext(NonCancellable) {
+                operations.removeWorkspace(workspace)
+            }
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        }
+        // Cleanup is non-cancellable, but cancellation requested while it ran
+        // must still be observed by the caller after the workspace is safe.
+        currentCoroutineContext().ensureActive()
+        return succeeded
     }
 
     private suspend fun cleanupAfterCancellation(workspace: MinecraftInstallWorkspace) {
