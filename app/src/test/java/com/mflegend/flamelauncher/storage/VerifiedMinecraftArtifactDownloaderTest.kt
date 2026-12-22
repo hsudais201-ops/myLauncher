@@ -7,6 +7,8 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -149,4 +151,72 @@ class VerifiedMinecraftArtifactDownloaderTest {
             "https://example.com/file", artifact(bytes), ByteArrayOutputStream()
         )
     }
+    @Test
+    fun acceptsEmptyArtifactAndDisconnectsConnection(): Unit = runBlocking {
+        val bytes = byteArrayOf()
+        val connection = FakeConnection(
+            URL("https://libraries.minecraft.net/empty.jar"),
+            bytes
+        )
+        val output = ByteArrayOutputStream()
+        val count = VerifiedMinecraftArtifactDownloader(
+            connectionFactory = { connection }
+        ).download(
+            "https://libraries.minecraft.net/empty.jar",
+            artifact(bytes),
+            output
+        )
+
+        assertEquals(0L, count)
+        assertEquals(0, output.size())
+        assertTrue(connection.disconnected)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsInvalidExpectedHashBeforeOpeningConnection(): Unit = runBlocking {
+        var connectionOpened = false
+        val downloader = VerifiedMinecraftArtifactDownloader(
+            connectionFactory = {
+                connectionOpened = true
+                throw AssertionError("Connection must not be opened for invalid metadata")
+            }
+        )
+
+        try {
+            downloader.download(
+                "https://libraries.minecraft.net/invalid.jar",
+                InstallArtifact("sha1:not-a-sha1", 0L),
+                ByteArrayOutputStream()
+            )
+        } finally {
+            assertFalse(connectionOpened)
+        }
+    }
+
+    @Test
+    fun cancellationDuringProgressDisconnectsConnection(): Unit = runBlocking {
+        val bytes = "cancel after first verified chunk".toByteArray()
+        val connection = FakeConnection(
+            URL("https://libraries.minecraft.net/cancel.jar"),
+            bytes
+        )
+        lateinit var downloadJob: Job
+        downloadJob = launch {
+            VerifiedMinecraftArtifactDownloader(
+                connectionFactory = { connection }
+            ).download(
+                "https://libraries.minecraft.net/cancel.jar",
+                artifact(bytes),
+                ByteArrayOutputStream()
+            ) { _, _ ->
+                downloadJob.cancel()
+            }
+        }
+
+        downloadJob.join()
+
+        assertTrue(downloadJob.isCancelled)
+        assertTrue(connection.disconnected)
+    }
+
 }
