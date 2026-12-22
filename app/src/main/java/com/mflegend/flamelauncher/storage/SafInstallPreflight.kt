@@ -24,10 +24,7 @@ sealed interface SafInstallPreflightResult {
     data object ProviderUnavailable : SafInstallPreflightResult
 }
 
-/**
- * Checks that the exact selected tree still has a persisted read grant.
- * A write-only grant or a grant for a different tree is not sufficient.
- */
+/** Checks that the exact selected tree still has a persisted read grant. */
 fun hasPersistedReadGrant(
     selectedTreeUri: String,
     grants: Collection<SafPersistedReadGrant>
@@ -42,11 +39,14 @@ fun hasPersistedWriteGrant(
 /**
  * Runs the SAF scan and storage estimate as one preflight operation.
  *
- * The persisted grant is checked before provider access. All tree enumeration
- * and document reads run on Dispatchers.IO. Cancellation is deliberately
- * propagated, and provider failures never return a partial reusable set.
- * The generic SAF tree-grant API does not expose trustworthy free capacity,
- * so capacity remains UNKNOWN until a provider-specific source is available.
+ * The persisted grant is checked before provider access. Tree enumeration,
+ * document reads, and optional provider-root capacity queries run on IO.
+ * Capacity is accepted only when the selected tree can be tied to exactly one
+ * provider root; unavailable or ambiguous capacity remains unknown and must
+ * pass through the explicit user-confirmation gate.
+ *
+ * Cancellation is propagated, and provider failures never return a partial
+ * reusable set or a falsely sufficient capacity result.
  */
 suspend fun prepareSafInstallPreflight(
     context: Context,
@@ -74,7 +74,7 @@ suspend fun prepareSafInstallPreflight(
                 treeUri = treeUri,
                 expectedArtifactsByRelativePath = request.expectedArtifactsByRelativePath
             )
-            val capacity = SafStorageCapacityReader().read(treeUri.toString())
+            val capacity = AndroidSafStorageCapacityReader(context).read(treeUri.toString())
             val prepared = prepareInstallPreflight(
                 request.copy(
                     verifiedReusableContentKeys =
