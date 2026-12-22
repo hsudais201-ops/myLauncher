@@ -11,6 +11,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -151,6 +152,7 @@ class VerifiedMinecraftArtifactDownloaderTest {
             "https://example.com/file", artifact(bytes), ByteArrayOutputStream()
         )
     }
+
     @Test
     fun acceptsEmptyArtifactAndDisconnectsConnection(): Unit = runBlocking {
         val bytes = byteArrayOf()
@@ -218,5 +220,4 @@ class VerifiedMinecraftArtifactDownloaderTest {
         assertTrue(downloadJob.isCancelled)
         assertTrue(connection.disconnected)
     }
-
 }
