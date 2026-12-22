@@ -6,10 +6,6 @@ import kotlinx.coroutines.withContext
 
 /**
  * A resolved, ordered unit of Minecraft installation work.
- *
- * The coordinator deliberately does not know how downloads or SAF documents
- * are implemented. A platform adapter must provide those operations and must
- * keep provider/network I/O off the main thread.
  */
 data class MinecraftInstallStage(
     val id: String,
@@ -25,11 +21,8 @@ data class MinecraftInstallStage(
 interface MinecraftInstallWorkspace
 
 /**
- * Side-effect boundary for a real installer.
- *
- * createWorkspace is the first method allowed to create SAF documents. The
- * coordinator never calls it until preflight is ready and the user has
- * explicitly confirmed unknown capacity.
+ * Side-effect boundary for a real installer. Provider and network I/O must
+ * remain off the main thread in the supplied implementation.
  */
 interface MinecraftInstallOperations {
     suspend fun createWorkspace(): MinecraftInstallWorkspace
@@ -61,22 +54,21 @@ sealed interface MinecraftInstallResult {
     enum class FailureReason {
         WORKSPACE_CREATION_FAILED,
         STAGE_FAILED,
-        CLEANUP_FAILED
+        CLEANUP_FAILED,
+        CAPACITY_RECHECK_BLOCKED
     }
 }
 
 /**
- * Orders installation so no staging document or transfer can begin before
- * storage preflight has completed and its decision has been accepted.
- *
- * This is the tested orchestration boundary, not a downloader. A concrete
- * MinecraftInstallOperations implementation must be supplied before the app
- * can install or launch a game.
+ * Orders installation so storage preflight is accepted before workspace
+ * creation. When [recheckCapacity] is supplied, remaining-stage requirements
+ * are checked before the first workspace and again before each later stage.
  */
 class MinecraftInstallCoordinator(
     private val preflight: suspend () -> SafInstallPreflightResult,
     private val confirmUnknownCapacity: suspend (StoragePreflightEstimate) -> Boolean,
-    private val operations: MinecraftInstallOperations
+    private val operations: MinecraftInstallOperations,
+    private val recheckCapacity: (suspend (remainingArtifacts: List<InstallArtifact>) -> SafCapacityResult)? = null
 ) {
     suspend fun install(
         stages: List<MinecraftInstallStage>,
@@ -111,8 +103,7 @@ class MinecraftInstallCoordinator(
         }
 
         // The transfer stages must describe exactly the non-reusable artifacts
-        // covered by this preflight. Otherwise a caller could accidentally
-        // schedule an unestimated download after the storage gate passes.
+        // covered by this preflight. A caller cannot add unestimated downloads.
         val stagedArtifacts = stages.flatMap { it.artifacts }
         val stagedSizes = stagedArtifacts.groupBy { it.contentKey }
             .mapValues { (_, rows) -> rows.map { it.sizeBytes }.distinct() }
@@ -127,8 +118,7 @@ class MinecraftInstallCoordinator(
             )
         }
 
-        val decision = ready.plan.estimate.decision()
-        when (decision) {
+        when (ready.plan.estimate.decision()) {
             InstallPreflightDecision.BLOCK_INSUFFICIENT_CAPACITY ->
                 return MinecraftInstallResult.Blocked(
                     MinecraftInstallResult.BlockReason.INSUFFICIENT_CAPACITY
@@ -138,14 +128,7 @@ class MinecraftInstallCoordinator(
                     MinecraftInstallResult.BlockReason.INVALID_METADATA
                 )
             InstallPreflightDecision.REQUIRE_USER_CONFIRMATION -> {
-                val confirmed = try {
-                    confirmUnknownCapacity(ready.plan.estimate)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    false
-                }
-                if (!confirmed) {
+                if (!confirmUnknownCapacitySafely(ready.plan.estimate)) {
                     return MinecraftInstallResult.Blocked(
                         MinecraftInstallResult.BlockReason.UNKNOWN_CAPACITY_NOT_CONFIRMED
                     )
@@ -154,6 +137,34 @@ class MinecraftInstallCoordinator(
             InstallPreflightDecision.PROCEED,
             InstallPreflightDecision.PROCEED_WITH_UNKNOWN_CAPACITY_WARNING -> Unit
         }
+
+        suspend fun recheck(remaining: List<InstallArtifact>): MinecraftInstallResult.BlockReason? {
+            val reader = recheckCapacity ?: return null
+            val capacity = try {
+                reader(remaining)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                SafCapacityResult.Unknown(
+                    SafCapacityResult.Reason.PERMISSION_OR_PROVIDER_ERROR
+                )
+            }
+            val estimate = StoragePreflight.estimate(remaining, capacity)
+            return when (estimate.decision()) {
+                InstallPreflightDecision.PROCEED,
+                InstallPreflightDecision.PROCEED_WITH_UNKNOWN_CAPACITY_WARNING -> null
+                InstallPreflightDecision.BLOCK_INSUFFICIENT_CAPACITY ->
+                    MinecraftInstallResult.BlockReason.INSUFFICIENT_CAPACITY
+                InstallPreflightDecision.BLOCK_INVALID_METADATA ->
+                    MinecraftInstallResult.BlockReason.INVALID_METADATA
+                InstallPreflightDecision.REQUIRE_USER_CONFIRMATION ->
+                    if (confirmUnknownCapacitySafely(estimate)) null
+                    else MinecraftInstallResult.BlockReason.UNKNOWN_CAPACITY_NOT_CONFIRMED
+            }
+        }
+
+        // Recheck before any workspace/staging document can be created.
+        recheck(stagedArtifacts)?.let { return MinecraftInstallResult.Blocked(it) }
 
         val workspace = try {
             operations.createWorkspace()
@@ -167,45 +178,88 @@ class MinecraftInstallCoordinator(
         }
 
         var completedStages = 0
-        try {
-            stages.forEachIndexed { index, stage ->
+        for ((index, stage) in stages.withIndex()) {
+            if (index > 0) {
+                val blockReason = try {
+                    recheck(stages.drop(index).flatMap { it.artifacts })
+                } catch (cancelled: CancellationException) {
+                    cleanupAfterCancellation(workspace)
+                    throw cancelled
+                }
+                if (blockReason != null) {
+                    val cleanupSucceeded = cleanup(workspace)
+                    if (!cleanupSucceeded) {
+                        return MinecraftInstallResult.Failed(
+                            completedStages,
+                            MinecraftInstallResult.FailureReason.CLEANUP_FAILED
+                        )
+                    }
+                    return if (completedStages == 0) {
+                        MinecraftInstallResult.Blocked(blockReason)
+                    } else {
+                        MinecraftInstallResult.Failed(
+                            completedStages,
+                            MinecraftInstallResult.FailureReason.CAPACITY_RECHECK_BLOCKED
+                        )
+                    }
+                }
+            }
+
+            try {
                 operations.downloadVerifyAndPromote(stage, workspace) { done, total ->
                     onProgress(index, done, total)
                 }
                 completedStages++
-            }
-        } catch (cancelled: CancellationException) {
-            try {
-                withContext(NonCancellable) {
-                    operations.removeWorkspace(workspace)
-                }
+            } catch (cancelled: CancellationException) {
+                cleanupAfterCancellation(workspace)
+                throw cancelled
             } catch (_: Exception) {
-                // Cancellation remains observable even if best-effort cleanup fails.
-            }
-            throw cancelled
-        } catch (_: Exception) {
-            return try {
-                operations.removeWorkspace(workspace)
-                MinecraftInstallResult.Failed(
+                val cleanupSucceeded = cleanup(workspace)
+                return MinecraftInstallResult.Failed(
                     completedStages,
-                    MinecraftInstallResult.FailureReason.STAGE_FAILED
-                )
-            } catch (_: Exception) {
-                MinecraftInstallResult.Failed(
-                    completedStages,
-                    MinecraftInstallResult.FailureReason.CLEANUP_FAILED
+                    if (cleanupSucceeded) {
+                        MinecraftInstallResult.FailureReason.STAGE_FAILED
+                    } else {
+                        MinecraftInstallResult.FailureReason.CLEANUP_FAILED
+                    }
                 )
             }
         }
 
-        return try {
-            operations.removeWorkspace(workspace)
+        return if (cleanup(workspace)) {
             MinecraftInstallResult.Completed(completedStages)
-        } catch (_: Exception) {
+        } else {
             MinecraftInstallResult.Failed(
                 completedStages,
                 MinecraftInstallResult.FailureReason.CLEANUP_FAILED
             )
+        }
+    }
+
+    private suspend fun confirmUnknownCapacitySafely(
+        estimate: StoragePreflightEstimate
+    ): Boolean = try {
+        confirmUnknownCapacity(estimate)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        false
+    }
+
+    private suspend fun cleanup(workspace: MinecraftInstallWorkspace): Boolean = try {
+        operations.removeWorkspace(workspace)
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    private suspend fun cleanupAfterCancellation(workspace: MinecraftInstallWorkspace) {
+        try {
+            withContext(NonCancellable) {
+                operations.removeWorkspace(workspace)
+            }
+        } catch (_: Exception) {
+            // Preserve cancellation even if best-effort cleanup fails.
         }
     }
 }
