@@ -62,9 +62,17 @@ class VerifiedMinecraftArtifactDownloader(
             connection.inputStream.use { input ->
                 while (true) {
                     currentCoroutineContext().ensureActive()
-                    val count = input.read(buffer)
+                    var count = input.read(buffer)
                     if (count < 0) break
-                    if (count == 0) continue
+                    if (count == 0) {
+                        // InputStream implementations should not return zero for a
+                        // non-empty buffer, but provider/network wrappers sometimes
+                        // do. Fall back to a single-byte read to guarantee progress.
+                        val singleByte = input.read()
+                        if (singleByte < 0) break
+                        buffer[0] = singleByte.toByte()
+                        count = 1
+                    }
                     if (received > expected.sizeBytes - count.toLong()) {
                         throw java.io.IOException("Artifact exceeds manifest size")
                     }

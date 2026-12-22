@@ -3,6 +3,7 @@ package com.mflegend.flamelauncher.storage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -16,7 +17,8 @@ class VerifiedMinecraftArtifactDownloaderTest {
         url: URL,
         private val bytes: ByteArray,
         private val status: Int = HTTP_OK,
-        private val declaredLength: Long = bytes.size.toLong()
+        private val declaredLength: Long = bytes.size.toLong(),
+        private val stream: InputStream = ByteArrayInputStream(bytes)
     ) : HttpURLConnection(url) {
         var disconnected = false
 
@@ -25,7 +27,7 @@ class VerifiedMinecraftArtifactDownloaderTest {
         override fun usingProxy() = false
         override fun getResponseCode() = status
         override fun getContentLengthLong() = declaredLength
-        override fun getInputStream() = ByteArrayInputStream(bytes)
+        override fun getInputStream() = stream
     }
 
     private fun artifact(bytes: ByteArray) = InstallArtifact(
@@ -54,6 +56,34 @@ class VerifiedMinecraftArtifactDownloaderTest {
         assertTrue(bytes.contentEquals(output.toByteArray()))
         assertEquals(bytes.size.toLong(), progress.last().first)
         assertEquals(bytes.size.toLong(), progress.last().second)
+        assertTrue(connection.disconnected)
+    }
+
+    @Test
+    fun zeroLengthBulkReadsFallBackToSingleByteReads(): Unit = runBlocking {
+        val bytes = "zero-read-safe artifact".toByteArray()
+        val stream = object : InputStream() {
+            private var index = 0
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int = 0
+            override fun read(): Int =
+                if (index >= bytes.size) -1 else bytes[index++].toInt() and 0xff
+        }
+        val connection = FakeConnection(
+            URL("https://libraries.minecraft.net/zero-read.jar"),
+            bytes,
+            stream = stream
+        )
+        val output = ByteArrayOutputStream()
+        val count = VerifiedMinecraftArtifactDownloader(
+            connectionFactory = { connection }
+        ).download(
+            "https://libraries.minecraft.net/zero-read.jar",
+            artifact(bytes),
+            output
+        )
+
+        assertEquals(bytes.size.toLong(), count)
+        assertTrue(bytes.contentEquals(output.toByteArray()))
         assertTrue(connection.disconnected)
     }
 
