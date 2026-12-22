@@ -266,7 +266,8 @@ class MinecraftInstallCoordinatorTest {
             MinecraftInstallCoordinator(
                 preflight = { ready(SafCapacityResult.Known(Long.MAX_VALUE)) },
                 confirmUnknownCapacity = { false },
-                operations = operations
+                operations = operations,
+                recheckCapacity = { SafCapacityResult.Known(Long.MAX_VALUE) }
             ).install(stages)
         } catch (_: CancellationException) {
             cancellationObserved = true
