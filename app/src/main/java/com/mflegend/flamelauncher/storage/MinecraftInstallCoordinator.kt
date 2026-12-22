@@ -68,7 +68,7 @@ class MinecraftInstallCoordinator(
     private val preflight: suspend () -> SafInstallPreflightResult,
     private val confirmUnknownCapacity: suspend (StoragePreflightEstimate) -> Boolean,
     private val operations: MinecraftInstallOperations,
-    private val recheckCapacity: (suspend (remainingArtifacts: List<InstallArtifact>) -> SafCapacityResult)? = null
+    private val recheckCapacity: suspend (remainingArtifacts: List<InstallArtifact>) -> SafCapacityResult
 ) {
     suspend fun install(
         stages: List<MinecraftInstallStage>,
@@ -139,9 +139,8 @@ class MinecraftInstallCoordinator(
         }
 
         suspend fun recheck(remaining: List<InstallArtifact>): MinecraftInstallResult.BlockReason? {
-            val reader = recheckCapacity ?: return null
             val capacity = try {
-                reader(remaining)
+                recheckCapacity(remaining)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
