@@ -13,6 +13,7 @@ class MinecraftInstallCoordinatorTest {
     private class FakeOperations(
         var failStage: Boolean = false,
         var failCleanup: Boolean = false,
+        var cancelCleanup: Boolean = false,
         var cancelStage: Boolean = false,
         var failStageId: String? = null
     ) : MinecraftInstallOperations {
@@ -38,6 +39,7 @@ class MinecraftInstallCoordinatorTest {
 
         override suspend fun removeWorkspace(workspace: MinecraftInstallWorkspace) {
             cleanupCalled = true
+            if (cancelCleanup) throw CancellationException("cleanup cancelled")
             if (failCleanup) error("cleanup failed")
         }
     }
@@ -377,4 +379,24 @@ class MinecraftInstallCoordinatorTest {
         assertEquals(1, confirmationCount)
         assertFalse(operations.workspaceCreated)
     }
+    @Test
+    fun cancellationDuringWorkspaceCleanupIsPropagated() = runBlocking {
+        val operations = FakeOperations(cancelCleanup = true)
+        var cancellationObserved = false
+        try {
+            MinecraftInstallCoordinator(
+                preflight = { ready(SafCapacityResult.Known(Long.MAX_VALUE)) },
+                confirmUnknownCapacity = { false },
+                operations = operations,
+                recheckCapacity = { SafCapacityResult.Known(Long.MAX_VALUE) }
+            ).install(stages)
+        } catch (_: CancellationException) {
+            cancellationObserved = true
+        }
+
+        assertTrue(cancellationObserved)
+        assertTrue(operations.cleanupCalled)
+        assertEquals(listOf("libraries", "client"), operations.completed)
+    }
+
 }
