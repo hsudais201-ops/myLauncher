@@ -1,0 +1,126 @@
+package dev.mclauncher.mods
+
+import dev.mclauncher.download.DownloadTask
+import dev.mclauncher.download.Downloader
+import dev.mclauncher.download.Http
+import dev.mclauncher.download.objects
+import dev.mclauncher.download.strings
+import dev.mclauncher.versions.GameFiles
+import dev.mclauncher.versions.VersionRepository
+import java.io.File
+import java.io.IOException
+import java.net.URL
+import java.net.URLEncoder
+import java.util.zip.ZipFile
+import org.json.JSONArray
+import org.json.JSONObject
+
+private fun encode(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+
+/** Fabric and Quilt ship ready-made version JSONs. Forge and NeoForge need their installers (later). */
+enum class Loader(val id: String, val api: String) {
+    FABRIC("fabric", "https://meta.fabricmc.net/v2/versions/loader"),
+    QUILT("quilt", "https://meta.quiltmc.org/v3/versions/loader");
+
+    suspend fun versions(minecraft: String): List<String> =
+        JSONArray(Http.get("$api/${encode(minecraft)}")).objects()
+            .map { it.getJSONObject("loader").getString("version") }
+
+    /** Writes the loader's version JSON and returns its version id. */
+    suspend fun install(files: GameFiles, minecraft: String, loaderVersion: String): String {
+        val json = JSONObject(Http.get("$api/${encode(minecraft)}/${encode(loaderVersion)}/profile/json"))
+        val id = VersionRepository.checkId(json.getString("id"))
+        files.versionDir(id).mkdirs()
+        files.versionJson(id).writeText(json.toString())
+        return id
+    }
+}
+
+data class Project(val id: String, val title: String, val description: String, val downloads: Int)
+
+class Modrinth(private val downloader: Downloader) {
+    private val api = "https://api.modrinth.com/v2"
+
+    suspend fun search(query: String, minecraft: String, loader: Loader): List<Project> {
+        val facets = JSONArray()
+            .put(JSONArray().put("project_type:mod"))
+            .put(JSONArray().put("versions:$minecraft"))
+            .put(JSONArray().put("categories:${loader.id}"))
+        val url = "$api/search?limit=25&query=${encode(query)}&facets=${encode(facets.toString())}"
+        return JSONObject(Http.get(url)).getJSONArray("hits").objects().map {
+            Project(it.getString("project_id"), it.getString("title"), it.getString("description"),
+                it.optInt("downloads"))
+        }
+    }
+
+    /** Installs the newest matching release plus its required dependencies. */
+    suspend fun install(projectId: String, minecraft: String, loader: Loader, modsDir: File,
+                        seen: MutableSet<String> = mutableSetOf()) {
+        if (!seen.add(projectId)) return
+        val url = "$api/project/${encode(projectId)}/version" +
+            "?loaders=${encode("[\"${loader.id}\"]")}&game_versions=${encode("[\"$minecraft\"]")}"
+        val versions = JSONArray(Http.get(url)).objects()
+        val version = versions.firstOrNull { it.optString("version_type") == "release" }
+            ?: versions.firstOrNull()
+            ?: throw IOException("No build of $projectId for $minecraft ${loader.id}")
+        val files = version.getJSONArray("files").objects()
+        val file = files.firstOrNull { it.optBoolean("primary") } ?: files.first()
+        val name = file.getString("filename")
+        if (name.contains('/') || name.contains('\\') || name.startsWith(".")) throw IOException("Bad file name")
+        downloader.download(DownloadTask(file.getString("url"), File(modsDir, name),
+            file.getJSONObject("hashes").getString("sha1")))
+        for (dependency in version.getJSONArray("dependencies").objects()) {
+            val id = dependency.optString("project_id")
+            if (dependency.optString("dependency_type") == "required" && id.isNotEmpty() && id != "null") {
+                install(id, minecraft, loader, modsDir, seen)
+            }
+        }
+    }
+}
+
+data class Pack(val name: String, val minecraft: String, val loader: Loader?, val loaderVersion: String)
+
+/** Modrinth .mrpack import. */
+class Mrpack(private val downloader: Downloader) {
+    private val hosts = setOf("cdn.modrinth.com", "github.com", "raw.githubusercontent.com", "gitlab.com")
+
+    fun read(archive: File): Pack = ZipFile(archive).use { zip ->
+        val index = index(zip)
+        val dependencies = index.getJSONObject("dependencies")
+        if (dependencies.has("forge") || dependencies.has("neoforge")) {
+            throw IOException("Forge and NeoForge packs are not supported yet")
+        }
+        val loader = Loader.values().firstOrNull { dependencies.has("${it.id}-loader") }
+        Pack(index.getString("name"), dependencies.getString("minecraft"), loader,
+            loader?.let { dependencies.getString("${it.id}-loader") }.orEmpty())
+    }
+
+    suspend fun install(archive: File, gameDir: File, onStatus: (String) -> Unit) {
+        ZipFile(archive).use { zip ->
+            val tasks = index(zip).getJSONArray("files").objects()
+                .filter { it.optJSONObject("env")?.optString("client") != "unsupported" }
+                .map { entry ->
+                    val url = entry.getJSONArray("downloads").strings().firstOrNull { URL(it).host in hosts }
+                        ?: throw IOException("Pack uses a download host that is not allowed")
+                    DownloadTask(url, inside(gameDir, entry.getString("path")),
+                        entry.getJSONObject("hashes").getString("sha1"))
+                }
+            downloader.downloadAll(tasks) { done, total -> onStatus("Pack files $done/$total") }
+            for (prefix in listOf("overrides/", "client-overrides/")) {
+                for (entry in zip.entries()) {
+                    if (entry.isDirectory || !entry.name.startsWith(prefix)) continue
+                    val target = inside(gameDir, entry.name.removePrefix(prefix))
+                    target.parentFile?.mkdirs()
+                    zip.getInputStream(entry).use { input -> target.outputStream().use { input.copyTo(it) } }
+                }
+            }
+        }
+    }
+
+    private fun index(zip: ZipFile): JSONObject {
+        val entry = zip.getEntry("modrinth.index.json") ?: throw IOException("Not a .mrpack file")
+        return JSONObject(zip.getInputStream(entry).bufferedReader().use { it.readText() })
+    }
+
+    private fun inside(root: File, path: String) = File(root, VersionRepository.safePath(path))
+}

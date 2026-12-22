@@ -1,4 +1,31 @@
-# MC Launcher: Milestone 1 (JVM bootstrap)
+# MC Launcher
+
+**It cannot start Minecraft yet.** The rendering bridge (Milestone 5) is missing.
+
+## Status
+| Feature | State |
+|---|---|
+| JVM bootstrap in `:game` process (M1) | Written; native loader tested on desktop Java 21 |
+| Version list, verified resumable downloads, mirror, instances (M2) | Written, never compiled |
+| Launch command builder, preview only (M3) | Written, never compiled |
+| Offline and Microsoft accounts (M4) | Written, never compiled. Needs your own Azure client ID |
+| Fabric and Quilt install | Written, never compiled |
+| Modrinth mod search and install, `.mrpack` import | Written, never compiled |
+| Log export | Written, never compiled |
+| Rendering bridge (M5), touch/gamepad controls (M6) | **Not started** |
+| Renderer selection, automatic Java selection (M7) | Not started |
+| Forge, NeoForge, OptiFine, CurseForge, mod update checks | Not started |
+| Yggdrasil servers, skins, file manager, translations, updater, backup, multiplayer | Not started |
+
+## Test the new features (after it compiles)
+1. Install tab: Load versions, then tap a release. Expect progress counts, then "Done".
+2. Play tab: add an account first, then **Command**. Expect the Java version and arguments, token shown as `***`.
+3. Turn off the network mid-download, then use **Repair** or retry. Finished files must be skipped.
+4. Create a fabric instance, search "sodium" in Mods and install it.
+
+---
+
+# Milestone 1 details (JVM bootstrap)
 
 Goal: run a Java program inside an Android app, in a separate `:game` process, with
 logs and exit code reported back. No Minecraft yet.

@@ -1,0 +1,59 @@
+package dev.mclauncher.versions
+
+import java.io.File
+import java.io.IOException
+import org.json.JSONObject
+
+/** An isolated game directory bound to one version, with its own settings. */
+data class Instance(
+    val name: String,
+    val versionId: String,
+    val ramMb: Int = 1024,
+    val jvmArgs: String = "",
+)
+
+class InstanceStore(private val root: File) {
+    fun dir(name: String) = File(root, checkName(name))
+    fun gameDir(name: String) = File(dir(name), "game")
+
+    fun list(): List<Instance> = root.listFiles().orEmpty().mapNotNull { folder ->
+        runCatching {
+            val json = JSONObject(File(folder, "instance.json").readText())
+            Instance(folder.name, json.getString("version"), json.optInt("ram", 1024), json.optString("jvmArgs"))
+        }.getOrNull()
+    }.sortedBy { it.name.lowercase() }
+
+    fun create(instance: Instance) {
+        if (dir(instance.name).exists()) throw IOException("\"${instance.name}\" already exists")
+        save(instance)
+    }
+
+    fun save(instance: Instance) {
+        gameDir(instance.name).mkdirs()
+        val json = JSONObject()
+            .put("version", instance.versionId)
+            .put("ram", instance.ramMb)
+            .put("jvmArgs", instance.jvmArgs)
+        File(dir(instance.name), "instance.json").writeText(json.toString())
+    }
+
+    fun delete(name: String) {
+        dir(name).deleteRecursively()
+    }
+
+    fun rename(from: String, to: String) {
+        if (dir(to).exists() || !dir(from).renameTo(dir(to))) throw IOException("Cannot rename to \"$to\"")
+    }
+
+    fun duplicate(from: String, to: String) {
+        if (dir(to).exists()) throw IOException("\"$to\" already exists")
+        if (!dir(from).copyRecursively(dir(to))) throw IOException("Copy failed")
+    }
+
+    private fun checkName(name: String): String {
+        require(name.matches(Regex("[A-Za-z0-9 ._()-]{1,48}")) && !name.startsWith(".")) {
+            "Name: up to 48 letters, digits, spaces, . _ - ( )"
+        }
+        return name
+    }
+}

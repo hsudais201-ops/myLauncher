@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "mclauncher"
-include(":app-ui", ":core-launch", ":core-runtime", ":native-bridge", ":boot-probe")
+include(":app-ui", ":core-launch", ":core-runtime", ":native-bridge", ":boot-probe", ":core-download", ":core-versions", ":core-auth", ":mods")

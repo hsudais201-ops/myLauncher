@@ -11,8 +11,8 @@ android {
         applicationId = "dev.mclauncher"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     buildFeatures { compose = true }
@@ -26,6 +26,9 @@ android {
 dependencies {
     implementation(project(":core-runtime"))
     implementation(project(":core-launch"))
+    implementation(project(":core-versions"))
+    implementation(project(":core-auth"))
+    implementation(project(":mods"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)

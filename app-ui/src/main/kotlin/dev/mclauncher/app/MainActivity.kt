@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { LauncherTheme { Surface(Modifier.fillMaxSize()) { MainScreen() } } }
+        setContent { LauncherTheme { Surface(Modifier.fillMaxSize()) { App() } } }
     }
 }
 
@@ -46,7 +46,41 @@ private fun LauncherTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun MainScreen(vm: MainViewModel = viewModel()) {
+private fun App(vm: LauncherViewModel = viewModel()) {
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    var tab by rememberSaveable { mutableStateOf(0) }
+    val tabs = listOf("Play", "Install", "Mods", "Accounts", "Java")
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                tabs.forEachIndexed { index, title ->
+                    NavigationBarItem(tab == index, { tab = index }, icon = {}, label = { Text(title) })
+                }
+            }
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (state.busy) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                TextButton(vm::cancel) { Text("Cancel") }
+            }
+            if (state.message.isNotEmpty()) Text(state.message, Modifier.padding(horizontal = 16.dp))
+            when (tab) {
+                0 -> InstancesScreen(state, vm)
+                1 -> InstallScreen(state, vm)
+                2 -> ModsScreen(state, vm)
+                3 -> AccountsScreen(state, vm)
+                else -> {
+                    SettingsBar(state, vm)
+                    RuntimeScreen()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RuntimeScreen(vm: MainViewModel = viewModel()) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var name by rememberSaveable { mutableStateOf("jre-17") }
@@ -61,7 +95,7 @@ private fun MainScreen(vm: MainViewModel = viewModel()) {
     }
 
     Column(
-        Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text("Java runtimes", style = MaterialTheme.typography.headlineSmall)
