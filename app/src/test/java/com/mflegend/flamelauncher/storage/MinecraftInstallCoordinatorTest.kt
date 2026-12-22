@@ -284,4 +284,86 @@ class MinecraftInstallCoordinatorTest {
             result
         )
     }
+    @Test
+    fun insufficientCapacityRecheckBlocksBeforeWorkspaceCreation() = runBlocking {
+        val operations = FakeOperations()
+        var checkedArtifacts = emptyList<InstallArtifact>()
+        val result = MinecraftInstallCoordinator(
+            preflight = { ready(SafCapacityResult.Known(Long.MAX_VALUE)) },
+            confirmUnknownCapacity = { true },
+            operations = operations,
+            recheckCapacity = { remaining ->
+                checkedArtifacts = remaining
+                SafCapacityResult.Known(1L)
+            }
+        ).install(stages)
+
+        assertEquals(
+            MinecraftInstallResult.Blocked(
+                MinecraftInstallResult.BlockReason.INSUFFICIENT_CAPACITY
+            ),
+            result
+        )
+        assertEquals(listOf("library", "client"), checkedArtifacts.map { it.contentKey })
+        assertFalse(operations.workspaceCreated)
+    }
+
+    @Test
+    fun capacityIsRecheckedBeforeLaterStageAndPartialInstallIsReported() = runBlocking {
+        val operations = FakeOperations()
+        var checks = 0
+        val result = MinecraftInstallCoordinator(
+            preflight = { ready(SafCapacityResult.Known(Long.MAX_VALUE)) },
+            confirmUnknownCapacity = { true },
+            operations = operations,
+            recheckCapacity = {
+                checks++
+                if (checks == 1) {
+                    SafCapacityResult.Known(Long.MAX_VALUE)
+                } else {
+                    SafCapacityResult.Known(1L)
+                }
+            }
+        ).install(stages)
+
+        assertEquals(
+            MinecraftInstallResult.Failed(
+                1,
+                MinecraftInstallResult.FailureReason.CAPACITY_RECHECK_BLOCKED
+            ),
+            result
+        )
+        assertEquals(2, checks)
+        assertEquals(listOf("libraries"), operations.completed)
+        assertTrue(operations.cleanupCalled)
+    }
+
+    @Test
+    fun unknownCapacityRecheckRequiresConfirmationBeforeWorkspaceCreation() = runBlocking {
+        val operations = FakeOperations()
+        var confirmationCount = 0
+        val result = MinecraftInstallCoordinator(
+            preflight = { ready(SafCapacityResult.Known(Long.MAX_VALUE)) },
+            confirmUnknownCapacity = {
+                confirmationCount++
+                false
+            },
+            operations = operations,
+            recheckCapacity = {
+                SafCapacityResult.Unknown(
+                    SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT
+                )
+            }
+        ).install(stages)
+
+        assertEquals(
+            MinecraftInstallResult.Blocked(
+                MinecraftInstallResult.BlockReason.UNKNOWN_CAPACITY_NOT_CONFIRMED
+            ),
+            result
+        )
+        assertEquals(1, confirmationCount)
+        assertFalse(operations.workspaceCreated)
+    }
+
 }
