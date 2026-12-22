@@ -284,6 +284,7 @@ class MinecraftInstallCoordinatorTest {
             result
         )
     }
+
     @Test
     fun insufficientCapacityRecheckBlocksBeforeWorkspaceCreation() = runBlocking {
         val operations = FakeOperations()
@@ -365,5 +366,4 @@ class MinecraftInstallCoordinatorTest {
         assertEquals(1, confirmationCount)
         assertFalse(operations.workspaceCreated)
     }
-
 }
