@@ -9,6 +9,17 @@ import androidx.lifecycle.viewModelScope
 import dev.mclauncher.auth.Account
 import dev.mclauncher.auth.AccountStore
 import dev.mclauncher.auth.MicrosoftAuth
+import dev.mclauncher.auth.YggdrasilAuth
+import dev.mclauncher.auth.ensureAuthlibInjector
+import dev.mclauncher.mods.ContentStore
+import dev.mclauncher.mods.ContentType
+import dev.mclauncher.mods.CurseForge
+import dev.mclauncher.mods.updateMods
+import dev.mclauncher.runtime.RuntimeManager
+import dev.mclauncher.runtime.pickRuntime
+import android.provider.OpenableColumns
+import java.util.zip.ZipInputStream
+import org.json.JSONObject
 import dev.mclauncher.auth.offlineAccount
 import dev.mclauncher.download.Downloader
 import dev.mclauncher.download.Mirror
@@ -47,13 +58,17 @@ data class LauncherState(
     val message: String = "",
     val mirror: Mirror = Mirror.OFFICIAL,
     val clientId: String = "",
+    val curseKey: String = "",
+    val content: List<File> = emptyList(),
+    val runtimes: List<String> = emptyList(),
 )
 
 class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val state = MutableStateFlow(LauncherState(
         mirror = if (prefs.getBoolean("bmclapi", false)) Mirror.BMCLAPI else Mirror.OFFICIAL,
-        clientId = prefs.getString("clientId", "").orEmpty()))
+        clientId = prefs.getString("clientId", "").orEmpty(),
+        curseKey = prefs.getString("curseKey", "").orEmpty()))
     val uiState = state.asStateFlow()
 
     private val downloader = Downloader { state.value.mirror }
@@ -61,6 +76,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val repository = VersionRepository(files, downloader)
     private val instances = InstanceStore(File(app.filesDir, "instances"))
     private val accounts = AccountStore(File(app.filesDir, "accounts.bin"))
+    private val runtimes = RuntimeManager(File(app.filesDir, "runtimes"), app.cacheDir)
+    private var shownContent: Pair<String, ContentType>? = null
     private var job: Job? = null
 
     val deviceRamMb: Int = ActivityManager.MemoryInfo().let {
@@ -70,7 +87,36 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     init { refresh() }
 
-    fun refresh() = state.update { it.copy(instances = instances.list(), accounts = accounts.list()) }
+    fun refresh() = state.update {
+        it.copy(instances = instances.list(), accounts = accounts.list(),
+            runtimes = runtimes.list().map { runtime -> runtime.name },
+            content = shownContent?.let { (name, type) -> store(name).list(type) }.orEmpty())
+    }
+
+    private fun store(instance: String) = ContentStore(instances.gameDir(instance))
+
+    fun showContent(instance: Instance, type: ContentType) {
+        shownContent = instance.name to type
+        refresh()
+    }
+
+    fun toggleContent(file: File) = task { ContentStore(file.parentFile!!.parentFile!!).toggle(file) }
+    fun deleteContent(file: File) = task { file.deleteRecursively() }
+
+    fun importContent(uri: Uri) = task {
+        val (instance, type) = shownContent ?: throw IOException("Pick an instance first")
+        val app = getApplication<Application>()
+        val name = app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            ?: throw IOException("Cannot read the file name")
+        val input = app.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open file")
+        input.use { store(instance).import(type, name, it, app.cacheDir) }
+    }
+
+    fun setCurseKey(key: String) {
+        prefs.edit().putString("curseKey", key.trim()).apply()
+        state.update { it.copy(curseKey = key.trim()) }
+    }
 
     fun setMirror(mirror: Mirror) {
         prefs.edit().putBoolean("bmclapi", mirror == Mirror.BMCLAPI).apply()
@@ -86,13 +132,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun status(message: String) = state.update { it.copy(message = message) }
 
-    private fun task(block: suspend () -> Unit) {
+    private fun task(success: String = "Done", block: suspend () -> Unit) {
         if (state.value.busy) return
         state.update { it.copy(busy = true, message = "Working...") }
         job = viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { block() }
-                status("Done")
+                status(success)
             } catch (e: CancellationException) {
                 status("Cancelled")
                 throw e
@@ -134,17 +180,30 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (account.microsoft) {
             account = MicrosoftAuth(state.value.clientId).refresh(account)
             accounts.select(account)
+        } else if (account.server.isNotEmpty()) {
+            account = YggdrasilAuth(account.server).refresh(account)
+            accounts.select(account)
         }
         val version = repository.resolve(instance.versionId)
-        val command = LaunchArguments.build(version, files, instance, instances.gameDir(instance.name),
+        var command = LaunchArguments.build(version, files, instance, instances.gameDir(instance.name),
             Session(account.name, account.uuid, account.accessToken, account.userType))
-        val text = "Needs Java ${version.javaMajor}\n\n" + command.redacted(account.accessToken)
+        if (account.server.isNotEmpty()) {
+            val jar = ensureAuthlibInjector(downloader, File(getApplication<Application>().filesDir, "authlib.jar"))
+            command = command.copy(jvmArgs = listOf("-javaagent:${jar.path}=${account.server}") + command.jvmArgs)
+        }
+        val runtime = pickRuntime(runtimes.list(), version.javaMajor, instance.runtime)
+        val java = runtime?.let { "${it.name} (Java ${it.majorVersion})" } ?: "none installed, see the Java tab"
+        val text = "Needs Java ${version.javaMajor}. Runtime: $java\n\n" + command.redacted(account.accessToken)
         state.update { it.copy(preview = text) }
     }
 
     fun closePreview() = state.update { it.copy(preview = "") }
 
     fun addOffline(name: String) = task { accounts.select(offlineAccount(name.trim())) }
+    fun signInServer(server: String, user: String, password: String) = task {
+        accounts.select(YggdrasilAuth(server).login(user.trim(), password))
+    }
+
     fun selectAccount(account: Account) = task { accounts.select(account) }
     fun removeAccount(account: Account) = task { accounts.remove(account) }
 
@@ -162,18 +221,73 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         return (parent.ifEmpty { instance.versionId }) to loader
     }
 
-    fun searchMods(instance: Instance, query: String) = task {
+    private fun requireLoader(instance: Instance): Pair<String, Loader> {
         val (minecraft, loader) = minecraftVersion(instance)
-        if (loader == null) throw IOException("Pick a Fabric or Quilt instance")
-        val found = Modrinth(downloader).search(query, minecraft, loader)
+        return minecraft to (loader ?: throw IOException("Pick a Fabric or Quilt instance"))
+    }
+
+    fun searchMods(instance: Instance, query: String, curse: Boolean) = task {
+        val (minecraft, loader) = requireLoader(instance)
+        val found = if (curse) CurseForge(downloader, state.value.curseKey).search(query, minecraft, loader)
+        else Modrinth(downloader).search(query, minecraft, loader)
         state.update { it.copy(projects = found) }
     }
 
-    fun installMod(instance: Instance, project: Project) = task {
-        val (minecraft, loader) = minecraftVersion(instance)
-        if (loader == null) throw IOException("Pick a Fabric or Quilt instance")
+    fun installMod(instance: Instance, project: Project, curse: Boolean) = task {
+        val (minecraft, loader) = requireLoader(instance)
         val mods = File(instances.gameDir(instance.name), "mods")
-        Modrinth(downloader).install(project.id, minecraft, loader, mods)
+        if (curse) CurseForge(downloader, state.value.curseKey).install(project.id, minecraft, loader, mods)
+        else Modrinth(downloader).install(project.id, minecraft, loader, mods)
+    }
+
+    fun clearResults() = state.update { it.copy(projects = emptyList()) }
+
+    fun updateInstalledMods(instance: Instance) = task("Mod update check finished") {
+        val (minecraft, loader) = requireLoader(instance)
+        status("Checking for updates")
+        updateMods(downloader, File(instances.gameDir(instance.name), "mods"), minecraft, loader)
+    }
+
+    /** Settings and instance definitions only: no tokens, API keys, worlds or mods. */
+    fun backup(uri: Uri) = task {
+        val output = getApplication<Application>().contentResolver.openOutputStream(uri)
+            ?: throw IOException("Cannot write file")
+        ZipOutputStream(output).use { zip ->
+            fun put(name: String, bytes: ByteArray) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            val settings = JSONObject().put("bmclapi", state.value.mirror == Mirror.BMCLAPI)
+                .put("clientId", state.value.clientId)
+            put("settings.json", settings.toString().toByteArray())
+            instances.list().forEach {
+                put("instances/${it.name}.json", File(instances.dir(it.name), "instance.json").readBytes())
+            }
+        }
+    }
+
+    fun restore(uri: Uri) = task("Restored. Use Repair to download game files") {
+        val input = getApplication<Application>().contentResolver.openInputStream(uri)
+            ?: throw IOException("Cannot open file")
+        ZipInputStream(input).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val text = zip.readBytes().decodeToString()
+                if (entry.name == "settings.json") {
+                    val json = JSONObject(text)
+                    setMirror(if (json.optBoolean("bmclapi")) Mirror.BMCLAPI else Mirror.OFFICIAL)
+                    setClientId(json.optString("clientId"))
+                } else if (entry.name.startsWith("instances/")) {
+                    val name = entry.name.removePrefix("instances/").removeSuffix(".json")
+                    if (!instances.dir(name).exists()) { // never overwrite an existing instance
+                        val json = JSONObject(text)
+                        instances.save(Instance(name, VersionRepository.checkId(json.getString("version")),
+                            json.optInt("ram", 1024), json.optString("jvmArgs"), json.optString("runtime")))
+                    }
+                }
+            }
+        }
     }
 
     fun importPack(uri: Uri) = task {

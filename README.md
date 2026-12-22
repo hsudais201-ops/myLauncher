@@ -12,10 +12,15 @@
 | Fabric and Quilt install | Written, never compiled |
 | Modrinth mod search and install, `.mrpack` import | Written, never compiled |
 | Log export | Written, never compiled |
+| Content manager (mods on/off, resource packs, shaders, world import) | Written, never compiled |
+| Modrinth mod updates, CurseForge search and install (your API key) | Written, never compiled |
+| Automatic Java selection with per-instance override | Written, never compiled |
+| Third-party login servers (authlib-injector) | Written, never compiled; Ely.by and LittleSkin addresses unverified |
+| Settings backup and restore | Written, never compiled |
 | Rendering bridge (M5), touch/gamepad controls (M6) | **Not started** |
-| Renderer selection, automatic Java selection (M7) | Not started |
-| Forge, NeoForge, OptiFine, CurseForge, mod update checks | Not started |
-| Yggdrasil servers, skins, file manager, translations, updater, backup, multiplayer | Not started |
+| Renderer selection (M7) | Not started |
+| Forge, NeoForge, OptiFine, CurseForge modpacks | Not started |
+| Skins, general file manager, translations, updater, multiplayer | Not started |
 
 ## Test the new features (after it compiles)
 1. Install tab: Load versions, then tap a release. Expect progress counts, then "Done".
@@ -101,4 +106,5 @@ Pull logs from a debug build:
 ## Licensing
 No Zalith or PojavLauncher source was copied or adapted. Libraries used: AndroidX and
 kotlinx.coroutines (Apache-2.0), Commons Compress (Apache-2.0), XZ for Java.
+authlib-injector (AGPL-3.0) is downloaded at runtime, not bundled.
 A Java runtime you install has its own license (OpenJDK: GPLv2 with Classpath Exception).

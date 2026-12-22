@@ -21,7 +21,8 @@ class AccountStore(private val file: File) {
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, data, 0, 12))
         JSONArray(String(cipher.doFinal(data, 12, data.size - 12))).objects().map {
             Account(it.getString("name"), it.getString("uuid"), it.getBoolean("microsoft"),
-                it.getString("access"), it.getString("refresh"), it.getLong("expires"))
+                it.getString("access"), it.getString("refresh"), it.getLong("expires"),
+                it.optString("server"), it.optString("clientToken"))
         }
     }.getOrDefault(emptyList())
 
@@ -30,13 +31,14 @@ class AccountStore(private val file: File) {
 
     fun remove(account: Account) = save(list().filter { !same(it, account) })
 
-    private fun same(a: Account, b: Account) = a.uuid == b.uuid && a.microsoft == b.microsoft
+    private fun same(a: Account, b: Account) = a.uuid == b.uuid && a.microsoft == b.microsoft && a.server == b.server
 
     private fun save(accounts: List<Account>) {
         val array = JSONArray()
         accounts.forEach {
             array.put(JSONObject().put("name", it.name).put("uuid", it.uuid).put("microsoft", it.microsoft)
-                .put("access", it.accessToken).put("refresh", it.refreshToken).put("expires", it.expiresAt))
+                .put("access", it.accessToken).put("refresh", it.refreshToken).put("expires", it.expiresAt)
+                .put("server", it.server).put("clientToken", it.clientToken))
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())

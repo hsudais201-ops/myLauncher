@@ -17,6 +17,15 @@ import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 
 data class JavaRuntime(val name: String, val home: File, val majorVersion: Int, val arch: String)
 
+/**
+ * The chosen runtime if set, otherwise the best match. Java 8 versions need exactly 8;
+ * newer ones take the lowest runtime that is new enough.
+ */
+fun pickRuntime(runtimes: List<JavaRuntime>, required: Int, chosen: String): JavaRuntime? =
+    runtimes.firstOrNull { it.name == chosen }
+        ?: runtimes.filter { if (required <= 8) it.majorVersion == 8 else it.majorVersion >= required }
+            .minByOrNull { it.majorVersion }
+
 /** Installs and lists Java runtimes under [root]. Runtimes must be Android (bionic) builds. */
 class RuntimeManager(private val root: File, private val cacheDir: File) {
 

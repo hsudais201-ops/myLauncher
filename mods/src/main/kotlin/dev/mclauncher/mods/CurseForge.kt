@@ -1,0 +1,58 @@
+package dev.mclauncher.mods
+
+import dev.mclauncher.download.DownloadTask
+import dev.mclauncher.download.Downloader
+import dev.mclauncher.download.Http
+import dev.mclauncher.download.objects
+import java.io.File
+import java.io.IOException
+import java.net.URLEncoder
+import org.json.JSONObject
+
+/** CurseForge needs your own API key from console.curseforge.com. */
+class CurseForge(private val downloader: Downloader, private val apiKey: String) {
+    private val api = "https://api.curseforge.com/v1"
+
+    private suspend fun get(path: String): JSONObject {
+        require(apiKey.isNotBlank()) { "Enter your CurseForge API key in the Java tab" }
+        val response = Http.request("$api/$path", headers = mapOf("x-api-key" to apiKey))
+        if (response.code != 200) throw IOException("CurseForge returned HTTP ${response.code}")
+        return JSONObject(response.body)
+    }
+
+    private fun loaderType(loader: Loader) = when (loader) {
+        Loader.FABRIC -> 4
+        Loader.QUILT -> 5
+    }
+
+    suspend fun search(query: String, minecraft: String, loader: Loader): List<Project> {
+        val path = "mods/search?gameId=432&classId=6&pageSize=25&sortField=2&sortOrder=desc" +
+            "&gameVersion=${URLEncoder.encode(minecraft, "UTF-8")}&modLoaderType=${loaderType(loader)}" +
+            "&searchFilter=${URLEncoder.encode(query, "UTF-8")}"
+        return get(path).getJSONArray("data").objects().map {
+            Project(it.getInt("id").toString(), it.getString("name"), it.optString("summary"),
+                it.optInt("downloadCount"))
+        }
+    }
+
+    suspend fun install(modId: String, minecraft: String, loader: Loader, modsDir: File,
+                        seen: MutableSet<String> = mutableSetOf()) {
+        if (!seen.add(modId)) return
+        val path = "mods/${modId.toInt()}/files?gameVersion=${URLEncoder.encode(minecraft, "UTF-8")}" +
+            "&modLoaderType=${loaderType(loader)}"
+        val file = get(path).getJSONArray("data").objects().maxByOrNull { it.getString("fileDate") }
+            ?: throw IOException("No file for $minecraft ${loader.id}")
+        if (file.isNull("downloadUrl")) {
+            throw IOException("The author blocks third-party downloads: get ${file.getString("fileName")} from the website")
+        }
+        val name = file.getString("fileName")
+        if (name.contains('/') || name.contains('\\') || name.startsWith(".")) throw IOException("Bad file name")
+        val sha1 = file.getJSONArray("hashes").objects().firstOrNull { it.getInt("algo") == 1 }?.getString("value")
+        downloader.download(DownloadTask(file.getString("downloadUrl"), File(modsDir, name), sha1))
+        for (dependency in file.getJSONArray("dependencies").objects()) {
+            if (dependency.getInt("relationType") == 3) { // required
+                install(dependency.getInt("modId").toString(), minecraft, loader, modsDir, seen)
+            }
+        }
+    }
+}

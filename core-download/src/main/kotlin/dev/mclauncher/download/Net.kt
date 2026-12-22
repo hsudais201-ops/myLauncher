@@ -42,10 +42,12 @@ object Http {
         body: String? = null,
         contentType: String = "application/json",
         bearer: String? = null,
+        headers: Map<String, String> = emptyMap(),
     ): Response = withContext(Dispatchers.IO) {
         val c = open(url)
         try {
             c.setRequestProperty("Accept", "application/json")
+            headers.forEach { (name, value) -> c.setRequestProperty(name, value) }
             if (bearer != null) c.setRequestProperty("Authorization", "Bearer $bearer")
             if (body != null) {
                 c.requestMethod = "POST"

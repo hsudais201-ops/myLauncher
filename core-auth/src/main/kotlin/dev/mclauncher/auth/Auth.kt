@@ -16,8 +16,10 @@ data class Account(
     val accessToken: String = "0",
     val refreshToken: String = "",
     val expiresAt: Long = 0,
+    val server: String = "",
+    val clientToken: String = "",
 ) {
-    val userType get() = if (microsoft) "msa" else "legacy"
+    val userType get() = if (microsoft) "msa" else if (server.isNotEmpty()) "mojang" else "legacy"
 }
 
 /** Offline: single-player and online-mode=false servers only. No online-mode servers or Realms. */

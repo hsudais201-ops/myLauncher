@@ -10,6 +10,7 @@ data class Instance(
     val versionId: String,
     val ramMb: Int = 1024,
     val jvmArgs: String = "",
+    val runtime: String = "", // empty: pick automatically
 )
 
 class InstanceStore(private val root: File) {
@@ -19,7 +20,8 @@ class InstanceStore(private val root: File) {
     fun list(): List<Instance> = root.listFiles().orEmpty().mapNotNull { folder ->
         runCatching {
             val json = JSONObject(File(folder, "instance.json").readText())
-            Instance(folder.name, json.getString("version"), json.optInt("ram", 1024), json.optString("jvmArgs"))
+            Instance(folder.name, json.getString("version"), json.optInt("ram", 1024), json.optString("jvmArgs"),
+                json.optString("runtime"))
         }.getOrNull()
     }.sortedBy { it.name.lowercase() }
 
@@ -34,6 +36,7 @@ class InstanceStore(private val root: File) {
             .put("version", instance.versionId)
             .put("ram", instance.ramMb)
             .put("jvmArgs", instance.jvmArgs)
+            .put("runtime", instance.runtime)
         File(dir(instance.name), "instance.json").writeText(json.toString())
     }
 

@@ -13,7 +13,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import dev.mclauncher.download.Mirror
+import dev.mclauncher.mods.ContentType
 import dev.mclauncher.mods.Loader
 import dev.mclauncher.versions.Instance
 
@@ -54,6 +56,8 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
     var name by remember { mutableStateOf(instance.name) }
     var ram by remember { mutableStateOf(instance.ramMb.toFloat()) }
     var jvmArgs by remember { mutableStateOf(instance.jvmArgs) }
+    var runtime by remember { mutableStateOf(instance.runtime) }
+    val runtimes = vm.uiState.value.runtimes
     val maxRam = maxOf(1024, vm.deviceRamMb * 3 / 4).toFloat()
     AlertDialog(
         onDismissRequest = close,
@@ -68,6 +72,10 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
                         color = MaterialTheme.colorScheme.error)
                 }
                 OutlinedTextField(jvmArgs, { jvmArgs = it }, label = { Text("JVM arguments") })
+                Text("Java runtime")
+                (listOf("") + runtimes).forEach {
+                    FilterChip(runtime == it, { runtime = it }, { Text(it.ifEmpty { "Automatic" }) })
+                }
                 Row {
                     TextButton({ vm.duplicate(instance, "$name copy"); close() }) { Text("Duplicate") }
                     TextButton({ vm.delete(instance); close() }) { Text("Delete") }
@@ -78,7 +86,7 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
             TextButton({
                 // Rename and save are separate tasks, so only one of them runs per tap.
                 if (name != instance.name) vm.rename(instance, name)
-                else vm.save(instance.copy(ramMb = ram.toInt(), jvmArgs = jvmArgs))
+                else vm.save(instance.copy(ramMb = ram.toInt(), jvmArgs = jvmArgs, runtime = runtime))
                 close()
             }) { Text(if (name != instance.name) "Rename" else "Save") }
         },
@@ -133,28 +141,74 @@ fun InstallScreen(state: LauncherState, vm: LauncherViewModel) {
 @Composable
 fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
     var selected by rememberSaveable { mutableStateOf("") }
+    var typeName by rememberSaveable { mutableStateOf(ContentType.MODS.name) }
     var query by rememberSaveable { mutableStateOf("") }
+    var curse by rememberSaveable { mutableStateOf(false) }
+    val type = ContentType.valueOf(typeName)
     val instance = state.instances.firstOrNull { it.name == selected }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) vm.importContent(it)
+    }
+    LaunchedEffect(selected, typeName, instance != null) {
+        instance?.let { vm.showContent(it, type) }
+    }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = pad) {
         item {
             Column(verticalArrangement = pad) {
-                Text("Install into:")
+                Text("Instance:")
                 state.instances.forEach {
-                    FilterChip(selected == it.name, { selected = it.name }, { Text(it.name) })
+                    FilterChip(selected == it.name, { selected = it.name; vm.clearResults() }, { Text(it.name) })
                 }
-                OutlinedTextField(query, { query = it }, label = { Text("Search Modrinth") },
-                    modifier = Modifier.fillMaxWidth())
-                Button({ instance?.let { vm.searchMods(it, query) } },
-                    enabled = instance != null && !state.busy) { Text("Search") }
+                ContentType.values().toList().chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = pad) {
+                        pair.forEach { FilterChip(type == it, { typeName = it.name }, { Text(it.title) }) }
+                    }
+                }
+                Row(horizontalArrangement = pad) {
+                    OutlinedButton({ picker.launch(arrayOf("*/*")) },
+                        enabled = instance != null && !state.busy) { Text("Import file") }
+                    if (type == ContentType.MODS) {
+                        OutlinedButton({ instance?.let { vm.updateInstalledMods(it) } },
+                            enabled = instance != null && !state.busy) { Text("Update mods") }
+                    }
+                }
             }
         }
-        items(state.projects, key = { it.id }) { project ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(project.title, style = MaterialTheme.typography.titleMedium)
-                    Text(project.description)
-                    TextButton({ instance?.let { vm.installMod(it, project) } },
-                        enabled = instance != null && !state.busy) { Text("Install") }
+        if (instance != null) {
+            items(state.content, key = { it.path }) { file ->
+                Row(Modifier.fillMaxWidth()) {
+                    Text(file.name, Modifier.weight(1f))
+                    if (type == ContentType.MODS) {
+                        TextButton({ vm.toggleContent(file) }) {
+                            Text(if (file.name.endsWith(".disabled")) "Enable" else "Disable")
+                        }
+                    }
+                    TextButton({ vm.deleteContent(file) }) { Text("Delete") }
+                }
+            }
+        }
+        if (type == ContentType.MODS) {
+            item {
+                Column(verticalArrangement = pad) {
+                    HorizontalDivider()
+                    Row(horizontalArrangement = pad) {
+                        FilterChip(!curse, { curse = false; vm.clearResults() }, { Text("Modrinth") })
+                        FilterChip(curse, { curse = true; vm.clearResults() }, { Text("CurseForge") })
+                    }
+                    OutlinedTextField(query, { query = it }, label = { Text("Search mods") },
+                        modifier = Modifier.fillMaxWidth())
+                    Button({ instance?.let { vm.searchMods(it, query, curse) } },
+                        enabled = instance != null && !state.busy) { Text("Search") }
+                }
+            }
+            items(state.projects, key = { "project-" + it.id }) { project ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(project.title, style = MaterialTheme.typography.titleMedium)
+                        Text(project.description)
+                        TextButton({ instance?.let { vm.installMod(it, project, curse) } },
+                            enabled = instance != null && !state.busy) { Text("Install") }
+                    }
                 }
             }
         }
@@ -164,13 +218,16 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
 @Composable
 fun AccountsScreen(state: LauncherState, vm: LauncherViewModel) {
     var offlineName by rememberSaveable { mutableStateOf("") }
+    var server by rememberSaveable { mutableStateOf("") }
+    var user by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") } // deliberately not saved
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = pad) {
         state.accounts.forEachIndexed { index, account ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text(account.name, style = MaterialTheme.typography.titleMedium)
-                    Text((if (account.microsoft) "Microsoft" else "Offline") + if (index == 0) " (selected)" else "")
+                    Text((if (account.microsoft) "Microsoft" else account.server.ifEmpty { "Offline" }) + if (index == 0) " (selected)" else "")
                     Row {
                         TextButton({ vm.selectAccount(account) }) { Text("Select") }
                         TextButton({ vm.removeAccount(account) }) { Text("Remove") }
@@ -186,6 +243,21 @@ fun AccountsScreen(state: LauncherState, vm: LauncherViewModel) {
             modifier = Modifier.fillMaxWidth())
         Text("Offline works in single-player and on servers with online-mode=false only.")
         OutlinedButton({ vm.addOffline(offlineName) }) { Text("Add offline account") }
+        HorizontalDivider()
+        Text("Third-party login server")
+        Row(horizontalArrangement = pad) {
+            AssistChip({ server = "https://authserver.ely.by/api/authlib-injector" }, { Text("Ely.by") })
+            AssistChip({ server = "https://littleskin.cn/api/yggdrasil" }, { Text("LittleSkin") })
+        }
+        OutlinedTextField(server, { server = it }, label = { Text("Server API address") },
+            modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(user, { user = it }, label = { Text("Email or username") },
+            modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(password, { password = it }, label = { Text("Password") },
+            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+        Text("Your password is sent to the server above. Only use servers you trust.")
+        OutlinedButton({ vm.signInServer(server, user, password); password = "" },
+            enabled = !state.busy && server.isNotBlank()) { Text("Sign in to server") }
     }
 }
 
@@ -194,10 +266,23 @@ fun SettingsBar(state: LauncherState, vm: LauncherViewModel) {
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) {
         if (it != null) vm.exportLogs(it)
     }
+    val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) {
+        if (it != null) vm.backup(it)
+    }
+    val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) vm.restore(it)
+    }
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = pad) {
         FilterChip(state.mirror == Mirror.BMCLAPI,
             { vm.setMirror(if (state.mirror == Mirror.BMCLAPI) Mirror.OFFICIAL else Mirror.BMCLAPI) },
             { Text("BMCLAPI mirror") })
         TextButton({ export.launch("mclauncher-logs.zip") }) { Text("Export logs") }
     }
+    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = pad) {
+        TextButton({ backup.launch("mclauncher-backup.zip") }) { Text("Back up settings") }
+        TextButton({ restore.launch(arrayOf("*/*")) }) { Text("Restore") }
+    }
+    OutlinedTextField(state.curseKey, vm::setCurseKey, label = { Text("CurseForge API key") },
+        visualTransformation = PasswordVisualTransformation(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
 }

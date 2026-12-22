@@ -11,6 +11,7 @@ import java.io.File
 import java.io.IOException
 import java.net.URL
 import java.net.URLEncoder
+import java.security.MessageDigest
 import java.util.zip.ZipFile
 import org.json.JSONArray
 import org.json.JSONObject
@@ -76,6 +77,38 @@ class Modrinth(private val downloader: Downloader) {
             }
         }
     }
+}
+
+/** Replaces Modrinth mods that have a newer release. Returns how many were updated. */
+suspend fun updateMods(downloader: Downloader, modsDir: File, minecraft: String, loader: Loader): Int {
+    val installed = modsDir.listFiles().orEmpty().filter { it.name.endsWith(".jar") }.associateBy { file ->
+        MessageDigest.getInstance("SHA-1").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+    }
+    if (installed.isEmpty()) return 0
+    val body = JSONObject()
+        .put("hashes", JSONArray(installed.keys.toList()))
+        .put("algorithm", "sha1")
+        .put("loaders", JSONArray().put(loader.id))
+        .put("game_versions", JSONArray().put(minecraft))
+        .put("version_types", JSONArray().put("release"))
+    val response = Http.request("https://api.modrinth.com/v2/version_files/update", body.toString())
+    if (response.code != 200) throw IOException("Modrinth returned HTTP ${response.code}")
+    val latest = JSONObject(response.body)
+    var updated = 0
+    for ((hash, old) in installed) {
+        val files = latest.optJSONObject(hash)?.getJSONArray("files")?.objects() ?: continue
+        // The installed file already belongs to the latest version.
+        if (files.any { it.getJSONObject("hashes").getString("sha1") == hash }) continue
+        val file = files.firstOrNull { it.optBoolean("primary") } ?: files.firstOrNull() ?: continue
+        val name = file.getString("filename")
+        if (name.contains('/') || name.contains('\\') || name.startsWith(".")) throw IOException("Bad file name")
+        val target = File(modsDir, name)
+        downloader.download(DownloadTask(file.getString("url"), target,
+            file.getJSONObject("hashes").getString("sha1")))
+        if (target != old) old.delete()
+        updated++
+    }
+    return updated
 }
 
 data class Pack(val name: String, val minecraft: String, val loader: Loader?, val loaderVersion: String)
