@@ -120,6 +120,7 @@ class MinecraftInstallCoordinator(
             )
         }
 
+        var unknownCapacityConfirmed = false
         when (ready.plan.estimate.decision()) {
             InstallPreflightDecision.BLOCK_INSUFFICIENT_CAPACITY ->
                 return MinecraftInstallResult.Blocked(
@@ -135,6 +136,7 @@ class MinecraftInstallCoordinator(
                         MinecraftInstallResult.BlockReason.UNKNOWN_CAPACITY_NOT_CONFIRMED
                     )
                 }
+                unknownCapacityConfirmed = true
             }
             InstallPreflightDecision.PROCEED,
             InstallPreflightDecision.PROCEED_WITH_UNKNOWN_CAPACITY_WARNING -> Unit
@@ -158,9 +160,16 @@ class MinecraftInstallCoordinator(
                     MinecraftInstallResult.BlockReason.INSUFFICIENT_CAPACITY
                 InstallPreflightDecision.BLOCK_INVALID_METADATA ->
                     MinecraftInstallResult.BlockReason.INVALID_METADATA
-                InstallPreflightDecision.REQUIRE_USER_CONFIRMATION ->
-                    if (confirmUnknownCapacitySafely(estimate)) null
-                    else MinecraftInstallResult.BlockReason.UNKNOWN_CAPACITY_NOT_CONFIRMED
+                InstallPreflightDecision.REQUIRE_USER_CONFIRMATION -> {
+                    if (unknownCapacityConfirmed) {
+                        null
+                    } else if (confirmUnknownCapacitySafely(estimate)) {
+                        unknownCapacityConfirmed = true
+                        null
+                    } else {
+                        MinecraftInstallResult.BlockReason.UNKNOWN_CAPACITY_NOT_CONFIRMED
+                    }
+                }
             }
         }
 
