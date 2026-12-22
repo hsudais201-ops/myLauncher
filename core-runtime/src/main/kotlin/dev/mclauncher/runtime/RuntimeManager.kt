@@ -1,0 +1,167 @@
+package dev.mclauncher.runtime
+
+import android.os.Build
+import android.system.Os
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
+
+data class JavaRuntime(val name: String, val home: File, val majorVersion: Int, val arch: String)
+
+/** Installs and lists Java runtimes under [root]. Runtimes must be Android (bionic) builds. */
+class RuntimeManager(private val root: File, private val cacheDir: File) {
+
+    fun list(): List<JavaRuntime> = root.listFiles().orEmpty()
+        .filter { it.isDirectory && !it.name.startsWith(".") }
+        .mapNotNull { runCatching { inspect(it) }.getOrNull() }
+        .sortedBy { it.majorVersion }
+
+    suspend fun delete(runtime: JavaRuntime) {
+        withContext(Dispatchers.IO) { runtime.home.deleteRecursively() }
+    }
+
+    /** HTTPS only, and the SHA-256 is mandatory: these files are executed. */
+    suspend fun download(name: String, url: String, sha256: String, onStatus: (String) -> Unit) =
+        withContext(Dispatchers.IO) {
+            require(url.startsWith("https://")) { "Only https URLs are allowed" }
+            require(sha256.trim().matches(Regex("[0-9a-fA-F]{64}"))) { "SHA-256 must be 64 hex characters" }
+            val temp = File.createTempFile("jre", ".tar.xz", cacheDir)
+            try {
+                val connection = URL(url).openConnection() as HttpURLConnection
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 30_000
+                val digest = MessageDigest.getInstance("SHA-256")
+                try {
+                    if (connection.responseCode != 200) throw IOException("HTTP ${connection.responseCode}")
+                    connection.inputStream.use { input ->
+                        temp.outputStream().use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            var total = 0L
+                            var reported = 0L
+                            while (true) {
+                                coroutineContext.ensureActive()
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                output.write(buffer, 0, n)
+                                digest.update(buffer, 0, n)
+                                total += n
+                                if (total - reported >= 1 shl 20) {
+                                    reported = total
+                                    onStatus("Downloaded ${total shr 20} MB")
+                                }
+                            }
+                        }
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+                val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                if (!actual.equals(sha256.trim(), ignoreCase = true)) {
+                    throw IOException("SHA-256 mismatch, got $actual")
+                }
+                install(name, listOf({ temp.inputStream() }), onStatus)
+            } finally {
+                temp.delete()
+            }
+        }
+
+    /**
+     * Extracts one or more .tar.xz archives into a single runtime (some builds are
+     * split into a "universal" and a per-architecture archive).
+     */
+    suspend fun install(name: String, archives: List<() -> InputStream>, onStatus: (String) -> Unit): JavaRuntime =
+        withContext(Dispatchers.IO) {
+            require(name.matches(Regex("[A-Za-z0-9_-]+"))) { "Name: letters, digits, - and _ only" }
+            require(archives.isNotEmpty()) { "No archive selected" }
+            val staging = File(root, ".staging-$name")
+            staging.deleteRecursively()
+            if (!staging.mkdirs()) throw IOException("Cannot create $staging")
+            try {
+                archives.forEachIndexed { index, source ->
+                    onStatus("Extracting archive ${index + 1}/${archives.size}")
+                    source().use { extract(it, staging) }
+                }
+                // Accept archives that wrap everything in one top-level folder.
+                val home = findHome(staging) ?: throw IOException("No 'release' file: not a Java runtime")
+                if (home.walk().any { it.name.endsWith(".pack") }) {
+                    throw IOException("This runtime uses pack200 files, which are not supported yet")
+                }
+                val info = inspect(home)
+                val target = File(root, name)
+                target.deleteRecursively()
+                if (!home.renameTo(target)) throw IOException("Cannot move runtime into place")
+                info.copy(name = name, home = target)
+            } finally {
+                staging.deleteRecursively()
+            }
+        }
+
+    private fun findHome(staging: File): File? {
+        if (File(staging, "release").isFile) return staging
+        return staging.listFiles().orEmpty().singleOrNull { File(it, "release").isFile }
+    }
+
+    private suspend fun extract(input: InputStream, destination: File) {
+        val base = destination.canonicalPath + File.separator
+        fun inside(file: File): Boolean = (file.canonicalPath + File.separator).startsWith(base)
+
+        TarArchiveInputStream(XZCompressorInputStream(input.buffered())).use { tar ->
+            while (true) {
+                coroutineContext.ensureActive()
+                val entry = tar.nextEntry ?: break
+                val target = File(destination, entry.name)
+                if (!inside(target)) throw IOException("Unsafe path in archive: ${entry.name}")
+                val parent = target.parentFile!!
+                when {
+                    entry.isDirectory -> target.mkdirs()
+                    entry.isSymbolicLink -> {
+                        if (entry.linkName.startsWith("/") || !inside(File(parent, entry.linkName))) {
+                            throw IOException("Unsafe link in archive: ${entry.name}")
+                        }
+                        parent.mkdirs()
+                        target.delete()
+                        Os.symlink(entry.linkName, target.path)
+                    }
+                    entry.isLink -> {
+                        val source = File(destination, entry.linkName)
+                        if (!inside(source)) throw IOException("Unsafe link in archive: ${entry.name}")
+                        parent.mkdirs()
+                        source.copyTo(target, overwrite = true)
+                    }
+                    entry.isFile -> {
+                        parent.mkdirs()
+                        target.outputStream().use { tar.copyTo(it) }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun inspect(home: File): JavaRuntime {
+        val properties = File(home, "release").readLines().mapNotNull { line ->
+            val split = line.indexOf('=')
+            if (split < 0) null else line.substring(0, split) to line.substring(split + 1).trim('"')
+        }.toMap()
+        val version = properties["JAVA_VERSION"] ?: throw IOException("JAVA_VERSION missing")
+        val parts = version.split('.', '_', '-', '+')
+        val major = (if (parts[0] == "1") parts[1] else parts[0]).toInt()
+        val arch = properties["OS_ARCH"] ?: throw IOException("OS_ARCH missing")
+        val deviceIsArm64 = "arm64-v8a" in Build.SUPPORTED_ABIS
+        if (!deviceIsArm64 || arch !in setOf("aarch64", "arm64")) {
+            throw IOException("Runtime arch $arch does not match this arm64 build")
+        }
+        val hasJvm = listOf("lib", "lib/aarch64", "jre/lib/aarch64")
+            .any { File(home, "$it/server/libjvm.so").isFile }
+        if (!hasJvm) throw IOException("libjvm.so not found")
+        return JavaRuntime(home.name, home, major, arch)
+    }
+}

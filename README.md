@@ -1,0 +1,77 @@
+# MC Launcher: Milestone 1 (JVM bootstrap)
+
+Goal: run a Java program inside an Android app, in a separate `:game` process, with
+logs and exit code reported back. No Minecraft yet.
+
+## What has and has not been verified
+| Part | Status |
+|---|---|
+| `jvm_boot.cpp` (load libjvm, create VM, run main, exit/exception) | Run on desktop Linux, Java 21 |
+| `android_glue.cpp` | Syntax-checked with a stub log header |
+| Probe.java | Compiled and run |
+| Kotlin | Syntax parse only, never compiled |
+| Gradle, CMake, APK, anything on a phone | **Not run** (Android repositories were unreachable) |
+
+Expect to fix a few compile errors on the first build. Send me the full output.
+
+## Layout
+    app-ui/         Compose UI and ViewModel (application module)
+    core-launch/    GameActivity (:game process), log/status files
+    core-runtime/   Runtime download, SHA-256 check, tar.xz extraction, validation
+    native-bridge/  libmcjvm.so: jvm_boot.cpp (portable), android_glue.cpp (JNI)
+    boot-probe/     Test jar
+    tools/host-test/ Desktop test of the native loader
+
+## You need
+- Android Studio with SDK 35, NDK 27.0.12077973, CMake 3.22.1, JDK 17 or newer
+- An arm64 phone with USB debugging
+- A Java runtime **built for Android** (bionic) as `.tar.xz`. Desktop Linux JDKs will not work.
+  One source of build scripts is PojavLauncherTeam/android-openjdk-build-multiarch (GitHub).
+  Its page names no download location or license, so check both before relying on it.
+  Start with Java 17 or 21. Builds that contain `.pack` files (some Java 8 ones) are rejected for now.
+
+## Build and install
+    ./gradlew :app-ui:installDebug
+
+## Test
+    adb logcat -c
+    adb logcat -s MCJVM AndroidRuntime DEBUG libc
+
+1. Open MC Launcher. Set Name `jre-17`. Either enter URL + SHA-256 and press Download, or press
+   "Import files" and select the archive(s). If a build is split (universal + arm64), select both.
+2. A card "jre-17: Java 17 (aarch64)" appears.
+3. Press **Run probe**. Expected logcat (untested on device; versions and paths will differ):
+
+        I MCJVM : [boot] loaded /data/.../runtimes/jre-17/lib/server/libjvm.so
+        I MCJVM : [boot] loaded /data/.../runtimes/jre-17/lib/libjava.so
+        I MCJVM : [boot] JVM created
+        I MCJVM : PROBE java.version=17...
+        I MCJVM : PROBE os.arch=aarch64
+        I MCJVM : PROBE maxMemoryMB=...
+        I MCJVM : PROBE stderr works
+        I MCJVM : PROBE done
+        I MCJVM : [boot] exit code 0
+
+4. **Exit 3** must show "Last run: exit code 3". **Throw** must show a stack trace and exit code 1.
+5. Run probe three times in a row. Every run must work (proves the process restarts).
+
+## Likely failures
+| Symptom | Likely cause and fix |
+|---|---|
+| `dlopen failed: ... is for EM_X86_64` or `not found: libc.so.6` | Desktop or wrong-arch runtime. Use an Android arm64 build. |
+| `dlopen failed: library "libX.so" not found` | A dependency loads too late. Add it to the preload list in `jvm_boot.cpp`, before the library that needs it. |
+| `dlopen failed: ... not accessible for the namespace` | The path is outside app storage. Keep runtimes in `filesDir`. |
+| `... program alignment ... 16384` | 16 KB page device with a 4 KB-aligned runtime. Needs a runtime built for 16 KB pages. |
+| `JNI_CreateJavaVM failed: -1`, or `-4` | Read the lines above it. `-4` is out of memory: lower `-Xmx` in `GameActivity`. |
+| Native crash (SIGSEGV) right after "loaded libjvm.so" or during creation | Possible clash between HotSpot and ART signal handlers. Send the `DEBUG` tombstone and `files/logs/hs_err_pid*.log`. This is the biggest open risk. |
+| `Error occurred during initialization of VM` | Incomplete runtime (for example only one half of a split build was imported). |
+| "process died without an exit code" | Native crash or the system killed the process. Check `DEBUG` and `libc` tags. |
+
+Pull logs from a debug build:
+
+    adb shell run-as dev.mclauncher cat files/logs/latest.log
+
+## Licensing
+No Zalith or PojavLauncher source was copied or adapted. Libraries used: AndroidX and
+kotlinx.coroutines (Apache-2.0), Commons Compress (Apache-2.0), XZ for Java.
+A Java runtime you install has its own license (OpenJDK: GPLv2 with Classpath Exception).
