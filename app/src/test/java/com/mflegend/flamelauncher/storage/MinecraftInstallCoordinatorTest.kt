@@ -487,4 +487,38 @@ class MinecraftInstallCoordinatorTest {
         assertEquals(listOf("libraries", "client"), operations.completed)
     }
 
+
+    @Test
+    fun sameHashAndSizeFromWrongDownloadUrlIsBlockedBeforeWorkspaceCreation() = runBlocking {
+        val operations = FakeOperations()
+        val wrongStages = listOf(
+            MinecraftInstallStage(
+                "libraries",
+                listOf(
+                    InstallArtifact(
+                        "library", 10L,
+                        "libraries/example/library.jar",
+                        "https://untrusted.example.com/replaced.jar"
+                    )
+                )
+            ),
+            stages[1]
+        )
+
+        val result = MinecraftInstallCoordinator(
+            preflight = { ready(SafCapacityResult.Known(Long.MAX_VALUE)) },
+            confirmUnknownCapacity = { false },
+            operations = operations,
+            recheckCapacity = { SafCapacityResult.Known(Long.MAX_VALUE) }
+        ).install(wrongStages)
+
+        assertEquals(
+            MinecraftInstallResult.Blocked(
+                MinecraftInstallResult.BlockReason.INVALID_METADATA
+            ),
+            result
+        )
+        assertFalse(operations.workspaceCreated)
+    }
+
 }
