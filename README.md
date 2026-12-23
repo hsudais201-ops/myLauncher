@@ -6,21 +6,22 @@
 | Feature | State |
 |---|---|
 | JVM bootstrap in `:game` process (M1) | Written; native loader tested on desktop Java 21 |
-| Version list, verified resumable downloads, mirror, instances (M2) | Written, never compiled |
-| Launch command builder, preview only (M3) | Written, never compiled |
-| Offline and Microsoft accounts (M4) | Written, never compiled. Needs your own Azure client ID |
-| Fabric and Quilt install | Written, never compiled |
-| Modrinth mod search and install, `.mrpack` import | Written, never compiled |
-| Log export | Written, never compiled |
-| Content manager (mods on/off, resource packs, shaders, world import) | Written, never compiled |
-| Modrinth mod updates, CurseForge search and install (your API key) | Written, never compiled |
-| Automatic Java selection with per-instance override | Written, never compiled |
-| Third-party login servers (authlib-injector) | Written, never compiled; Ely.by and LittleSkin addresses unverified |
-| Settings backup and restore | Written, never compiled |
+| Version list, verified resumable downloads, mirror, instances (M2) | Compiles; not run |
+| Launch command builder, preview only (M3) | Compiles; not run |
+| Offline and Microsoft accounts (M4) | Compiles; not run. Needs your own Azure client ID |
+| Fabric and Quilt install | Compiles; not run |
+| Modrinth mod search and install, `.mrpack` import | Compiles; not run |
+| Log export | Compiles; not run |
+| Content manager (mods on/off, resource packs, shaders, world import) | Compiles; not run |
+| Modrinth mod updates, CurseForge search and install (your API key) | Compiles; not run |
+| Automatic Java selection with per-instance override | Compiles; not run |
+| Third-party login servers (authlib-injector) | Compiles; not run. Ely.by and LittleSkin addresses unverified |
+| Settings backup and restore | Compiles; not run |
 | Rendering bridge (M5), touch/gamepad controls (M6) | **Not started** |
 | Renderer selection (M7) | Not started |
-| Forge, NeoForge, OptiFine, CurseForge modpacks | Not started |
-| Skins, general file manager, translations, updater, multiplayer | Not started |
+| CurseForge modpack import, skin heads, theme setting, Run a JAR file | Compiles; not run |
+| Forge, NeoForge, OptiFine | Not started |
+| Skin change and 3D preview, general file manager, translations, updater, multiplayer | Not started |
 
 ## Test the new features (after it compiles)
 1. Install tab: Load versions, then tap a release. Expect progress counts, then "Done".
@@ -41,10 +42,10 @@ logs and exit code reported back. No Minecraft yet.
 | `jvm_boot.cpp` (load libjvm, create VM, run main, exit/exception) | Run on desktop Linux, Java 21 |
 | `android_glue.cpp` | Syntax-checked with a stub log header |
 | Probe.java | Compiled and run |
-| Kotlin | Syntax parse only, never compiled |
-| Gradle, CMake, APK, anything on a phone | **Not run** (Android repositories were unreachable) |
+| Kotlin and native arm64 code | Compiled by the `Compile check` workflow; unit tests cover version rules, launch arguments, instances and content import |
+| APK and anything on a phone | **Not run** |
 
-Expect to fix a few compile errors on the first build. Send me the full output.
+The code compiles in CI, but nothing has run on a phone yet.
 
 ## Layout
     app-ui/         Compose UI and ViewModel (application module)
