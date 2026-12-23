@@ -25,6 +25,28 @@ class CurseForge(private val downloader: Downloader, private val apiKey: String)
         Loader.QUILT -> 5
     }
 
+    /** Downloads the exact files a modpack lists. Jars go to mods, zips to resourcepacks. */
+    suspend fun installFiles(list: List<CurseFile>, gameDir: File, onStatus: (String) -> Unit) {
+        val blocked = mutableListOf<String>()
+        list.forEachIndexed { index, item ->
+            onStatus("Pack files ${index + 1}/${list.size}")
+            val file = get("mods/${item.projectId}/files/${item.fileId}").getJSONObject("data")
+            val name = file.getString("fileName")
+            if (name.contains('/') || name.contains('\\') || name.startsWith(".")) throw IOException("Bad file name")
+            if (file.isNull("downloadUrl")) {
+                blocked += name
+            } else {
+                val folder = if (name.endsWith(".jar")) "mods" else "resourcepacks"
+                val sha1 = file.getJSONArray("hashes").objects()
+                    .firstOrNull { it.getInt("algo") == 1 }?.getString("value")
+                downloader.download(DownloadTask(file.getString("downloadUrl"), File(gameDir, "$folder/$name"), sha1))
+            }
+        }
+        if (blocked.isNotEmpty()) {
+            File(gameDir, "missing-mods.txt").writeText(blocked.joinToString("\n"))
+        }
+    }
+
     suspend fun search(query: String, minecraft: String, loader: Loader): List<Project> {
         val path = "mods/search?gameId=432&classId=6&pageSize=25&sortField=2&sortOrder=desc" +
             "&gameVersion=${URLEncoder.encode(minecraft, "UTF-8")}&modLoaderType=${loaderType(loader)}" +

@@ -15,6 +15,8 @@ android {
 }
 
 dependencies {
+    testImplementation(libs.junit)
+    testImplementation(libs.json) // real org.json instead of the Android stubs
     implementation(libs.coroutines.android)
     api(project(":core-versions"))
 }

@@ -20,5 +20,7 @@ jobs:
         run: bash tools/host-test/run.sh
       - name: Compile Kotlin and Java
         run: bash ./gradlew --no-daemon --continue compileDebugKotlin :boot-probe:compileJava
+      - name: Unit tests
+        run: bash ./gradlew --no-daemon --continue testDebugUnitTest
       - name: Compile native code (arm64)
         run: bash ./gradlew --no-daemon :native-bridge:externalNativeBuildDebug

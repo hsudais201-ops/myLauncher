@@ -24,11 +24,15 @@ class GameActivity : Activity() {
         val javaHome = intent.getStringExtra(EXTRA_JAVA_HOME) ?: return finish()
         val appArgs = intent.getStringArrayExtra(EXTRA_APP_ARGS) ?: emptyArray()
         val files = LaunchFiles(this)
-        val jar = File(codeCacheDir, "probe.jar")
+        val userJar = intent.getStringExtra(EXTRA_JAR)
+        val mainClass = intent.getStringExtra(EXTRA_MAIN_CLASS) ?: "dev.mclauncher.probe.Probe"
+        val jar = if (userJar != null) File(userJar) else File(codeCacheDir, "probe.jar")
 
         thread(name = "jvm-launcher") {
             try {
-                assets.open("probe.jar").use { input -> jar.outputStream().use { input.copyTo(it) } }
+                if (userJar == null) {
+                    assets.open("probe.jar").use { input -> jar.outputStream().use { input.copyTo(it) } }
+                }
                 val jvmArgs = arrayOf(
                     "-Xms32m",
                     "-Xmx256m",
@@ -38,7 +42,7 @@ class GameActivity : Activity() {
                     "-XX:ErrorFile=${files.dir.absolutePath}/hs_err_pid%p.log",
                 )
                 NativeJvm.run(
-                    javaHome, jvmArgs, jar.absolutePath, "dev.mclauncher.probe.Probe",
+                    javaHome, jvmArgs, jar.absolutePath, mainClass,
                     appArgs, files.log.absolutePath, files.status.absolutePath,
                 )
             } catch (t: Throwable) {
@@ -57,7 +61,14 @@ class GameActivity : Activity() {
     companion object {
         private const val EXTRA_JAVA_HOME = "javaHome"
         private const val EXTRA_APP_ARGS = "appArgs"
+        private const val EXTRA_JAR = "jar"
+        private const val EXTRA_MAIN_CLASS = "mainClass"
         private var started = false
+
+        fun jarIntent(context: Context, javaHome: File, jar: File, mainClass: String): Intent =
+            intent(context, javaHome, emptyList())
+                .putExtra(EXTRA_JAR, jar.absolutePath)
+                .putExtra(EXTRA_MAIN_CLASS, mainClass)
 
         fun intent(context: Context, javaHome: File, appArgs: List<String>): Intent =
             Intent(context, GameActivity::class.java)

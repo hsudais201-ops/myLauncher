@@ -21,6 +21,8 @@ import android.provider.OpenableColumns
 import java.util.zip.ZipInputStream
 import org.json.JSONObject
 import dev.mclauncher.auth.offlineAccount
+import dev.mclauncher.auth.fetchSkin
+import dev.mclauncher.mods.CursePack
 import dev.mclauncher.download.Downloader
 import dev.mclauncher.download.Mirror
 import dev.mclauncher.launch.LaunchFiles
@@ -59,6 +61,7 @@ data class LauncherState(
     val mirror: Mirror = Mirror.OFFICIAL,
     val clientId: String = "",
     val curseKey: String = "",
+    val theme: String = "system",
     val content: List<File> = emptyList(),
     val runtimes: List<String> = emptyList(),
 )
@@ -68,7 +71,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val state = MutableStateFlow(LauncherState(
         mirror = if (prefs.getBoolean("bmclapi", false)) Mirror.BMCLAPI else Mirror.OFFICIAL,
         clientId = prefs.getString("clientId", "").orEmpty(),
-        curseKey = prefs.getString("curseKey", "").orEmpty()))
+        curseKey = prefs.getString("curseKey", "").orEmpty(),
+        theme = prefs.getString("theme", "system").orEmpty()))
     val uiState = state.asStateFlow()
 
     private val downloader = Downloader { state.value.mirror }
@@ -290,21 +294,31 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun importPack(uri: Uri) = task {
+    /** Accepts Modrinth .mrpack and CurseForge zip packs. */
+    fun importPack(uri: Uri) = task("Modpack installed") {
         val app = getApplication<Application>()
-        val temp = File.createTempFile("pack", ".mrpack", app.cacheDir)
+        val temp = File.createTempFile("pack", ".zip", app.cacheDir)
         try {
             val input = app.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open file")
             input.use { source -> temp.outputStream().use { source.copyTo(it) } }
+            val curse = CursePack.isCursePack(temp)
             val importer = Mrpack(downloader)
-            val pack = importer.read(temp)
+            val curseForge = CurseForge(downloader, state.value.curseKey)
+            if (curse && state.value.curseKey.isBlank()) throw IOException("Enter your CurseForge API key in the Java tab")
+            val pack = if (curse) CursePack.read(temp) else importer.read(temp)
             val name = pack.name.replace(Regex("[^A-Za-z0-9 ._()-]"), "_").trim('.', ' ').take(48)
             if (instances.dir(name).exists()) throw IOException("\"$name\" already exists")
             val id = pack.loader?.install(files, pack.minecraft, pack.loaderVersion) ?: pack.minecraft
             repository.install(id, ::status)
             instances.create(Instance(name, id))
             try {
-                importer.install(temp, instances.gameDir(name), ::status)
+                val gameDir = instances.gameDir(name)
+                if (curse) {
+                    curseForge.installFiles(CursePack.files(temp), gameDir, ::status)
+                    CursePack.extractOverrides(temp, gameDir)
+                } else {
+                    importer.install(temp, gameDir, ::status)
+                }
             } catch (e: Throwable) {
                 instances.delete(name) // do not leave half a modpack behind
                 throw e
@@ -312,6 +326,22 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         } finally {
             temp.delete()
         }
+    }
+
+    fun setTheme(theme: String) {
+        prefs.edit().putString("theme", theme).apply()
+        state.update { it.copy(theme = theme) }
+    }
+
+    private val skinCache = mutableMapOf<String, ByteArray?>()
+
+    suspend fun skin(account: Account): ByteArray? = withContext(Dispatchers.IO) {
+        val key = account.server + account.uuid
+        if (key !in skinCache) {
+            val bytes = runCatching { fetchSkin(account) }.getOrNull() ?: return@withContext null
+            skinCache[key] = bytes
+        }
+        skinCache[key]
     }
 
     fun exportLogs(uri: Uri) = task {

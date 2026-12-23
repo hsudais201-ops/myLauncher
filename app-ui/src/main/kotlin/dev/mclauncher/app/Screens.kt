@@ -1,6 +1,15 @@
 package dev.mclauncher.app
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Rect
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import dev.mclauncher.auth.Account
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -123,7 +132,7 @@ fun InstallScreen(state: LauncherState, vm: LauncherViewModel) {
                 }
                 Row(horizontalArrangement = pad) {
                     Button(vm::loadVersions, enabled = !state.busy) { Text("Load versions") }
-                    OutlinedButton({ picker.launch(arrayOf("*/*")) }, enabled = !state.busy) { Text("Import .mrpack") }
+                    OutlinedButton({ picker.launch(arrayOf("*/*")) }, enabled = !state.busy) { Text("Import modpack") }
                 }
                 if (shown.isNotEmpty()) Text("Tap a version to download it.")
             }
@@ -226,7 +235,10 @@ fun AccountsScreen(state: LauncherState, vm: LauncherViewModel) {
         state.accounts.forEachIndexed { index, account ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
-                    Text(account.name, style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = pad) {
+                        SkinHead(account, vm)
+                        Text(account.name, style = MaterialTheme.typography.titleMedium)
+                    }
                     Text((if (account.microsoft) "Microsoft" else account.server.ifEmpty { "Offline" }) + if (index == 0) " (selected)" else "")
                     Row {
                         TextButton({ vm.selectAccount(account) }) { Text("Select") }
@@ -261,6 +273,29 @@ fun AccountsScreen(state: LauncherState, vm: LauncherViewModel) {
     }
 }
 
+/** The 8x8 face from the skin, with the hat layer on top. */
+@Composable
+private fun SkinHead(account: Account, vm: LauncherViewModel) {
+    val head by produceState<ImageBitmap?>(null, account.uuid, account.server) {
+        value = vm.skin(account)?.let { bytes ->
+            val skin = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@let null
+            if (skin.width < 64 || skin.height < 32) return@let null
+            val scale = skin.width / 64
+            val face = Bitmap.createBitmap(8 * scale, 8 * scale, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(face)
+            val target = Rect(0, 0, face.width, face.height)
+            for (x in intArrayOf(8, 40)) {
+                canvas.drawBitmap(skin, Rect(x * scale, 8 * scale, (x + 8) * scale, 16 * scale), target, null)
+            }
+            face.asImageBitmap()
+        }
+    }
+    head?.let {
+        Image(it, contentDescription = "Skin of ${account.name}", modifier = Modifier.size(32.dp),
+            filterQuality = FilterQuality.None)
+    }
+}
+
 @Composable
 fun SettingsBar(state: LauncherState, vm: LauncherViewModel) {
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) {
@@ -271,6 +306,11 @@ fun SettingsBar(state: LauncherState, vm: LauncherViewModel) {
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         if (it != null) vm.restore(it)
+    }
+    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = pad) {
+        listOf("system", "light", "dark").forEach {
+            FilterChip(state.theme == it, { vm.setTheme(it) }, { Text(it) })
+        }
     }
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = pad) {
         FilterChip(state.mirror == Mirror.BMCLAPI,

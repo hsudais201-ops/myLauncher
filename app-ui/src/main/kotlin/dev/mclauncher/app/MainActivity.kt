@@ -23,19 +23,26 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mclauncher.launch.GameActivity
+import java.io.File
+import java.io.IOException
+import java.util.jar.JarFile
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { LauncherTheme { Surface(Modifier.fillMaxSize()) { App() } } }
+        setContent {
+            val vm: LauncherViewModel = viewModel()
+            val state by vm.uiState.collectAsStateWithLifecycle()
+            LauncherTheme(state.theme) { Surface(Modifier.fillMaxSize()) { App(vm) } }
+        }
     }
 }
 
 @Composable
-private fun LauncherTheme(content: @Composable () -> Unit) {
+private fun LauncherTheme(theme: String, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
+    val dark = theme == "dark" || (theme == "system" && isSystemInDarkTheme())
     val colors = when {
         Build.VERSION.SDK_INT >= 31 ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -46,7 +53,7 @@ private fun LauncherTheme(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun App(vm: LauncherViewModel = viewModel()) {
+private fun App(vm: LauncherViewModel) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(0) }
     val tabs = listOf("Play", "Install", "Mods", "Accounts", "Java")
@@ -89,6 +96,23 @@ private fun RuntimeScreen(vm: MainViewModel = viewModel()) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
         if (it.isNotEmpty()) vm.import(name, it)
     }
+    var jarHome by rememberSaveable { mutableStateOf("") }
+    var jarError by remember { mutableStateOf("") }
+    val jarPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && jarHome.isNotEmpty()) {
+            try {
+                val jar = File(context.cacheDir, "user.jar")
+                val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open file")
+                input.use { source -> jar.outputStream().use { source.copyTo(it) } }
+                val mainClass = JarFile(jar).use { it.manifest?.mainAttributes?.getValue("Main-Class") }
+                    ?: throw IOException("This JAR has no Main-Class")
+                jarError = ""
+                context.startActivity(GameActivity.jarIntent(context, File(jarHome), jar, mainClass))
+            } catch (e: IOException) {
+                jarError = "Error: ${e.message}"
+            }
+        }
+    }
     LifecycleResumeEffect(Unit) {
         vm.refresh()
         onPauseOrDispose { }
@@ -121,10 +145,16 @@ private fun RuntimeScreen(vm: MainViewModel = viewModel()) {
                         TextButton({ run("throw") }) { Text("Throw") }
                         TextButton({ vm.delete(runtime) }) { Text("Delete") }
                     }
+                    TextButton({
+                        jarHome = runtime.home.path
+                        jarPicker.launch(arrayOf("*/*"))
+                    }) { Text("Run a JAR file") }
                 }
             }
         }
 
+        Text("Only run JAR files you trust: they can read the launcher's files.")
+        if (jarError.isNotEmpty()) Text(jarError, color = MaterialTheme.colorScheme.error)
         if (state.lastRun.isNotEmpty()) Text(state.lastRun, style = MaterialTheme.typography.titleMedium)
         SelectionContainer {
             Text(state.log, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
