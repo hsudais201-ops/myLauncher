@@ -154,15 +154,25 @@ class SafMinecraftInstallOperations(
             ?: throw IllegalArgumentException("Workspace was not created by this SAF adapter")
         require(owned.treeUri == treeUri) { "Workspace belongs to a different SAF tree" }
 
-        for (artifact in stage.artifacts) {
+        // Validate the complete stage before the first SAF query, document
+        // creation, or network request. Validating only inside the write loop
+        // could write earlier artifacts before discovering a later unsafe path.
+        val validated = stage.artifacts.map { artifact ->
             val path = artifact.relativePath
                 ?: throw IllegalArgumentException("Artifact is missing its Minecraft destination path")
-            val url = artifact.downloadUrl
-                ?: throw IllegalArgumentException("Artifact is missing its HTTPS download URL")
+            require(!artifact.downloadUrl.isNullOrBlank()) {
+                "Artifact is missing its HTTPS download URL"
+            }
             val segments = path.split('/')
             require(segments.isNotEmpty() && segments.all {
                 it.isNotBlank() && it != "." && it != ".." && '\\' !in it
             }) { "Artifact path is unsafe" }
+            artifact to segments
+        }
+
+        for ((artifact, segments) in validated) {
+            val path = artifact.relativePath!!
+            val url = artifact.downloadUrl!!
 
             var parentUri = gateway.rootDocumentUri()
             for (directoryName in segments.dropLast(1)) {
