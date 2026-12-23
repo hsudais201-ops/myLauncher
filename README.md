@@ -17,11 +17,13 @@
 | Automatic Java selection with per-instance override | Compiles; not run |
 | Third-party login servers (authlib-injector) | Compiles; not run. Ely.by and LittleSkin addresses unverified |
 | Settings backup and restore | Compiles; not run |
-| Rendering bridge (M5), touch/gamepad controls (M6) | **Not started** |
+| Touch control layout editor (drag, size, opacity, sticky, import/export) | Compiles; layout format unit-tested. **Not connected to a game yet** |
+| File manager per instance, skin change | Compiles; not run |
+| Rendering bridge (M5), game input, gamepad, gyroscope (M6) | **Not started** |
 | Renderer selection (M7) | Not started |
 | CurseForge modpack import, skin heads, theme setting, Run a JAR file | Compiles; not run |
 | Forge, NeoForge, OptiFine | Not started |
-| Skin change and 3D preview, general file manager, translations, updater, multiplayer | Not started |
+| 3D skin preview, translations, updater, multiplayer | Not started |
 
 ## Test the new features (after it compiles)
 1. Install tab: Load versions, then tap a release. Expect progress counts, then "Done".

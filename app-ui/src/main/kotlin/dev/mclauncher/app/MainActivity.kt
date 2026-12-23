@@ -56,7 +56,7 @@ private fun LauncherTheme(theme: String, content: @Composable () -> Unit) {
 private fun App(vm: LauncherViewModel) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(0) }
-    val tabs = listOf("Play", "Install", "Mods", "Accounts", "Java")
+    val tabs = listOf("Play", "Install", "Mods", "Accounts", "Settings")
     Scaffold(
         bottomBar = {
             NavigationBar {

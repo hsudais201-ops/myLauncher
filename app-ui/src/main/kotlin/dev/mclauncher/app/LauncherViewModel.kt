@@ -22,6 +22,10 @@ import java.util.zip.ZipInputStream
 import org.json.JSONObject
 import dev.mclauncher.auth.offlineAccount
 import dev.mclauncher.auth.fetchSkin
+import dev.mclauncher.auth.uploadSkin
+import dev.mclauncher.input.ControlLayout
+import dev.mclauncher.input.LayoutStore
+import dev.mclauncher.mods.FileBrowser
 import dev.mclauncher.mods.CursePack
 import dev.mclauncher.download.Downloader
 import dev.mclauncher.download.Mirror
@@ -326,6 +330,52 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         } finally {
             temp.delete()
         }
+    }
+
+    private val layouts = LayoutStore(File(app.filesDir, "controls.json"))
+    fun loadLayout() = layouts.load()
+    fun saveLayout(layout: ControlLayout) = layouts.save(layout)
+
+    /** Returns the message to show. */
+    fun exportLayout(uri: Uri, layout: ControlLayout): String = try {
+        val output = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+            ?: throw IOException("Cannot write file")
+        output.use { it.write(layout.toJson().toByteArray()) }
+        "Layout exported"
+    } catch (e: IOException) {
+        "Error: ${e.message}"
+    }
+
+    fun importLayout(uri: Uri): ControlLayout? = runCatching {
+        val input = getApplication<Application>().contentResolver.openInputStream(uri)!!
+        ControlLayout.fromJson(input.use { it.readBytes().decodeToString() })
+    }.getOrNull()
+
+    fun browser(instance: Instance) = FileBrowser(instances.gameDir(instance.name))
+
+    fun importFile(instance: Instance, path: String, uri: Uri) {
+        val resolver = getApplication<Application>().contentResolver
+        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            ?: throw IOException("Cannot read the file name")
+        val input = resolver.openInputStream(uri) ?: throw IOException("Cannot open file")
+        input.use { browser(instance).import(path, name, it) }
+    }
+
+    fun exportFile(instance: Instance, path: String, uri: Uri) {
+        val output = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+            ?: throw IOException("Cannot write file")
+        output.use { out -> browser(instance).resolve(path).inputStream().use { it.copyTo(out) } }
+    }
+
+    fun changeSkin(account: Account, uri: Uri, slim: Boolean) = task("Skin changed") {
+        val input = getApplication<Application>().contentResolver.openInputStream(uri)
+            ?: throw IOException("Cannot open file")
+        val png = input.use { it.readBytes() }
+        val fresh = if (account.microsoft) MicrosoftAuth(state.value.clientId).refresh(account)
+        else YggdrasilAuth(account.server).refresh(account)
+        uploadSkin(fresh, png, slim)
+        skinCache.remove(account.server + account.uuid)
     }
 
     fun setTheme(theme: String) {

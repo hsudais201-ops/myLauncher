@@ -29,6 +29,7 @@ dependencies {
     implementation(project(":core-versions"))
     implementation(project(":core-auth"))
     implementation(project(":mods"))
+    implementation(project(":input"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)

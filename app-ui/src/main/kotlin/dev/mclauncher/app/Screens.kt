@@ -33,6 +33,7 @@ private val pad = Arrangement.spacedBy(8.dp)
 @Composable
 fun InstancesScreen(state: LauncherState, vm: LauncherViewModel) {
     var editing by remember { mutableStateOf<Instance?>(null) }
+    var browsing by remember { mutableStateOf<Instance?>(null) }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = pad) {
         if (state.instances.isEmpty()) item { Text("No instances yet. Create one in the Install tab.") }
         items(state.instances, key = { it.name }) { instance ->
@@ -44,12 +45,14 @@ fun InstancesScreen(state: LauncherState, vm: LauncherViewModel) {
                         TextButton({ vm.preview(instance) }) { Text("Command") }
                         TextButton({ vm.repair(instance) }) { Text("Repair") }
                         TextButton({ editing = instance }) { Text("Edit") }
+                        TextButton({ browsing = instance }) { Text("Files") }
                     }
                 }
             }
         }
     }
     editing?.let { EditDialog(it, vm) { editing = null } }
+    browsing?.let { FilesDialog(it, vm) { browsing = null } }
     if (state.preview.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = vm::closePreview,
@@ -244,6 +247,7 @@ fun AccountsScreen(state: LauncherState, vm: LauncherViewModel) {
                         TextButton({ vm.selectAccount(account) }) { Text("Select") }
                         TextButton({ vm.removeAccount(account) }) { Text("Remove") }
                     }
+                    if (account.microsoft || account.server.isNotEmpty()) SkinButtons(account, state, vm)
                 }
             }
         }
@@ -270,6 +274,18 @@ fun AccountsScreen(state: LauncherState, vm: LauncherViewModel) {
         Text("Your password is sent to the server above. Only use servers you trust.")
         OutlinedButton({ vm.signInServer(server, user, password); password = "" },
             enabled = !state.busy && server.isNotBlank()) { Text("Sign in to server") }
+    }
+}
+
+@Composable
+private fun SkinButtons(account: Account, state: LauncherState, vm: LauncherViewModel) {
+    var slim by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) vm.changeSkin(account, it, slim)
+    }
+    Row(horizontalArrangement = pad) {
+        FilterChip(slim, { slim = !slim }, { Text("Slim arms") })
+        TextButton({ picker.launch(arrayOf("image/png")) }, enabled = !state.busy) { Text("Change skin") }
     }
 }
 
@@ -307,6 +323,9 @@ fun SettingsBar(state: LauncherState, vm: LauncherViewModel) {
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         if (it != null) vm.restore(it)
     }
+    var controls by remember { mutableStateOf(false) }
+    TextButton({ controls = true }, Modifier.padding(horizontal = 16.dp)) { Text("Edit touch controls") }
+    if (controls) ControlsEditor(vm) { controls = false }
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = pad) {
         listOf("system", "light", "dark").forEach {
             FilterChip(state.theme == it, { vm.setTheme(it) }, { Text(it) })
