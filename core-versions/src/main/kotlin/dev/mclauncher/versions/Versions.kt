@@ -114,7 +114,7 @@ class VersionRepository(val files: GameFiles, private val downloader: Downloader
         if (downloads != null) {
             val artifact = downloads.optJSONObject("artifact") ?: return null
             val url = artifact.optString("url")
-            if (url.isEmpty()) return null
+            // An empty url means a loader installer creates the file: keep it on the classpath.
             return Library(safePath(artifact.getString("path")), url, artifact.optString("sha1").ifEmpty { null })
         }
         val parts = name.split(':')
@@ -129,8 +129,10 @@ class VersionRepository(val files: GameFiles, private val downloader: Downloader
     suspend fun install(id: String, onStatus: (String) -> Unit): ResolvedVersion {
         onStatus("Reading version $id")
         val version = resolve(id)
-        val tasks = version.libraries.map { DownloadTask(it.url, File(files.libraries, it.path), it.sha1) }
-            .toMutableList()
+        val (remote, local) = version.libraries.partition { it.url.isNotEmpty() }
+        val missing = local.firstOrNull { !File(files.libraries, it.path).isFile }
+        if (missing != null) throw IOException("Missing installer file: ${missing.path}")
+        val tasks = remote.map { DownloadTask(it.url, File(files.libraries, it.path), it.sha1) }.toMutableList()
         version.json.optJSONObject("downloads")?.optJSONObject("client")?.let {
             tasks += DownloadTask(it.getString("url"), files.clientJar(version.jarId), it.getString("sha1"))
         }

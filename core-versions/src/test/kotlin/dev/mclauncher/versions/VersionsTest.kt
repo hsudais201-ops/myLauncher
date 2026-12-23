@@ -54,6 +54,15 @@ class VersionsTest {
         assertFalse("secret-token" in command.redacted("secret-token"))
     }
 
+    @Test fun keepsInstallerGeneratedLibraries() {
+        write("forge", """{"id":"forge","mainClass":"m","libraries":[{"name":"g:patched:1",
+            "downloads":{"artifact":{"path":"g/patched/1/patched-1.jar","url":"","sha1":""}}}]}""")
+        val repository = VersionRepository(GameFiles(root), Downloader())
+        val version = runBlocking { repository.resolve("forge") }
+        assertEquals(listOf("g/patched/1/patched-1.jar"), version.libraries.map { it.path })
+        assertThrows(java.io.IOException::class.java) { runBlocking { repository.install("forge") {} } }
+    }
+
     @Test fun rejectsPathEscapes() {
         assertThrows(IllegalArgumentException::class.java) { VersionRepository.safePath("a/../../b") }
         assertThrows(IllegalArgumentException::class.java) { VersionRepository.checkId("../x") }
