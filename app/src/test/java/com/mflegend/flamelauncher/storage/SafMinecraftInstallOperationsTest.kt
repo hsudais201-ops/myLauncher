@@ -292,6 +292,45 @@ class SafMinecraftInstallOperationsTest {
 
 
     @Test
+    fun validatesEveryStagePathBeforeWritingEarlierSafeArtifacts() = runBlocking {
+        val bytes = "artifact".toByteArray()
+        val gateway = FakeGateway()
+        var connectionOpened = false
+        val downloader = VerifiedMinecraftArtifactDownloader(
+            connectionFactory = {
+                connectionOpened = true
+                connection(bytes)
+            }
+        )
+        val operations = SafMinecraftInstallOperations(
+            "content://provider/tree/root",
+            gateway,
+            downloader
+        )
+        val workspace = operations.createWorkspace()
+
+        try {
+            operations.downloadVerifyAndPromote(
+                MinecraftInstallStage(
+                    "mixed-paths",
+                    listOf(
+                        artifact("versions/1.21.4/client.jar", bytes),
+                        artifact("../outside.jar", bytes)
+                    )
+                ),
+                workspace
+            ) { _, _ -> }
+            throw AssertionError("Expected unsafe later path to reject the whole stage")
+        } catch (_: IllegalArgumentException) {
+            // Expected: validate all paths before touching SAF or the network.
+        }
+
+        assertEquals(setOf("root"), gateway.names())
+        assertFalse(connectionOpened)
+        operations.removeWorkspace(workspace)
+    }
+
+    @Test
     fun rejectsParentTraversalBeforeCreatingAnySafDocument() = runBlocking {
         val bytes = "artifact".toByteArray()
         val gateway = FakeGateway()
