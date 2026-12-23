@@ -290,4 +290,41 @@ class SafMinecraftInstallOperationsTest {
         assertFalse(gateway.names().any { it.endsWith(".part") })
     }
 
+
+    @Test
+    fun rejectsParentTraversalBeforeCreatingAnySafDocument() = runBlocking {
+        val bytes = "artifact".toByteArray()
+        val gateway = FakeGateway()
+        var connectionOpened = false
+        val downloader = VerifiedMinecraftArtifactDownloader(
+            connectionFactory = {
+                connectionOpened = true
+                throw AssertionError("Unsafe path must be rejected before network access")
+            }
+        )
+        val operations = SafMinecraftInstallOperations(
+            "content://provider/tree/root",
+            gateway,
+            downloader
+        )
+        val workspace = operations.createWorkspace()
+
+        try {
+            operations.downloadVerifyAndPromote(
+                MinecraftInstallStage(
+                    "unsafe",
+                    listOf(artifact("../outside.jar", bytes))
+                ),
+                workspace
+            ) { _, _ -> }
+            throw AssertionError("Expected parent traversal to be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected: path validation must precede directory or file creation.
+        }
+
+        assertEquals(setOf("root"), gateway.names())
+        assertFalse(connectionOpened)
+        operations.removeWorkspace(workspace)
+    }
+
 }
