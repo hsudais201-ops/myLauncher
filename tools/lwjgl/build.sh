@@ -53,5 +53,6 @@ build liblwjgl.so "$L"/core/src/main/c/*.c "$L"/core/src/generated/c/*.c "${linu
 mapfile -t gl < <(ls "$L"/opengl/src/generated/c/*.c | grep -Ev '_(WGL|GLX|CGL)')
 build liblwjgl_opengl.so -I"$L/opengl/src/main/c" "${gl[@]}"
 build liblwjgl_opengles.so -I"$L/opengles/src/main/c" "$L"/opengles/src/generated/c/*.c
-build liblwjgl_stb.so -I"$L/stb/src/main/c" "$L"/stb/src/generated/c/*.c -lm
+# stb_dxt.h uses memcpy without including string.h, which newer compilers reject.
+build liblwjgl_stb.so -include string.h -I"$L/stb/src/main/c" "$L"/stb/src/generated/c/*.c -lm
 build liblwjgl_tinyfd.so -I"$L/tinyfd/src/main/c" "$L"/tinyfd/src/main/c/tinyfiledialogs.c "$L"/tinyfd/src/generated/c/*.c
