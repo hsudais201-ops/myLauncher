@@ -1,5 +1,6 @@
 package dev.mclauncher.app
 
+import androidx.compose.foundation.horizontalScroll
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -123,7 +124,7 @@ fun InstallScreen(state: LauncherState, vm: LauncherViewModel) {
             Column(verticalArrangement = pad) {
                 OutlinedTextField(name, { name = it }, label = { Text("Instance name") },
                     modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = pad) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = pad) {
                     FilterChip(loaderName == "", { loaderName = "" }, { Text("Vanilla") })
                     Loader.values().forEach { loader ->
                         FilterChip(loaderName == loader.name, { loaderName = loader.name }, { Text(loader.id) })

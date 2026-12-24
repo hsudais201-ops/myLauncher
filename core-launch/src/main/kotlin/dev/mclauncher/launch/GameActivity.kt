@@ -26,6 +26,7 @@ class GameActivity : Activity() {
         val files = LaunchFiles(this)
         val userJar = intent.getStringExtra(EXTRA_JAR)
         val mainClass = intent.getStringExtra(EXTRA_MAIN_CLASS) ?: "dev.mclauncher.probe.Probe"
+        val heapMb = intent.getIntExtra(EXTRA_HEAP_MB, 256)
         val jar = if (userJar != null) File(userJar) else File(codeCacheDir, "probe.jar")
 
         thread(name = "jvm-launcher") {
@@ -35,7 +36,8 @@ class GameActivity : Activity() {
                 }
                 val jvmArgs = arrayOf(
                     "-Xms32m",
-                    "-Xmx256m",
+                    "-Xmx${heapMb}m",
+                    "-Djava.awt.headless=true", // there is no AWT display on Android
                     "-Xrs",
                     "-Djava.io.tmpdir=${cacheDir.absolutePath}", // Android has no /tmp
                     "-Duser.home=${filesDir.absolutePath}",
@@ -63,10 +65,19 @@ class GameActivity : Activity() {
         private const val EXTRA_APP_ARGS = "appArgs"
         private const val EXTRA_JAR = "jar"
         private const val EXTRA_MAIN_CLASS = "mainClass"
+        private const val EXTRA_HEAP_MB = "heapMb"
         private var started = false
 
-        fun jarIntent(context: Context, javaHome: File, jar: File, mainClass: String): Intent =
-            intent(context, javaHome, emptyList())
+        fun jarIntent(
+            context: Context,
+            javaHome: File,
+            jar: File,
+            mainClass: String,
+            appArgs: List<String> = emptyList(),
+            heapMb: Int = 256,
+        ): Intent =
+            intent(context, javaHome, appArgs)
+                .putExtra(EXTRA_HEAP_MB, heapMb)
                 .putExtra(EXTRA_JAR, jar.absolutePath)
                 .putExtra(EXTRA_MAIN_CLASS, mainClass)
 

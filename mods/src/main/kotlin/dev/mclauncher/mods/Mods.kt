@@ -18,18 +18,37 @@ import org.json.JSONObject
 
 private fun encode(text: String) = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
-/** Fabric and Quilt ship ready-made version JSONs. Forge and NeoForge need their installers (later). */
-enum class Loader(val id: String, val api: String) {
-    FABRIC("fabric", "https://meta.fabricmc.net/v2/versions/loader"),
-    QUILT("quilt", "https://meta.quiltmc.org/v3/versions/loader");
+/**
+ * Fabric and Quilt ship ready-made version JSONs. Forge and NeoForge ship installer JARs,
+ * which have to run on a Java runtime (see [Installers]).
+ */
+enum class Loader(val id: String, val packKey: String, private val meta: String = "") {
+    FABRIC("fabric", "fabric-loader", "https://meta.fabricmc.net/v2/versions/loader"),
+    QUILT("quilt", "quilt-loader", "https://meta.quiltmc.org/v3/versions/loader"),
+    FORGE("forge", "forge"),
+    NEOFORGE("neoforge", "neoforge");
 
-    suspend fun versions(minecraft: String): List<String> =
-        JSONArray(Http.get("$api/${encode(minecraft)}")).objects()
+    val needsInstaller: Boolean get() = meta.isEmpty()
+
+    /** True if [versionId] is a version of this loader. */
+    fun matches(versionId: String): Boolean = when (this) {
+        FABRIC, QUILT -> versionId.startsWith(packKey)
+        FORGE -> versionId.contains("-forge")
+        NEOFORGE -> versionId.startsWith("neoforge-")
+    }
+
+    /** Loader versions for a Minecraft version, the one to install by default first. */
+    suspend fun versions(minecraft: String): List<String> = when (this) {
+        FABRIC, QUILT -> JSONArray(Http.get("$meta/${encode(minecraft)}")).objects()
             .map { it.getJSONObject("loader").getString("version") }
+        FORGE -> Installers.forgeVersions(Http.get(Installers.FORGE_PROMOTIONS), minecraft)
+        NEOFORGE -> Installers.neoForgeVersions(Http.get(Installers.NEOFORGE_VERSIONS), minecraft)
+    }
 
-    /** Writes the loader's version JSON and returns its version id. */
-    suspend fun install(files: GameFiles, minecraft: String, loaderVersion: String): String {
-        val json = JSONObject(Http.get("$api/${encode(minecraft)}/${encode(loaderVersion)}/profile/json"))
+    /** Fabric and Quilt only: writes the version JSON and returns its version id. */
+    suspend fun installProfile(files: GameFiles, minecraft: String, loaderVersion: String): String {
+        check(!needsInstaller) { "$id is installed by its installer" }
+        val json = JSONObject(Http.get("$meta/${encode(minecraft)}/${encode(loaderVersion)}/profile/json"))
         val id = VersionRepository.checkId(json.getString("id"))
         files.versionDir(id).mkdirs()
         files.versionJson(id).writeText(json.toString())
@@ -120,12 +139,9 @@ class Mrpack(private val downloader: Downloader) {
     fun read(archive: File): Pack = ZipFile(archive).use { zip ->
         val index = index(zip)
         val dependencies = index.getJSONObject("dependencies")
-        if (dependencies.has("forge") || dependencies.has("neoforge")) {
-            throw IOException("Forge and NeoForge packs are not supported yet")
-        }
-        val loader = Loader.values().firstOrNull { dependencies.has("${it.id}-loader") }
+        val loader = Loader.values().firstOrNull { dependencies.has(it.packKey) }
         Pack(index.getString("name"), dependencies.getString("minecraft"), loader,
-            loader?.let { dependencies.getString("${it.id}-loader") }.orEmpty())
+            loader?.let { dependencies.getString(it.packKey) }.orEmpty())
     }
 
     suspend fun install(archive: File, gameDir: File, onStatus: (String) -> Unit) {

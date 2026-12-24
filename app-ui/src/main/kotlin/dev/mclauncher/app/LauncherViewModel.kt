@@ -3,6 +3,7 @@ package dev.mclauncher.app
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -29,7 +30,9 @@ import dev.mclauncher.mods.FileBrowser
 import dev.mclauncher.mods.CursePack
 import dev.mclauncher.download.Downloader
 import dev.mclauncher.download.Mirror
+import dev.mclauncher.launch.GameActivity
 import dev.mclauncher.launch.LaunchFiles
+import dev.mclauncher.mods.Installers
 import dev.mclauncher.mods.Loader
 import dev.mclauncher.mods.Modrinth
 import dev.mclauncher.mods.Mrpack
@@ -48,6 +51,7 @@ import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -170,10 +174,77 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val id = if (loader == null) minecraft else {
             val newest = loader.versions(minecraft).firstOrNull()
                 ?: throw IOException("${loader.id} does not support $minecraft")
-            loader.install(files, minecraft, newest)
+            installLoader(loader, minecraft, newest)
         }
         repository.install(id, ::status)
         instances.create(Instance(name, id))
+    }
+
+    /** Returns the new version id. Call [VersionRepository.install] on it afterwards. */
+    private suspend fun installLoader(loader: Loader, minecraft: String, loaderVersion: String): String {
+        if (!loader.needsInstaller) return loader.installProfile(files, minecraft, loaderVersion)
+        // The installer patches the vanilla client, so that has to be in place first.
+        val vanilla = repository.install(minecraft, ::status)
+        val runtime = pickRuntime(runtimes.list(), vanilla.javaMajor, "")
+            ?: throw IOException("Add a Java ${vanilla.javaMajor} runtime in the Java tab first")
+        status("Downloading the ${loader.id} installer")
+        val jar = File(getApplication<Application>().cacheDir, "${loader.id}-installer.jar")
+        try {
+            Installers.download(downloader, loader, minecraft, loaderVersion, jar)
+            val installer = Installers.read(jar)
+            if (installer.minecraft != minecraft) {
+                throw IOException("This installer is for Minecraft ${installer.minecraft}, not $minecraft")
+            }
+            Installers.prepare(files)
+            status("Running the ${loader.id} installer. This can take several minutes")
+            runInstaller(runtime.home, jar, installer.mainClass)
+            if (!files.versionJson(installer.versionId).isFile) {
+                throw IOException("The installer finished without creating ${installer.versionId}")
+            }
+            return installer.versionId
+        } finally {
+            jar.delete()
+        }
+    }
+
+    /** Runs the installer in the :game process and waits for its exit code. */
+    private suspend fun runInstaller(javaHome: File, jar: File, mainClass: String) {
+        val app = getApplication<Application>()
+        val manager = app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        fun gamePid() = manager.runningAppProcesses.orEmpty()
+            .firstOrNull { it.processName == "${app.packageName}:game" }?.pid
+
+        if (gamePid() != null) throw IOException("Java is already running. Wait for it to finish")
+        val result = LaunchFiles(app).status
+        result.delete()
+        val intent = GameActivity.jarIntent(app, javaHome, jar, mainClass,
+            listOf("--installClient", files.root.absolutePath), (deviceRamMb / 3).coerceIn(256, 1024))
+        withContext(Dispatchers.Main) { app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        fun exitCode() = if (result.isFile) {
+            result.readText().takeIf { it.startsWith("exit:") }?.removePrefix("exit:")?.toIntOrNull()
+        } else null
+        var started = false
+        var waited = 0
+        try {
+            while (true) {
+                delay(500)
+                waited += 500
+                val code = exitCode()
+                if (code != null) {
+                    if (code != 0) throw IOException("The installer failed (exit $code). See the log in the Java tab")
+                    break
+                }
+                if (gamePid() != null) {
+                    started = true
+                } else if (exitCode() == null) { // read again: it may have just finished
+                    if (started) throw IOException("The installer process died. See the log in the Java tab")
+                    if (waited >= 20_000) throw IOException("Java did not start. Keep the launcher open and retry")
+                }
+            }
+        } finally {
+            // Also covers Cancel. A finished process is already on its way out.
+            gamePid()?.let { android.os.Process.killProcess(it) }
+        }
     }
 
     fun repair(instance: Instance) = task { repository.install(instance.versionId, ::status) }
@@ -225,13 +296,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private fun minecraftVersion(instance: Instance): Pair<String, Loader?> {
         val json = org.json.JSONObject(files.versionJson(instance.versionId).readText())
         val parent = json.optString("inheritsFrom")
-        val loader = Loader.values().firstOrNull { instance.versionId.startsWith("${it.id}-loader") }
+        val loader = Loader.values().firstOrNull { it.matches(instance.versionId) }
         return (parent.ifEmpty { instance.versionId }) to loader
     }
 
     private fun requireLoader(instance: Instance): Pair<String, Loader> {
         val (minecraft, loader) = minecraftVersion(instance)
-        return minecraft to (loader ?: throw IOException("Pick a Fabric or Quilt instance"))
+        return minecraft to (loader ?: throw IOException("Pick an instance with a mod loader"))
     }
 
     fun searchMods(instance: Instance, query: String, curse: Boolean) = task {
@@ -312,7 +383,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             val pack = if (curse) CursePack.read(temp) else importer.read(temp)
             val name = pack.name.replace(Regex("[^A-Za-z0-9 ._()-]"), "_").trim('.', ' ').take(48)
             if (instances.dir(name).exists()) throw IOException("\"$name\" already exists")
-            val id = pack.loader?.install(files, pack.minecraft, pack.loaderVersion) ?: pack.minecraft
+            val id = pack.loader?.let { installLoader(it, pack.minecraft, pack.loaderVersion) }
+                ?: pack.minecraft
             repository.install(id, ::status)
             instances.create(Instance(name, id))
             try {

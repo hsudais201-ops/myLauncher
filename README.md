@@ -22,7 +22,8 @@
 | Rendering bridge (M5), game input, gamepad, gyroscope (M6) | **Not started** |
 | Renderer selection (M7) | Not started |
 | CurseForge modpack import, skin heads, theme setting, Run a JAR file | Compiles; not run |
-| Forge, NeoForge, OptiFine | Not started |
+| Forge and NeoForge install (runs the official installer), mod search for both | Compiles; unit tests; installer never run on a device |
+| OptiFine | Not started |
 | 3D skin preview, translations, updater, multiplayer | Not started |
 
 ## Test the new features (after it compiles)
@@ -30,6 +31,8 @@
 2. Play tab: add an account first, then **Command**. Expect the Java version and arguments, token shown as `***`.
 3. Turn off the network mid-download, then use **Repair** or retry. Finished files must be skipped.
 4. Create a fabric instance, search "sodium" in Mods and install it.
+5. With a Java 21 runtime added, create a neoforge instance on 1.21.1, then a forge one on 1.20.1
+   (Java 17). The installer runs on a "JVM running..." screen. If it fails, export the logs.
 
 ---
 

@@ -21,8 +21,10 @@ class CurseForge(private val downloader: Downloader, private val apiKey: String)
     }
 
     private fun loaderType(loader: Loader) = when (loader) {
+        Loader.FORGE -> 1
         Loader.FABRIC -> 4
         Loader.QUILT -> 5
+        Loader.NEOFORGE -> 6
     }
 
     /** Downloads the exact files a modpack lists. Jars go to mods, zips to resourcepacks. */
