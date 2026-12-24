@@ -14,6 +14,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <deque>
@@ -328,6 +329,14 @@ GLFWAPI int glfwInit(void) {
         fail(GLFW_PLATFORM_ERROR, "Cannot initialize EGL");
         return GLFW_FALSE;
     }
+#ifndef __ANDROID__
+    // Lets a desktop program that cannot call mclSetSurface (the Java test) get a window.
+    if (const char* size = std::getenv("MCL_HOST_SURFACE")) {
+        int width = 0, height = 0;
+        static int surface;
+        if (std::sscanf(size, "%dx%d", &width, &height) == 2) mclSetSurface(&surface, width, height);
+    }
+#endif
     gTimeBase = monotonic();
     gInitialized = true;
     return GLFW_TRUE;

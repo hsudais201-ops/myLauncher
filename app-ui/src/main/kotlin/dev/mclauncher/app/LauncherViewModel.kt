@@ -271,6 +271,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             val jar = ensureAuthlibInjector(downloader, File(getApplication<Application>().filesDir, "authlib.jar"))
             command = command.copy(jvmArgs = listOf("-javaagent:${jar.path}=${account.server}") + command.jvmArgs)
         }
+        // Point LWJGL at the Android builds packaged with the launcher.
+        val nativeDir = getApplication<Application>().applicationInfo.nativeLibraryDir
+        command = command.copy(jvmArgs = listOf(
+            "-Dorg.lwjgl.librarypath=$nativeDir",
+            "-Dorg.lwjgl.glfw.libname=$nativeDir/libglfw.so",
+            "-Dorg.lwjgl.system.allocator=system",
+        ) + command.jvmArgs)
         val runtime = pickRuntime(runtimes.list(), version.javaMajor, instance.runtime)
         val java = runtime?.let { "${it.name} (Java ${it.majorVersion})" } ?: "none installed, see the Java tab"
         val text = "Needs Java ${version.javaMajor}. Runtime: $java\n\n" + command.redacted(account.accessToken)

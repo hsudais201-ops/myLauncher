@@ -17,7 +17,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Install desktop EGL for the GLFW test
-        run: sudo apt-get update -q && sudo apt-get install -y -q libegl-dev libegl-mesa0
+        run: sudo apt-get update -q && sudo apt-get install -y -q libegl-dev libgles-dev libegl-mesa0
       - name: Test native loader and GLFW layer on desktop
         run: bash tools/host-test/run.sh
       - name: Compile Kotlin and Java
@@ -26,3 +26,13 @@ jobs:
         run: bash ./gradlew --no-daemon --continue testDebugUnitTest
       - name: Compile native code (arm64)
         run: bash ./gradlew --no-daemon :native-bridge:externalNativeBuildDebug
+      - name: Fetch LWJGL and libffi sources
+        run: bash tools/lwjgl/fetch.sh "$RUNNER_TEMP/lwjgl"
+      - name: Test LWJGL on the GLFW layer (desktop)
+        run: bash tools/lwjgl/test.sh "$RUNNER_TEMP/lwjgl" "$RUNNER_TEMP/lwjgl-test"
+      - name: Build LWJGL natives (arm64)
+        run: |
+          bash tools/lwjgl/build.sh android "$RUNNER_TEMP/lwjgl" "$RUNNER_TEMP/lwjgl-arm64"
+          for lib in "$RUNNER_TEMP"/lwjgl-arm64/*.so; do
+            readelf -h "$lib" | grep -q AArch64 || { echo "$lib is not arm64"; exit 1; }
+          done

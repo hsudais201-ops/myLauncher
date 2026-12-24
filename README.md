@@ -21,7 +21,8 @@
 | Touch control layout editor (drag, size, opacity, sticky, import/export) | Compiles; layout format unit-tested. **Not connected to a game yet** |
 | File manager per instance, skin change | Compiles; not run |
 | Rendering bridge (M5): GLFW layer on EGL/OpenGL ES, up to Minecraft 26.2 | Desktop test passes; arm64 build in CI; **not run on a device** |
-| Rendering bridge (M5): LWJGL natives for Android, desktop OpenGL translation | **Not started** |
+| Rendering bridge (M5): LWJGL 3.3.3 natives (core, OpenGL, OpenGL ES, stb, tinyfd) | Desktop test passes with real LWJGL; arm64 build in CI; **not run on a device** |
+| Rendering bridge (M5): desktop OpenGL translation, OpenAL (sound), FreeType | **Not started** |
 | Minecraft 26.3+ (uses SDL3 instead of GLFW) | **Not started** |
 | Physical keyboard and mouse into the GLFW layer | Compiles; used only by the graphics test |
 | Touch controls in game, gamepad, gyroscope (M6) | **Not started** |
@@ -82,6 +83,10 @@ The code compiles in CI, but nothing has run on a phone yet.
   Start with Java 17 or 21. Builds that contain `.pack` files (some Java 8 ones) are rejected for now.
 
 ## Build and install
+The LWJGL libraries are built from source first (Linux, with `ANDROID_NDK_HOME` set):
+
+    bash tools/lwjgl/fetch.sh build/lwjgl
+    bash tools/lwjgl/build.sh android build/lwjgl app-ui/src/main/jniLibs/arm64-v8a
     ./gradlew :app-ui:installDebug
 
 ## Test
