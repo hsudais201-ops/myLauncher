@@ -162,7 +162,7 @@ class SafMinecraftInstallOperations(
                 ?: throw IllegalArgumentException("Artifact is missing its Minecraft destination path")
             val downloadUrl = artifact.downloadUrl
                 ?: throw IllegalArgumentException("Artifact is missing its HTTPS download URL")
-            val parsedUrl = parseHttpsArtifactUrl(downloadUrl)
+            parseHttpsArtifactUrl(downloadUrl)
             val segments = path.split('/')
             require(segments.isNotEmpty() && segments.all {
                 it.isNotBlank() && it != "." && it != ".." && '\\' !in it
