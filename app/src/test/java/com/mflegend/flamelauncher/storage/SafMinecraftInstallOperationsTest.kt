@@ -373,6 +373,9 @@ class SafMinecraftInstallOperationsTest {
         val invalidUrls = listOf(
             "http://example.com/artifact",
             "https://user@example.com/artifact",
+            "https:///missing-host/artifact",
+            "https://example.com:65536/artifact",
+            "https://example.com/has a space",
             "not a valid URL"
         )
 
