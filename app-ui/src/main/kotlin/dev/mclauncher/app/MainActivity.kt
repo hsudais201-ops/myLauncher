@@ -1,5 +1,6 @@
 package dev.mclauncher.app
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -21,6 +22,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.mclauncher.launch.GameActivity
+import dev.mclauncher.launch.GraphicsTestActivity
 import java.io.File
 import java.io.IOException
 import java.util.jar.JarFile
@@ -154,6 +156,9 @@ private fun RuntimeScreen(vm: MainViewModel = viewModel()) {
         Text("Only run JAR files you trust: they can read the launcher's files.")
         if (jarError.isNotEmpty()) Text(jarError, color = MaterialTheme.colorScheme.error)
         if (state.lastRun.isNotEmpty()) Text(state.lastRun, style = MaterialTheme.typography.titleMedium)
+        OutlinedButton({ context.startActivity(Intent(context, GraphicsTestActivity::class.java)) }) {
+            Text("Test graphics and input")
+        }
         var showLogs by rememberSaveable { mutableStateOf(false) }
         OutlinedButton({ showLogs = true }) { Text("View logs and crash reports") }
         if (showLogs) LogsDialog { showLogs = false }

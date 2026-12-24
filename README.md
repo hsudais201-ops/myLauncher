@@ -20,7 +20,11 @@
 | Settings backup and restore | Compiles; not run |
 | Touch control layout editor (drag, size, opacity, sticky, import/export) | Compiles; layout format unit-tested. **Not connected to a game yet** |
 | File manager per instance, skin change | Compiles; not run |
-| Rendering bridge (M5), game input, gamepad, gyroscope (M6) | **Not started** |
+| Rendering bridge (M5): GLFW layer on EGL/OpenGL ES, up to Minecraft 26.2 | Desktop test passes; arm64 build in CI; **not run on a device** |
+| Rendering bridge (M5): LWJGL natives for Android, desktop OpenGL translation | **Not started** |
+| Minecraft 26.3+ (uses SDL3 instead of GLFW) | **Not started** |
+| Physical keyboard and mouse into the GLFW layer | Compiles; used only by the graphics test |
+| Touch controls in game, gamepad, gyroscope (M6) | **Not started** |
 | Renderer selection (M7) | Not started |
 | CurseForge modpack import, skin heads, theme setting, Run a JAR file | Compiles; not run |
 | Forge and NeoForge install (runs the official installer), mod search for both | Compiles; unit tests; installer never run on a device |
@@ -34,6 +38,14 @@
 4. Create a fabric instance, search "sodium" in Mods and install it.
 5. With a Java 21 runtime added, create a neoforge instance on 1.21.1, then a forge one on 1.20.1
    (Java 17). The installer runs on a "JVM running..." screen. If it fails, export the logs.
+
+## Test graphics and input
+Settings tab, **Test graphics and input**. A square should follow your finger and change colour
+while you hold it. Press Home and return: the picture must come back. Back ends the test.
+If it fails: `adb logcat -s MCJVM AndroidRuntime DEBUG libc`.
+
+The GLFW layer uses the official `glfw3.h` header (zlib license, unmodified) in
+`native-bridge/src/main/cpp/third_party/GLFW`. The implementation is this project's own.
 
 ---
 

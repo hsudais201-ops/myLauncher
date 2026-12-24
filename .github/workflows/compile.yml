@@ -16,7 +16,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Test native loader on desktop Java
+      - name: Install desktop EGL for the GLFW test
+        run: sudo apt-get update -q && sudo apt-get install -y -q libegl-dev libegl-mesa0
+      - name: Test native loader and GLFW layer on desktop
         run: bash tools/host-test/run.sh
       - name: Compile Kotlin and Java
         run: bash ./gradlew --no-daemon --continue compileDebugKotlin :boot-probe:compileJava
