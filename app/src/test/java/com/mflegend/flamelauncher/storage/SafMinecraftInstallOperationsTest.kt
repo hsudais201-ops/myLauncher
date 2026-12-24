@@ -409,4 +409,40 @@ class SafMinecraftInstallOperationsTest {
         }
     }
 
+
+    @Test
+    fun validatesAllDownloadUrlsBeforeWritingEarlierSafeArtifacts() = runBlocking {
+        val bytes = "artifact".toByteArray()
+        val gateway = FakeGateway()
+        var connectionOpened = false
+        val operations = SafMinecraftInstallOperations(
+            "content://provider/tree/root",
+            gateway,
+            VerifiedMinecraftArtifactDownloader(
+                connectionFactory = {
+                    connectionOpened = true
+                    connection(bytes)
+                }
+            )
+        )
+        val workspace = operations.createWorkspace()
+        val safe = artifact("versions/1.21.4/client.jar", bytes)
+        val unsafe = artifact("libraries/example/library.jar", bytes)
+            .copy(downloadUrl = "http://example.com/library")
+
+        var rejected = false
+        try {
+            operations.downloadVerifyAndPromote(
+                MinecraftInstallStage("mixed-urls", listOf(safe, unsafe)),
+                workspace
+            ) { _, _ -> }
+        } catch (_: Exception) {
+            rejected = true
+        }
+
+        assertTrue(rejected)
+        assertFalse(connectionOpened)
+        assertEquals(setOf("root"), gateway.names())
+    }
+
 }
