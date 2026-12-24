@@ -278,6 +278,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             "-Dorg.lwjgl.glfw.libname=$nativeDir/libglfw.so",
             "-Dorg.lwjgl.system.allocator=system",
         ) + command.jvmArgs)
+        // Java 8 versions use desktop OpenGL 2.1, which GL4ES translates. Newer ones need more.
+        if (version.javaMajor <= 8) {
+            command = command.copy(jvmArgs = listOf("-Dorg.lwjgl.opengl.libname=$nativeDir/libgl4es.so") +
+                command.jvmArgs)
+        }
         val runtime = pickRuntime(runtimes.list(), version.javaMajor, instance.runtime)
         val java = runtime?.let { "${it.name} (Java ${it.majorVersion})" } ?: "none installed, see the Java tab"
         val text = "Needs Java ${version.javaMajor}. Runtime: $java\n\n" + command.redacted(account.accessToken)

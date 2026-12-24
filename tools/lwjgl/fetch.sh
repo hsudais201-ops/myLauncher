@@ -17,3 +17,11 @@ if [ ! -d "$dir/libffi" ]; then
   mkdir "$dir/libffi"
   tar -xzf "$dir/libffi.tar.gz" -C "$dir/libffi" --strip-components=1
 fi
+# GL4ES translates desktop OpenGL 2.1 and older to OpenGL ES.
+gl4es_commit=afa2a3466a91b6e84c284e95e7586107c4cbd869
+if [ ! -d "$dir/gl4es" ]; then
+  git init -q "$dir/gl4es"
+  git -C "$dir/gl4es" fetch -q --depth 1 https://github.com/ptitSeb/gl4es "$gl4es_commit"
+  git -C "$dir/gl4es" -c advice.detachedHead=false checkout -q FETCH_HEAD
+fi
+[ "$(git -C "$dir/gl4es" rev-parse HEAD)" = "$gl4es_commit" ] || { echo "unexpected GL4ES commit"; exit 1; }

@@ -56,3 +56,17 @@ build liblwjgl_opengles.so -I"$L/opengles/src/main/c" "$L"/opengles/src/generate
 # stb_dxt.h uses memcpy without including string.h, which newer compilers reject.
 build liblwjgl_stb.so -include string.h -I"$L/stb/src/main/c" "$L"/stb/src/generated/c/*.c -lm
 build liblwjgl_tinyfd.so -I"$L/tinyfd/src/main/c" "$L"/tinyfd/src/main/c/tinyfiledialogs.c "$L"/tinyfd/src/generated/c/*.c
+
+# GL4ES: the libGL that LWJGL's OpenGL bindings load. Enough for Minecraft 1.16.5 and older.
+cmake_args=(-DNOX11=ON -DDEFAULT_ES=2 -DCMAKE_BUILD_TYPE=Release)
+if [ "$target" = android ]; then
+  cmake_args+=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26
+    -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384)
+fi
+rm -rf "$src/gl4es/lib"/libGL*  # both targets write here
+{ cmake -S "$src/gl4es" -B "$work/gl4es" "${cmake_args[@]}" && cmake --build "$work/gl4es" -j"$(nproc)"; } \
+  >"$work/gl4es.log" 2>&1 || { tail -30 "$work/gl4es.log"; exit 1; }
+# Android only packages files named lib*.so.
+cp "$(ls "$src"/gl4es/lib/libGL.so* | head -1)" "$out/libgl4es.so"
+echo "built libgl4es.so"

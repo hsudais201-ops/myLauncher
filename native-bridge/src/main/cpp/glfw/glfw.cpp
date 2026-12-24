@@ -324,6 +324,11 @@ HOST int mclCursorGrabbed(void) { return gGrabbed ? 1 : 0; }
 
 GLFWAPI int glfwInit(void) {
     if (gInitialized) return GLFW_TRUE;
+    // GL4ES probes the hardware when it is loaded: it unbinds the current context and
+    // terminates the EGL display. So load it first, before we initialize EGL.
+    if (const char* library = std::getenv("MCL_GL_LIBRARY")) {
+        if (!dlopen(library, RTLD_NOW | RTLD_GLOBAL)) fail(GLFW_PLATFORM_ERROR, dlerror());
+    }
     gDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (gDisplay == EGL_NO_DISPLAY || !eglInitialize(gDisplay, nullptr, nullptr)) {
         fail(GLFW_PLATFORM_ERROR, "Cannot initialize EGL");

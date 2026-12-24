@@ -22,7 +22,10 @@
 | File manager per instance, skin change | Compiles; not run |
 | Rendering bridge (M5): GLFW layer on EGL/OpenGL ES, up to Minecraft 26.2 | Desktop test passes; arm64 build in CI; **not run on a device** |
 | Rendering bridge (M5): LWJGL 3.3.3 natives (core, OpenGL, OpenGL ES, stb, tinyfd) | Desktop test passes with real LWJGL; arm64 build in CI; **not run on a device** |
-| Rendering bridge (M5): desktop OpenGL translation, OpenAL (sound), FreeType | **Not started** |
+| Rendering bridge (M5): GL4ES for OpenGL 2.1 (Minecraft 1.13 to 1.16.5) | Desktop test passes through LWJGL; arm64 build in CI; **not run on a device** |
+| Rendering bridge (M5): OpenGL 3.2+ for Minecraft 1.17 and newer | **Not started** |
+| Rendering bridge (M5): swapping the game's own LWJGL jars for ones matching these natives | **Not started** |
+| Minecraft 1.12.2 and older (LWJGL 2), OpenAL (sound), FreeType | **Not started** |
 | Minecraft 26.3+ (uses SDL3 instead of GLFW) | **Not started** |
 | Physical keyboard and mouse into the GLFW layer | Compiles; used only by the graphics test |
 | Touch controls in game, gamepad, gyroscope (M6) | **Not started** |
