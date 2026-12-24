@@ -12,6 +12,7 @@
 | Fabric and Quilt install | Compiles; not run |
 | Modrinth mod search and install, `.mrpack` import | Compiles; not run |
 | Log export | Compiles; not run |
+| Log viewer (search, problems only, copy), crash hints, token redaction | Compiles; unit tests; screen not run |
 | Content manager (mods on/off, resource packs, shaders, world import) | Compiles; not run |
 | Modrinth mod updates, CurseForge search and install (your API key) | Compiles; not run |
 | Automatic Java selection with per-instance override | Compiles; not run |

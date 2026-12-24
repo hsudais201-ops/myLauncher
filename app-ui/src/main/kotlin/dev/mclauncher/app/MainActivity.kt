@@ -10,14 +10,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -156,8 +154,8 @@ private fun RuntimeScreen(vm: MainViewModel = viewModel()) {
         Text("Only run JAR files you trust: they can read the launcher's files.")
         if (jarError.isNotEmpty()) Text(jarError, color = MaterialTheme.colorScheme.error)
         if (state.lastRun.isNotEmpty()) Text(state.lastRun, style = MaterialTheme.typography.titleMedium)
-        SelectionContainer {
-            Text(state.log, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-        }
+        var showLogs by rememberSaveable { mutableStateOf(false) }
+        OutlinedButton({ showLogs = true }) { Text("View logs and crash reports") }
+        if (showLogs) LogsDialog { showLogs = false }
     }
 }

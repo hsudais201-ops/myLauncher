@@ -25,6 +25,7 @@ abstract class CopyProbe : DefaultTask() {
 
 val probe: Configuration by configurations.creating { isTransitive = false }
 dependencies {
+    testImplementation(libs.junit)
     probe(project(mapOf("path" to ":boot-probe", "configuration" to "runtimeElements")))
     implementation(project(":native-bridge"))
 }

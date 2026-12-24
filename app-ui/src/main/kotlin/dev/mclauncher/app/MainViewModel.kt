@@ -20,7 +20,6 @@ data class UiState(
     val busy: Boolean = false,
     val message: String = "",
     val lastRun: String = "",
-    val log: String = "",
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -36,8 +35,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             status == "running" -> "Last run: process died without an exit code (crash)"
             else -> "Last run: exit code ${status.removePrefix("exit:")}"
         }
-        val log = if (files.log.isFile) files.log.readLines().takeLast(100).joinToString("\n") else ""
-        state.update { it.copy(runtimes = manager.list(), lastRun = lastRun, log = log) }
+        state.update { it.copy(runtimes = manager.list(), lastRun = lastRun) }
     }
 
     fun download(name: String, url: String, sha256: String) = task {

@@ -32,6 +32,7 @@ import dev.mclauncher.download.Downloader
 import dev.mclauncher.download.Mirror
 import dev.mclauncher.launch.GameActivity
 import dev.mclauncher.launch.LaunchFiles
+import dev.mclauncher.launch.Logs
 import dev.mclauncher.mods.Installers
 import dev.mclauncher.mods.Loader
 import dev.mclauncher.mods.Modrinth
@@ -470,9 +471,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         val output = app.contentResolver.openOutputStream(uri) ?: throw IOException("Cannot write file")
         ZipOutputStream(output).use { zip ->
-            LaunchFiles(app).dir.listFiles().orEmpty().filter { it.isFile }.forEach { file ->
-                zip.putNextEntry(ZipEntry(file.name))
-                file.inputStream().use { it.copyTo(zip) }
+            Logs.find(LaunchFiles(app).dir, File(app.filesDir, "instances")).forEach { log ->
+                zip.putNextEntry(ZipEntry(log.label.replace(": ", "/")))
+                zip.write(Logs.read(log.file).joinToString("\n").toByteArray())
                 zip.closeEntry()
             }
         }
