@@ -31,7 +31,7 @@ esac
 # libffi: LWJGL calls arbitrary native functions through it.
 if [ ! -f "$work/ffi/.libs/libffi.a" ]; then
   mkdir -p "$work/ffi"
-  (cd "$work/ffi" && "$src/libffi/configure" "${host[@]}" --disable-shared --enable-static --with-pic \
+  (cd "$work/ffi" && "$src/libffi/configure" "${host[@]}" --disable-shared --enable-static --with-pic --disable-multi-os-directory \
     --disable-docs >configure.log && make -j"$(nproc)" >make.log 2>&1) || { tail -30 "$work/ffi"/*.log; exit 1; }
 fi
 
