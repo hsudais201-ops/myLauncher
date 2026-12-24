@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
 import java.io.OutputStream
+import java.net.URL
 import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -160,9 +161,17 @@ class SafMinecraftInstallOperations(
         val validated = stage.artifacts.map { artifact ->
             val path = artifact.relativePath
                 ?: throw IllegalArgumentException("Artifact is missing its Minecraft destination path")
-            require(!artifact.downloadUrl.isNullOrBlank()) {
-                "Artifact is missing its HTTPS download URL"
-            }
+            val downloadUrl = artifact.downloadUrl
+                ?: throw IllegalArgumentException("Artifact is missing its HTTPS download URL")
+            require(downloadUrl.isNotBlank()) { "Artifact is missing its HTTPS download URL" }
+            // Validate the transport before querying or mutating the SAF tree.
+            // The downloader repeats this check at the network boundary.
+            val parsedUrl = URL(downloadUrl)
+            require(
+                parsedUrl.protocol.equals("https", ignoreCase = true) &&
+                    parsedUrl.host.isNotBlank() &&
+                    parsedUrl.userInfo == null
+            ) { "Minecraft artifact downloads must use HTTPS without user information" }
             val segments = path.split('/')
             require(segments.isNotEmpty() && segments.all {
                 it.isNotBlank() && it != "." && it != ".." && '\\' !in it
