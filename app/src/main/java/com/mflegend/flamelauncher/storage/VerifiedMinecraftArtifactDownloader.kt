@@ -27,6 +27,8 @@ internal fun parseHttpsArtifactUrl(value: String): URL {
             uri.scheme.equals("https", ignoreCase = true) &&
             !uri.host.isNullOrBlank() &&
             uri.rawUserInfo == null &&
+            !uri.rawAuthority.isNullOrBlank() &&
+            !uri.rawAuthority.endsWith(":") &&
             (uri.port == -1 || uri.port in 1..65535)
     ) {
         "Minecraft artifact downloads must use a valid HTTPS URL without user information"

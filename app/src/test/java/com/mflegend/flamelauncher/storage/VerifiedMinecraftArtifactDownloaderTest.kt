@@ -195,6 +195,28 @@ class VerifiedMinecraftArtifactDownloaderTest {
         }
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsHttpsAuthorityWithEmptyPort(): Unit {
+        parseHttpsArtifactUrl("https://example.com:/artifact.jar")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsHttpsPortZero(): Unit {
+        parseHttpsArtifactUrl("https://example.com:0/artifact.jar")
+    }
+
+    @Test
+    fun acceptsHttpsWithoutExplicitPortAndWithMaximumTcpPort(): Unit {
+        assertEquals(
+            -1,
+            parseHttpsArtifactUrl("https://example.com/artifact.jar").port
+        )
+        assertEquals(
+            65535,
+            parseHttpsArtifactUrl("https://example.com:65535/artifact.jar").port
+        )
+    }
+
     @Test
     fun cancellationDuringProgressDisconnectsConnection(): Unit = runBlocking {
         val bytes = "cancel after first verified chunk".toByteArray()
