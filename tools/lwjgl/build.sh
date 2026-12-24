@@ -36,7 +36,7 @@ if [ ! -f "$work/ffi/.libs/libffi.a" ]; then
 fi
 
 flags=(-std=gnu11 -O2 -fPIC -w -DNDEBUG -DLWJGL_LINUX -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64
-  "${jni[@]}" -I"$L/core/src/main/c" -I"$L/core/src/main/c/linux" -I"$ffi_headers")
+  "${jni[@]}" -I"$L/core/src/main/c" -I"$L/core/src/main/c/linux" -I"$L/core/src/main/c/libffi" -I"$ffi_headers")
 [ "$target" = android ] && flags+=(-DLWJGL_arm64) || flags+=(-DLWJGL_x64 -DX86_64)
 
 # $1 library name, the rest are compiler inputs.
