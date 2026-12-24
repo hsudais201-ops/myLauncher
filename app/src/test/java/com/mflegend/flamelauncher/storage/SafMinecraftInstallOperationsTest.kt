@@ -366,4 +366,47 @@ class SafMinecraftInstallOperationsTest {
         operations.removeWorkspace(workspace)
     }
 
+
+    @Test
+    fun rejectsUnsafeDownloadUrlsBeforeSafOrNetworkSideEffects() = runBlocking {
+        val bytes = "artifact".toByteArray()
+        val invalidUrls = listOf(
+            "http://example.com/artifact",
+            "https://user@example.com/artifact",
+            "not a valid URL"
+        )
+
+        for (invalidUrl in invalidUrls) {
+            val gateway = FakeGateway()
+            var connectionOpened = false
+            val operations = SafMinecraftInstallOperations(
+                "content://provider/tree/root",
+                gateway,
+                VerifiedMinecraftArtifactDownloader(
+                    connectionFactory = {
+                        connectionOpened = true
+                        connection(bytes)
+                    }
+                )
+            )
+            val workspace = operations.createWorkspace()
+            val invalidArtifact = artifact("versions/1.21.4/client.jar", bytes)
+                .copy(downloadUrl = invalidUrl)
+
+            var rejected = false
+            try {
+                operations.downloadVerifyAndPromote(
+                    MinecraftInstallStage("invalid-url", listOf(invalidArtifact)),
+                    workspace
+                ) { _, _ -> }
+            } catch (_: Exception) {
+                rejected = true
+            }
+
+            assertTrue("Expected URL to be rejected: $invalidUrl", rejected)
+            assertFalse("Network must not open for $invalidUrl", connectionOpened)
+            assertEquals("SAF tree must remain untouched for $invalidUrl", setOf("root"), gateway.names())
+        }
+    }
+
 }
