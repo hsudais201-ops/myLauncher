@@ -2,10 +2,37 @@ package com.mflegend.flamelauncher.storage
 
 import java.io.OutputStream
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
+import java.net.URISyntaxException
 import java.security.MessageDigest
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+
+/**
+ * Parses a remote artifact URL strictly before it can reach SAF or the network.
+ * URI validation rejects malformed authorities and invalid port syntax that
+ * java.net.URL may otherwise accept.
+ */
+internal fun parseHttpsArtifactUrl(value: String): URL {
+    require(value.isNotBlank()) { "Download URL must not be blank" }
+    val uri = try {
+        URI(value)
+    } catch (failure: URISyntaxException) {
+        throw IllegalArgumentException("Minecraft artifact URL is malformed", failure)
+    }
+    require(
+        uri.isAbsolute &&
+            !uri.isOpaque &&
+            uri.scheme.equals("https", ignoreCase = true) &&
+            !uri.host.isNullOrBlank() &&
+            uri.rawUserInfo == null &&
+            (uri.port == -1 || uri.port in 1..65535)
+    ) {
+        "Minecraft artifact downloads must use a valid HTTPS URL without user information"
+    }
+    return uri.toURL()
+}
 
 /**
  * Streams one HTTPS Minecraft artifact into a caller-owned temporary document.
@@ -27,17 +54,11 @@ class VerifiedMinecraftArtifactDownloader(
         destination: OutputStream,
         onProgress: (completedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> }
     ): Long {
-        require(url.isNotBlank()) { "Download URL must not be blank" }
+        val parsed = parseHttpsArtifactUrl(url)
         require(expected.contentKey.matches(Regex("sha1:[a-fA-F0-9]{40}"))) {
             "Expected artifact must contain a valid SHA-1 content key"
         }
         require(expected.sizeBytes >= 0L) { "Expected artifact size cannot be negative" }
-
-        val parsed = URL(url)
-        require(parsed.protocol.equals("https", ignoreCase = true) &&
-            !parsed.host.isNullOrBlank() && parsed.userInfo == null) {
-            "Minecraft artifact downloads must use HTTPS without user information"
-        }
 
         val connection = connectionFactory(parsed)
         try {
