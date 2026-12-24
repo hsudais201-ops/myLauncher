@@ -4,7 +4,6 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
 import java.io.OutputStream
-import java.net.URL
 import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -163,15 +162,7 @@ class SafMinecraftInstallOperations(
                 ?: throw IllegalArgumentException("Artifact is missing its Minecraft destination path")
             val downloadUrl = artifact.downloadUrl
                 ?: throw IllegalArgumentException("Artifact is missing its HTTPS download URL")
-            require(downloadUrl.isNotBlank()) { "Artifact is missing its HTTPS download URL" }
-            // Validate the transport before querying or mutating the SAF tree.
-            // The downloader repeats this check at the network boundary.
-            val parsedUrl = URL(downloadUrl)
-            require(
-                parsedUrl.protocol.equals("https", ignoreCase = true) &&
-                    parsedUrl.host.isNotBlank() &&
-                    parsedUrl.userInfo == null
-            ) { "Minecraft artifact downloads must use HTTPS without user information" }
+            parseHttpsArtifactUrl(downloadUrl)
             val segments = path.split('/')
             require(segments.isNotEmpty() && segments.all {
                 it.isNotBlank() && it != "." && it != ".." && '\\' !in it
@@ -231,8 +222,6 @@ class SafMinecraftInstallOperations(
                     } catch (_: Exception) {
                         null
                     }
-                    // If rollback is unsupported, preserve the backup rather than
-                    // allowing generic workspace cleanup to delete the user's old file.
                     owned.temporaryDocuments.remove(backup.uri)
                     if (restored == null) {
                         // The backup remains in the selected tree for manual recovery.
