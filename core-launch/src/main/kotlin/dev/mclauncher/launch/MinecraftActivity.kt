@@ -1,0 +1,225 @@
+package dev.mclauncher.launch
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.os.Process
+import android.system.Os
+import android.util.Log
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.TextView
+import dev.mclauncher.bridge.GameInput
+import dev.mclauncher.bridge.NativeJvm
+import dev.mclauncher.input.ControlButton
+import dev.mclauncher.input.LayoutStore
+import java.io.File
+import kotlin.concurrent.thread
+import kotlin.math.roundToInt
+
+/** Everything the :game process needs to start the game. */
+class GameStart(
+    val javaHome: File,
+    val jvmArgs: List<String>,
+    val classpath: String,
+    val mainClass: String,
+    val gameArgs: List<String>,
+    val gameDir: File,
+)
+
+/** The game screen: the surface Minecraft draws on, with the touch controls on top. */
+class MinecraftActivity : Activity(), SurfaceHolder.Callback {
+    private val gestures by lazy {
+        TouchGestures(object : TouchGestures.Mouse {
+            override fun move(x: Float, y: Float) = GameInput.cursorPos(x, y)
+            override fun look(dx: Float, dy: Float) = GameInput.cursorDelta(dx, dy)
+            override fun button(button: Int, down: Boolean) = GameInput.mouseButton(button, down)
+        }, ViewConfiguration.get(this).scaledTouchSlop.toFloat())
+    }
+    private var pointer = MotionEvent.INVALID_POINTER_ID
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Restored after the game's process ended: do not start it again.
+        if (savedInstanceState != null) return finish()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        val root = FrameLayout(this)
+        root.isMotionEventSplittingEnabled = true // look with one thumb while walking with the other
+        val surface = SurfaceView(this)
+        surface.holder.addCallback(this)
+        @SuppressLint("ClickableViewAccessibility")
+        surface.setOnTouchListener { view, event -> touch(view, event) }
+        root.addView(surface)
+        addControls(root)
+        setContentView(root)
+        @Suppress("DEPRECATION") // the replacement needs API 30
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+    }
+
+    private fun addControls(root: FrameLayout) {
+        val density = resources.displayMetrics.density
+        val buttons = LayoutStore(File(filesDir, "controls.json")).load().buttons.map { button ->
+            val size = (button.size * density).roundToInt()
+            val view = control(button)
+            root.addView(view, FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.LEFT))
+            Triple(view, button, size)
+        }
+        // Positions are fractions of the free space, which is known only after layout.
+        root.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            buttons.forEach { (view, button, size) ->
+                view.translationX = button.x * (right - left - size)
+                view.translationY = button.y * (bottom - top - size)
+            }
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun control(button: ControlButton): View {
+        fun send(down: Boolean) {
+            val code = button.key.code
+            if (code < 0) GameInput.mouseButton(-code - 1, down) else GameInput.key(code, down)
+        }
+        val view = TextView(this)
+        view.text = button.key.title
+        view.gravity = Gravity.CENTER
+        view.setTextColor(Color.WHITE)
+        view.alpha = button.opacity
+        view.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.DKGRAY)
+            setStroke(2, Color.WHITE)
+        }
+        var latched = false
+        view.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (button.sticky) latched = !latched
+                    send(!button.sticky || latched)
+                    view.isPressed = true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (!button.sticky) send(false)
+                    view.isPressed = false
+                }
+            }
+            true
+        }
+        return view
+    }
+
+    private fun touch(view: View, event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                pointer = event.getPointerId(0)
+                gestures.down(event.x, event.y, event.eventTime, GameInput.cursorGrabbed())
+                view.postDelayed(hold, TouchGestures.HOLD_MILLIS)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val index = event.findPointerIndex(pointer)
+                if (index >= 0) gestures.move(event.getX(index), event.getY(index))
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                if (event.getPointerId(event.actionIndex) == pointer) {
+                    view.removeCallbacks(hold)
+                    gestures.up(event.eventTime)
+                    pointer = MotionEvent.INVALID_POINTER_ID
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                view.removeCallbacks(hold)
+                gestures.cancel()
+                pointer = MotionEvent.INVALID_POINTER_ID
+            }
+        }
+        return true
+    }
+
+    private val hold = Runnable { gestures.hold() }
+
+    override fun surfaceCreated(holder: SurfaceHolder) = Unit
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        GameInput.setSurface(holder.surface, width, height)
+        if (!started) {
+            started = true
+            startGame()
+        }
+    }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) = GameInput.setSurface(null, 0, 0)
+
+    private fun startGame() {
+        val javaHome = File(intent.getStringExtra(EXTRA_JAVA_HOME) ?: return finish())
+        val gameDir = File(intent.getStringExtra(EXTRA_GAME_DIR) ?: return finish())
+        val jvmArgs = intent.getStringArrayExtra(EXTRA_JVM_ARGS) ?: return finish()
+        val classpath = intent.getStringExtra(EXTRA_CLASSPATH) ?: return finish()
+        val mainClass = intent.getStringExtra(EXTRA_MAIN_CLASS) ?: return finish()
+        val gameArgs = intent.getStringArrayExtra(EXTRA_GAME_ARGS) ?: return finish()
+        val files = LaunchFiles(this)
+
+        // Read by our native code and by GL4ES. See glfwInit for why the library is named here.
+        Os.setenv("MCL_GL_LIBRARY", "${applicationInfo.nativeLibraryDir}/libgl4es.so", true)
+        Os.setenv("LIBGL_ES", "2", true)
+        Os.setenv("LIBGL_GL", "21", true)
+        Os.setenv("MCL_GAME_DIR", gameDir.absolutePath, true)
+        Os.setenv("HOME", filesDir.absolutePath, true)
+
+        thread(name = "jvm-launcher") {
+            try {
+                val args = arrayOf(
+                    "-Xrs",
+                    "-Djava.io.tmpdir=${cacheDir.absolutePath}",
+                    "-Duser.home=${filesDir.absolutePath}",
+                    "-Duser.dir=${gameDir.absolutePath}",
+                    "-XX:ErrorFile=${files.dir.absolutePath}/hs_err_pid%p.log",
+                ) + jvmArgs
+                NativeJvm.run(javaHome.absolutePath, args, classpath, mainClass, gameArgs,
+                    files.log.absolutePath, files.status.absolutePath)
+            } catch (t: Throwable) {
+                Log.e("MCJVM", "launch failed", t)
+                files.log.appendText("launch failed: $t\n")
+                files.status.writeText("exit:-1")
+            }
+            runOnUiThread {
+                finish()
+                Process.killProcess(Process.myPid()) // a JVM cannot be created twice in one process
+            }
+        }
+    }
+
+    override fun onGenericMotionEvent(event: MotionEvent) =
+        PhysicalInput.motion(event) || super.onGenericMotionEvent(event)
+
+    override fun dispatchKeyEvent(event: KeyEvent) = PhysicalInput.key(event) || super.dispatchKeyEvent(event)
+
+    companion object {
+        private const val EXTRA_JAVA_HOME = "javaHome"
+        private const val EXTRA_GAME_DIR = "gameDir"
+        private const val EXTRA_JVM_ARGS = "jvmArgs"
+        private const val EXTRA_CLASSPATH = "classpath"
+        private const val EXTRA_MAIN_CLASS = "mainClass"
+        private const val EXTRA_GAME_ARGS = "gameArgs"
+        private var started = false
+
+        fun intent(context: Context, start: GameStart): Intent = Intent(context, MinecraftActivity::class.java)
+            .putExtra(EXTRA_JAVA_HOME, start.javaHome.absolutePath)
+            .putExtra(EXTRA_GAME_DIR, start.gameDir.absolutePath)
+            .putExtra(EXTRA_JVM_ARGS, start.jvmArgs.toTypedArray())
+            .putExtra(EXTRA_CLASSPATH, start.classpath)
+            .putExtra(EXTRA_MAIN_CLASS, start.mainClass)
+            .putExtra(EXTRA_GAME_ARGS, start.gameArgs.toTypedArray())
+    }
+}

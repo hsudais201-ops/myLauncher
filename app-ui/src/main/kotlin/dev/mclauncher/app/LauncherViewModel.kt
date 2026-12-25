@@ -17,6 +17,7 @@ import dev.mclauncher.mods.ContentType
 import dev.mclauncher.mods.CurseForge
 import dev.mclauncher.mods.updateMods
 import dev.mclauncher.runtime.RuntimeManager
+import dev.mclauncher.runtime.JavaRuntime
 import dev.mclauncher.runtime.pickRuntime
 import android.provider.OpenableColumns
 import java.util.zip.ZipInputStream
@@ -31,6 +32,8 @@ import dev.mclauncher.mods.CursePack
 import dev.mclauncher.download.Downloader
 import dev.mclauncher.download.Mirror
 import dev.mclauncher.launch.GameActivity
+import dev.mclauncher.launch.GameStart
+import dev.mclauncher.launch.MinecraftActivity
 import dev.mclauncher.launch.LaunchFiles
 import dev.mclauncher.launch.Logs
 import dev.mclauncher.mods.Installers
@@ -42,10 +45,14 @@ import dev.mclauncher.versions.GameFiles
 import dev.mclauncher.versions.Instance
 import dev.mclauncher.versions.InstanceStore
 import dev.mclauncher.versions.LaunchArguments
+import dev.mclauncher.versions.LaunchCommand
+import dev.mclauncher.versions.ResolvedVersion
+import dev.mclauncher.versions.isPlayable
 import dev.mclauncher.versions.RemoteVersion
 import dev.mclauncher.versions.Session
 import dev.mclauncher.versions.VersionRepository
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -211,10 +218,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Runs the installer in the :game process and waits for its exit code. */
     private suspend fun runInstaller(javaHome: File, jar: File, mainClass: String) {
         val app = getApplication<Application>()
-        val manager = app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        fun gamePid() = manager.runningAppProcesses.orEmpty()
-            .firstOrNull { it.processName == "${app.packageName}:game" }?.pid
-
         if (gamePid() != null) throw IOException("Java is already running. Wait for it to finish")
         val result = LaunchFiles(app).status
         result.delete()
@@ -254,8 +257,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun duplicate(instance: Instance, to: String) = task { instances.duplicate(instance.name, to) }
     fun save(instance: Instance) = task { instances.save(instance) }
 
-    /** Shows the exact command. The game itself cannot start until the rendering bridge exists. */
-    fun preview(instance: Instance) = task {
+    private class Prepared(
+        val account: Account,
+        val version: ResolvedVersion,
+        val command: LaunchCommand,
+        val runtime: JavaRuntime?,
+    )
+
+    /** Signs in again if needed and builds the launch command. */
+    private suspend fun prepare(instance: Instance, lwjglJar: File?): Prepared {
         var account = accounts.list().firstOrNull() ?: throw IOException("Add an account first")
         if (account.microsoft) {
             account = MicrosoftAuth(state.value.clientId).refresh(account)
@@ -266,27 +276,62 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
         val version = repository.resolve(instance.versionId)
         var command = LaunchArguments.build(version, files, instance, instances.gameDir(instance.name),
-            Session(account.name, account.uuid, account.accessToken, account.userType))
-        if (account.server.isNotEmpty()) {
-            val jar = ensureAuthlibInjector(downloader, File(getApplication<Application>().filesDir, "authlib.jar"))
-            command = command.copy(jvmArgs = listOf("-javaagent:${jar.path}=${account.server}") + command.jvmArgs)
-        }
+            Session(account.name, account.uuid, account.accessToken, account.userType), lwjglJar)
         // Point LWJGL at the Android builds packaged with the launcher.
         val nativeDir = getApplication<Application>().applicationInfo.nativeLibraryDir
-        command = command.copy(jvmArgs = listOf(
+        val extra = mutableListOf(
             "-Dorg.lwjgl.librarypath=$nativeDir",
             "-Dorg.lwjgl.glfw.libname=$nativeDir/libglfw.so",
+            "-Dorg.lwjgl.openal.libname=$nativeDir/libopenal.so",
             "-Dorg.lwjgl.system.allocator=system",
-        ) + command.jvmArgs)
+        )
         // Java 8 versions use desktop OpenGL 2.1, which GL4ES translates. Newer ones need more.
-        if (version.javaMajor <= 8) {
-            command = command.copy(jvmArgs = listOf("-Dorg.lwjgl.opengl.libname=$nativeDir/libgl4es.so") +
-                command.jvmArgs)
+        if (version.javaMajor <= 8) extra += "-Dorg.lwjgl.opengl.libname=$nativeDir/libgl4es.so"
+        if (account.server.isNotEmpty()) {
+            val jar = ensureAuthlibInjector(downloader, File(getApplication<Application>().filesDir, "authlib.jar"))
+            extra += "-javaagent:${jar.path}=${account.server}"
         }
-        val runtime = pickRuntime(runtimes.list(), version.javaMajor, instance.runtime)
-        val java = runtime?.let { "${it.name} (Java ${it.majorVersion})" } ?: "none installed, see the Java tab"
-        val text = "Needs Java ${version.javaMajor}. Runtime: $java\n\n" + command.redacted(account.accessToken)
+        command = command.copy(jvmArgs = extra + command.jvmArgs)
+        return Prepared(account, version, command, pickRuntime(runtimes.list(), version.javaMajor, instance.runtime))
+    }
+
+    /** Shows the exact command. */
+    fun preview(instance: Instance) = task {
+        val prepared = prepare(instance, null)
+        val java = prepared.runtime?.let { "${it.name} (Java ${it.majorVersion})" } ?: "none installed, see the Java tab"
+        val text = "Needs Java ${prepared.version.javaMajor}. Runtime: $java\n\n" +
+            prepared.command.redacted(prepared.account.accessToken)
         state.update { it.copy(preview = text) }
+    }
+
+    fun play(instance: Instance) = task("Game started") {
+        val app = getApplication<Application>()
+        if (!repository.resolve(instance.versionId).isPlayable) {
+            throw IOException("Only Minecraft 1.13 to 1.16.5 can be started so far")
+        }
+        if (gamePid() != null) throw IOException("Java is already running. Close it first")
+        val jar = File(app.filesDir, "lwjgl.jar")
+        try {
+            app.assets.open("lwjgl.jar").use { input -> jar.outputStream().use { input.copyTo(it) } }
+        } catch (e: FileNotFoundException) {
+            throw IOException("This build has no LWJGL files. See Build and install in the README")
+        }
+        val prepared = prepare(instance, jar)
+        val runtime = prepared.runtime
+            ?: throw IOException("Add a Java ${prepared.version.javaMajor} runtime in the Java tab first")
+        if (!files.clientJar(prepared.version.jarId).isFile) throw IOException("Game files are missing. Use Repair")
+        val (classpath, jvmArgs) = prepared.command.splitClasspath()
+        val start = GameStart(runtime.home, jvmArgs, classpath, prepared.command.mainClass,
+            prepared.command.gameArgs, instances.gameDir(instance.name))
+        val intent = MinecraftActivity.intent(app, start).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        withContext(Dispatchers.Main) { app.startActivity(intent) }
+    }
+
+    private fun gamePid(): Int? {
+        val app = getApplication<Application>()
+        val manager = app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        return manager.runningAppProcesses.orEmpty()
+            .firstOrNull { it.processName == "${app.packageName}:game" }?.pid
     }
 
     fun closePreview() = state.update { it.copy(preview = "") }

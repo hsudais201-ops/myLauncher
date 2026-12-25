@@ -4,3 +4,4 @@ build/
 local.properties
 *.apk
 app-ui/src/main/jniLibs/
+app-ui/src/main/assets/lwjgl.jar

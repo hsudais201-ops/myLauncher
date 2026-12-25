@@ -1,6 +1,7 @@
 # MC Launcher
 
-**It cannot start Minecraft yet.** The rendering bridge (Milestone 5) is missing.
+**Minecraft has never been started with it on a phone.** A first launch path for 1.13 to 1.16.5 is
+written and its parts are tested on desktop, but expect it to fail at first.
 
 ## Status
 | Feature | State |
@@ -18,17 +19,18 @@
 | Automatic Java selection with per-instance override | Compiles; not run |
 | Third-party login servers (authlib-injector) | Compiles; not run. Ely.by and LittleSkin addresses unverified |
 | Settings backup and restore | Compiles; not run |
-| Touch control layout editor (drag, size, opacity, sticky, import/export) | Compiles; layout format unit-tested. **Not connected to a game yet** |
+| Touch control layout editor (drag, size, opacity, sticky, import/export) | Compiles; layout format unit-tested |
 | File manager per instance, skin change | Compiles; not run |
 | Rendering bridge (M5): GLFW layer on EGL/OpenGL ES, up to Minecraft 26.2 | Desktop test passes; arm64 build in CI; **not run on a device** |
 | Rendering bridge (M5): LWJGL 3.3.3 natives (core, OpenGL, OpenGL ES, stb, tinyfd) | Desktop test passes with real LWJGL; arm64 build in CI; **not run on a device** |
 | Rendering bridge (M5): GL4ES for OpenGL 2.1 (Minecraft 1.13 to 1.16.5) | Desktop test passes through LWJGL; arm64 build in CI; **not run on a device** |
 | Rendering bridge (M5): OpenGL 3.2+ for Minecraft 1.17 and newer | **Not started** |
-| Rendering bridge (M5): swapping the game's own LWJGL jars for ones matching these natives | **Not started** |
-| Minecraft 1.12.2 and older (LWJGL 2), OpenAL (sound), FreeType | **Not started** |
+| Rendering bridge (M5): LWJGL jar swapped in for the game's own; OpenAL Soft for sound | Desktop tests pass; **not run on a device** |
+| Game screen for 1.13 to 1.16.5: Play button, touch controls from your layout, look, tap, hold | Compiles; gestures unit-tested; **not run on a device** |
+| On-screen keyboard in game, gamepad, gyroscope | **Not started** |
+| Minecraft 1.12.2 and older (LWJGL 2) | **Not started** |
 | Minecraft 26.3+ (uses SDL3 instead of GLFW) | **Not started** |
 | Physical keyboard and mouse into the GLFW layer | Compiles; used only by the graphics test |
-| Touch controls in game, gamepad, gyroscope (M6) | **Not started** |
 | Renderer selection (M7) | Not started |
 | CurseForge modpack import, skin heads, theme setting, Run a JAR file | Compiles; not run |
 | Forge and NeoForge install (runs the official installer), mod search for both | Compiles; unit tests; installer never run on a device |
@@ -90,6 +92,7 @@ The LWJGL libraries are built from source first (Linux, with `ANDROID_NDK_HOME` 
 
     bash tools/lwjgl/fetch.sh build/lwjgl
     bash tools/lwjgl/build.sh android build/lwjgl app-ui/src/main/jniLibs/arm64-v8a
+    bash tools/lwjgl/jar.sh build/lwjgl app-ui/src/main/assets/lwjgl.jar
     ./gradlew :app-ui:installDebug
 
 ## Test

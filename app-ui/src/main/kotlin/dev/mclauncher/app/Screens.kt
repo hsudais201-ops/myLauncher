@@ -43,6 +43,7 @@ fun InstancesScreen(state: LauncherState, vm: LauncherViewModel) {
                     Text(instance.name, style = MaterialTheme.typography.titleMedium)
                     Text("${instance.versionId}, ${instance.ramMb} MB")
                     Row {
+                        TextButton({ vm.play(instance) }) { Text("Play") }
                         TextButton({ vm.preview(instance) }) { Text("Command") }
                         TextButton({ vm.repair(instance) }) { Text("Repair") }
                         TextButton({ editing = instance }) { Text("Edit") }

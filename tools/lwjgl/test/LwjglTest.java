@@ -41,7 +41,8 @@ public class LwjglTest {
             check((pixel.get(0) & 255) == 255 && pixel.get(1) == 0, "rendering");
 
             byte[] file = "P5 1 1 255\n\u007f".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
-            ByteBuffer input = stack.malloc(file.length).put(file).flip();
+            ByteBuffer input = stack.malloc(file.length).put(file);
+            input.flip();
             IntBuffer width = stack.mallocInt(1), height = stack.mallocInt(1), channels = stack.mallocInt(1);
             ByteBuffer image = stbi_load_from_memory(input, width, height, channels, 0);
             check(image != null && width.get(0) == 1 && image.get(0) == 127, "stb image");

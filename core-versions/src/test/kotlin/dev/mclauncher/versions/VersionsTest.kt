@@ -54,6 +54,23 @@ class VersionsTest {
         assertFalse("secret-token" in command.redacted("secret-token"))
     }
 
+    @Test fun swapsTheGamesLwjglForOurs() {
+        fun lib(path: String) = """{"name":"a:b:1","downloads":{"artifact":{"path":"$path","url":"u","sha1":""}}}"""
+        write("old", """{"id":"old","mainClass":"m","minecraftArguments":"","libraries":[
+            ${lib("org/lwjgl/lwjgl/3.2.2/lwjgl-3.2.2.jar")},
+            ${lib("org/lwjgl/lwjgl-glfw/3.2.2/lwjgl-glfw-3.2.2.jar").replace("a:b:1", "a:c:1")},
+            ${lib("com/example/x/1/x-1.jar").replace("a:b:1", "a:d:1")}]}""")
+        val files = GameFiles(root)
+        val version = runBlocking { VersionRepository(files, Downloader()).resolve("old") }
+        assertTrue(version.isPlayable)
+
+        val command = LaunchArguments.build(version, files, Instance("x", "old"), File(root, "game"),
+            Session("Steve", "uuid", "t", "legacy"), File(root, "ours.jar"))
+        val (classpath, rest) = command.splitClasspath()
+        assertEquals(listOf("ours.jar", "x-1.jar", "old.jar"), classpath.split(':').map { File(it).name })
+        assertFalse("-cp" in rest || classpath in rest)
+    }
+
     @Test fun keepsInstallerGeneratedLibraries() {
         write("forge", """{"id":"forge","mainClass":"m","libraries":[{"name":"g:patched:1",
             "downloads":{"artifact":{"path":"g/patched/1/patched-1.jar","url":"","sha1":""}}}]}""")

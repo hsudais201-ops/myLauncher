@@ -25,3 +25,11 @@ if [ ! -d "$dir/gl4es" ]; then
   git -C "$dir/gl4es" -c advice.detachedHead=false checkout -q FETCH_HEAD
 fi
 [ "$(git -C "$dir/gl4es" rev-parse HEAD)" = "$gl4es_commit" ] || { echo "unexpected GL4ES commit"; exit 1; }
+# OpenAL Soft plays the game's sound. LGPL: built as its own shared library.
+openal_commit=dc7d7054a5b4f3bec1dc23a42fd616a0847af948
+if [ ! -d "$dir/openal-soft" ]; then
+  git init -q "$dir/openal-soft"
+  git -C "$dir/openal-soft" fetch -q --depth 1 https://github.com/kcat/openal-soft "$openal_commit"
+  git -C "$dir/openal-soft" -c advice.detachedHead=false checkout -q FETCH_HEAD
+fi
+[ "$(git -C "$dir/openal-soft" rev-parse HEAD)" = "$openal_commit" ] || { echo "unexpected OpenAL commit"; exit 1; }

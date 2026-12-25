@@ -5,7 +5,6 @@ import android.app.Activity
 import android.os.Bundle
 import android.os.Process
 import android.util.Log
-import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.SurfaceHolder
@@ -63,33 +62,10 @@ class GraphicsTestActivity : Activity(), SurfaceHolder.Callback {
         return true
     }
 
-    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
-        if (!event.isFromSource(InputDevice.SOURCE_MOUSE)) return super.onGenericMotionEvent(event)
-        when (event.actionMasked) {
-            MotionEvent.ACTION_HOVER_MOVE -> GameInput.cursorPos(event.x, event.y)
-            MotionEvent.ACTION_SCROLL -> GameInput.scroll(
-                event.getAxisValue(MotionEvent.AXIS_HSCROLL), event.getAxisValue(MotionEvent.AXIS_VSCROLL))
-            MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> {
-                val button = when (event.actionButton) {
-                    MotionEvent.BUTTON_SECONDARY -> 1
-                    MotionEvent.BUTTON_TERTIARY -> 2
-                    else -> return true // the primary button also arrives as a touch
-                }
-                GameInput.mouseButton(button, event.actionMasked == MotionEvent.ACTION_BUTTON_PRESS)
-            }
-        }
-        return true
-    }
+    override fun onGenericMotionEvent(event: MotionEvent) =
+        PhysicalInput.motion(event) || super.onGenericMotionEvent(event)
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // Some devices report a right click as Back as well.
-        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.isFromSource(InputDevice.SOURCE_MOUSE)) return true
-        val key = KeyMap.glfw(event.keyCode) ?: return super.dispatchKeyEvent(event)
-        val down = event.action == KeyEvent.ACTION_DOWN
-        GameInput.key(key, down)
-        if (down && !event.isCtrlPressed && event.unicodeChar >= 32) GameInput.text(event.unicodeChar)
-        return true
-    }
+    override fun dispatchKeyEvent(event: KeyEvent) = PhysicalInput.key(event) || super.dispatchKeyEvent(event)
 
     override fun onDestroy() {
         if (isFinishing) GameInput.requestClose()

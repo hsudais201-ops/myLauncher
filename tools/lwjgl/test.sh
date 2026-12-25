@@ -13,23 +13,26 @@ bash "$root/tools/lwjgl/build.sh" host "$src" "$work/natives"
 g++ -std=c++17 -fPIC -shared -I"$cpp/third_party" -I"$cpp" "$cpp/glfw/glfw.cpp" "$cpp/glfw/selftest.cpp" \
   -o "$work/natives/libglfw.so" -lEGL -ldl -pthread
 
-sources=()
-for module in core egl glfw opengl opengles stb; do
-  for kind in main generated; do
-    dir=$src/lwjgl3/modules/lwjgl/$module/src/$kind/java
-    [ -d "$dir" ] && sources+=($(find "$dir" -name '*.java' ! -name module-info.java ! -name package-info.java ! -name GLFWVulkan.java ! -name 'GLFWNative*.java'))
-  done
-done
+# The same jar the launcher ships, so the test covers it.
+bash "$root/tools/lwjgl/jar.sh" "$src" "$work/lwjgl.jar"
 rm -rf "$work/classes"
-javac -nowarn -Xlint:none -proc:none -d "$work/classes" "${sources[@]}" \
-  $(find "$root/tools/lwjgl/test" -name '*.java') 2>&1 | grep -v '^Note:' || true
+javac --release 8 -nowarn -Xlint:none -proc:none -cp "$work/lwjgl.jar" -d "$work/classes" \
+  "$root"/tools/lwjgl/test/*.java
+cp="$work/classes:$work/lwjgl.jar"
 
-MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless timeout 60 java -cp "$work/classes" \
+MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless timeout 60 java -cp "$cp" \
   -Dorg.lwjgl.librarypath="$work/natives" -Dorg.lwjgl.opengles.libname=libGLESv2.so.2 -Dorg.lwjgl.egl.libname=libEGL.so.1 \
   -Dorg.lwjgl.system.allocator=system LwjglTest
 
 # Desktop OpenGL calls, translated by GL4ES.
+# Mesa's shader cache is off: with a cached program, GL4ES's glLinkProgram succeeds but leaves a
+# stray GL_INVALID_OPERATION behind (drawing is still correct). Unknown for Android drivers.
+export MESA_SHADER_CACHE_DISABLE=true
 MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless LIBGL_ES=2 LIBGL_GL=21 LIBGL_NOBANNER=1 \
   MCL_GL_LIBRARY="$work/natives/libgl4es.so" \
-  timeout 60 java -cp "$work/classes" -Dorg.lwjgl.librarypath="$work/natives" \
+  timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
   -Dorg.lwjgl.opengl.libname="$work/natives/libgl4es.so" -Dorg.lwjgl.system.allocator=system GlTest
+
+# Sound, with OpenAL Soft's silent driver: there is no sound card here.
+ALSOFT_DRIVERS=null timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
+  -Dorg.lwjgl.openal.libname="$work/natives/libopenal.so" -Dorg.lwjgl.system.allocator=system AlTest

@@ -28,6 +28,7 @@ dependencies {
     testImplementation(libs.junit)
     probe(project(mapOf("path" to ":boot-probe", "configuration" to "runtimeElements")))
     implementation(project(":native-bridge"))
+    implementation(project(":input"))
 }
 val copyProbe = tasks.register<CopyProbe>("copyProbe") { jar.from(probe) }
 androidComponents.onVariants {

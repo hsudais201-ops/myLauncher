@@ -8,10 +8,23 @@ import org.json.JSONObject
 data class Session(val playerName: String, val uuid: String, val accessToken: String, val userType: String)
 
 data class LaunchCommand(val jvmArgs: List<String>, val mainClass: String, val gameArgs: List<String>) {
+    /** JNI cannot take "-cp", so the class path has to be handed over separately. */
+    fun splitClasspath(): Pair<String, List<String>> {
+        val at = jvmArgs.indexOfLast { it == "-cp" || it == "-classpath" }
+        require(at >= 0 && at + 1 < jvmArgs.size) { "The launch command has no class path" }
+        return jvmArgs[at + 1] to jvmArgs.filterIndexed { index, _ -> index != at && index != at + 1 }
+    }
+
     /** For display and logs: never shows the access token. */
     fun redacted(token: String): String =
         (jvmArgs + mainClass + gameArgs).joinToString("\n") { if (token.length > 1) it.replace(token, "***") else it }
 }
+
+private val lwjgl3 = Regex("^org/lwjgl/lwjgl(-[a-z0-9]+)?/3\\.")
+
+/** What the launcher can start today: Java 8 versions on LWJGL 3, which is 1.13 to 1.16.5. */
+val ResolvedVersion.isPlayable: Boolean
+    get() = javaMajor <= 8 && libraries.any { lwjgl3.containsMatchIn(it.path) }
 
 object LaunchArguments {
     fun build(
@@ -20,8 +33,13 @@ object LaunchArguments {
         instance: Instance,
         gameDir: File,
         session: Session,
+        lwjglJar: File? = null,
     ): LaunchCommand {
-        val classpath = (version.libraries.map { File(files.libraries, it.path) } + files.clientJar(version.jarId))
+        // [lwjglJar] matches the launcher's Android natives, so it replaces the game's LWJGL 3.
+        val libraries = version.libraries
+            .filterNot { lwjglJar != null && lwjgl3.containsMatchIn(it.path) }
+            .map { File(files.libraries, it.path) }
+        val classpath = (listOfNotNull(lwjglJar) + libraries + files.clientJar(version.jarId))
             .joinToString(":") { it.absolutePath }
         val indexId = version.json.optJSONObject("assetIndex")?.optString("id") ?: "legacy"
         val natives = File(files.versionDir(version.id), "natives").absolutePath

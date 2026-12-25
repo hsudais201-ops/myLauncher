@@ -118,6 +118,10 @@ Java_dev_mclauncher_bridge_NativeJvm_run(JNIEnv* env, jobject, jstring javaHome,
     gLogFile = fopen(toString(env, logPath).c_str(), "w");
     writeStatus("running");
     setenv("JAVA_HOME", config.javaHome.c_str(), 1);
+    // Minecraft and some mods use relative paths.
+    if (const char* gameDir = getenv("MCL_GAME_DIR")) {
+        if (chdir(gameDir) != 0) __android_log_write(ANDROID_LOG_WARN, kTag, "cannot enter the game folder");
+    }
     if (!startCapture()) {
         writeStatus("exit:-1");
         return mcl::kBootFailed;
