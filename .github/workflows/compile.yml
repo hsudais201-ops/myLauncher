@@ -1,7 +1,9 @@
-# Compiles the code to catch errors. Builds no APK and uploads nothing.
+# Compiles and tests the Android launcher and native libraries.
 name: Compile check
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 permissions:
@@ -9,7 +11,7 @@ permissions:
 jobs:
   compile:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -26,13 +28,13 @@ jobs:
         run: bash ./gradlew --no-daemon --continue testDebugUnitTest
       - name: Compile native code (arm64)
         run: bash ./gradlew --no-daemon :native-bridge:externalNativeBuildDebug
+      - name: Verify native bridge 16 KB ELF alignment
+        run: bash tools/check-16kb-elf.sh native-bridge/build/intermediates/cxx
       - name: Fetch LWJGL and libffi sources
         run: bash tools/lwjgl/fetch.sh "$RUNNER_TEMP/lwjgl"
       - name: Test LWJGL on the GLFW layer (desktop)
         run: bash tools/lwjgl/test.sh "$RUNNER_TEMP/lwjgl" "$RUNNER_TEMP/lwjgl-test"
       - name: Build LWJGL natives (arm64)
-        run: |
-          bash tools/lwjgl/build.sh android "$RUNNER_TEMP/lwjgl" "$RUNNER_TEMP/lwjgl-arm64"
-          for lib in "$RUNNER_TEMP"/lwjgl-arm64/*.so; do
-            readelf -h "$lib" | grep -q AArch64 || { echo "$lib is not arm64"; exit 1; }
-          done
+        run: bash tools/lwjgl/build.sh android "$RUNNER_TEMP/lwjgl" "$RUNNER_TEMP/lwjgl-arm64"
+      - name: Verify LWJGL and GL4ES 16 KB ELF alignment
+        run: bash tools/check-16kb-elf.sh "$RUNNER_TEMP/lwjgl-arm64"
