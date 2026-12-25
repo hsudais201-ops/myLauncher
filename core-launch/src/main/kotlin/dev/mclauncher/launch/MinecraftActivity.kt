@@ -23,6 +23,7 @@ import android.widget.TextView
 import dev.mclauncher.bridge.GameInput
 import dev.mclauncher.bridge.NativeJvm
 import dev.mclauncher.input.ControlButton
+import dev.mclauncher.input.Key
 import dev.mclauncher.input.LayoutStore
 import java.io.File
 import kotlin.concurrent.thread
@@ -63,10 +64,43 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         surface.setOnTouchListener { view, event -> touch(view, event) }
         root.addView(surface)
         addControls(root)
+        addKeyboard(root)
         setContentView(root)
-        @Suppress("DEPRECATION") // the replacement needs API 30
+        hideSystemBars()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars() // the keyboard can bring them back
+    }
+
+    @Suppress("DEPRECATION") // the replacement needs API 30
+    private fun hideSystemBars() {
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
             View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+    }
+
+    /** A button at the top that opens the on-screen keyboard, and the chat first if in the world. */
+    private fun addKeyboard(root: FrameLayout) {
+        val density = resources.displayMetrics.density
+        val keyboard = KeyboardView(this)
+        root.addView(keyboard, FrameLayout.LayoutParams(1, 1))
+        val button = TextView(this)
+        button.text = "Keyboard"
+        button.gravity = Gravity.CENTER
+        button.setTextColor(Color.WHITE)
+        button.alpha = 0.6f
+        button.setBackgroundColor(Color.DKGRAY)
+        button.setOnClickListener {
+            // A grabbed cursor means no menu is open. T opens the chat without typing a "t".
+            if (GameInput.cursorGrabbed()) {
+                GameInput.key(Key.T.code, true)
+                GameInput.key(Key.T.code, false)
+            }
+            keyboard.show()
+        }
+        root.addView(button, FrameLayout.LayoutParams(
+            (96 * density).roundToInt(), (36 * density).roundToInt(), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
     }
 
     private fun addControls(root: FrameLayout) {
