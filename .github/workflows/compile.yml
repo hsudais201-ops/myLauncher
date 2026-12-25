@@ -26,6 +26,8 @@ jobs:
         run: bash ./gradlew --no-daemon --continue testDebugUnitTest
       - name: Compile native code (arm64)
         run: bash ./gradlew --no-daemon :native-bridge:externalNativeBuildDebug
+      - name: Verify 16 KB ELF alignment
+        run: bash tools/check-elf-page-alignment.sh
       - name: Assemble debug APK
         run: bash ./gradlew --no-daemon :app-ui:assembleDebug
       - name: Upload debug APK
