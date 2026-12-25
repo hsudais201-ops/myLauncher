@@ -19,6 +19,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import dev.mclauncher.bridge.GameInput
 import dev.mclauncher.bridge.NativeJvm
@@ -53,6 +54,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
     }
     private var pointer = MotionEvent.INVALID_POINTER_ID
     private val gamepad by lazy { Gamepad(this) }
+    private val gyro by lazy { Gyro(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,7 +70,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         surface.setOnTouchListener { view, event -> touch(view, event) }
         root.addView(surface)
         addControls(root)
-        addKeyboard(root)
+        addTopBar(root)
         root.addView(gamepad.pointer)
         setContentView(root)
         hideSystemBars()
@@ -86,18 +88,28 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
     }
 
-    /** A button at the top that opens the on-screen keyboard, and the chat first if in the world. */
-    private fun addKeyboard(root: FrameLayout) {
+    /**
+     * Buttons at the top: the on-screen keyboard (opening the chat first if in the world) and, on
+     * phones with a gyroscope, gyroscope aiming.
+     */
+    private fun addTopBar(root: FrameLayout) {
         val density = resources.displayMetrics.density
         val keyboard = KeyboardView(this)
         root.addView(keyboard, FrameLayout.LayoutParams(1, 1))
-        val button = TextView(this)
-        button.text = "Keyboard"
-        button.gravity = Gravity.CENTER
-        button.setTextColor(Color.WHITE)
-        button.alpha = 0.6f
-        button.setBackgroundColor(Color.DKGRAY)
-        button.setOnClickListener {
+        val bar = LinearLayout(this)
+        fun add(title: String, onClick: (TextView) -> Unit) {
+            val button = TextView(this)
+            button.text = title
+            button.gravity = Gravity.CENTER
+            button.setTextColor(Color.WHITE)
+            button.alpha = 0.6f
+            button.setBackgroundColor(Color.DKGRAY)
+            button.setOnClickListener { onClick(button) }
+            val size = LinearLayout.LayoutParams((96 * density).roundToInt(), (36 * density).roundToInt())
+            size.marginStart = (4 * density).roundToInt()
+            bar.addView(button, size)
+        }
+        add("Keyboard") {
             // A grabbed cursor means no menu is open. T opens the chat without typing a "t".
             if (GameInput.cursorGrabbed()) {
                 GameInput.key(Key.T.code, true)
@@ -105,8 +117,22 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             }
             keyboard.show()
         }
-        root.addView(button, FrameLayout.LayoutParams(
-            (96 * density).roundToInt(), (36 * density).roundToInt(), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        if (gyro.available) add(gyro.label) { button ->
+            gyro.next()
+            button.text = gyro.label
+        }
+        root.addView(bar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        gyro.resume()
+    }
+
+    override fun onPause() {
+        gyro.pause()
+        super.onPause()
     }
 
     private fun addControls(root: FrameLayout) {
