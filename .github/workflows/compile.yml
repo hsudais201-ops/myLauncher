@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Test 16 KB ELF checker with mocked readelf output
+        run: bash -n tools/check-16kb-elf.sh tools/test-check-16kb-elf.sh && bash tools/test-check-16kb-elf.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
