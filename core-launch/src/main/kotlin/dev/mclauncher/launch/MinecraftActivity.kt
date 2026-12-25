@@ -43,12 +43,16 @@ class GameStart(
 class MinecraftActivity : Activity(), SurfaceHolder.Callback {
     private val gestures by lazy {
         TouchGestures(object : TouchGestures.Mouse {
-            override fun move(x: Float, y: Float) = GameInput.cursorPos(x, y)
+            override fun move(x: Float, y: Float) {
+                GameInput.cursorPos(x, y)
+                gamepad.touched(x, y)
+            }
             override fun look(dx: Float, dy: Float) = GameInput.cursorDelta(dx, dy)
             override fun button(button: Int, down: Boolean) = GameInput.mouseButton(button, down)
         }, ViewConfiguration.get(this).scaledTouchSlop.toFloat())
     }
     private var pointer = MotionEvent.INVALID_POINTER_ID
+    private val gamepad by lazy { Gamepad(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,6 +69,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         root.addView(surface)
         addControls(root)
         addKeyboard(root)
+        root.addView(gamepad.pointer)
         setContentView(root)
         hideSystemBars()
     }
@@ -72,6 +77,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideSystemBars() // the keyboard can bring them back
+        else gamepad.releaseAll() // releases are not delivered to a window without focus
     }
 
     @Suppress("DEPRECATION") // the replacement needs API 30
@@ -187,6 +193,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         GameInput.setSurface(holder.surface, width, height)
+        gamepad.resize(width, height)
         if (!started) {
             started = true
             startGame()
@@ -235,9 +242,10 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun onGenericMotionEvent(event: MotionEvent) =
-        PhysicalInput.motion(event) || super.onGenericMotionEvent(event)
+        gamepad.motion(event) || PhysicalInput.motion(event) || super.onGenericMotionEvent(event)
 
-    override fun dispatchKeyEvent(event: KeyEvent) = PhysicalInput.key(event) || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent) =
+        gamepad.key(event) || PhysicalInput.key(event) || super.dispatchKeyEvent(event)
 
     companion object {
         private const val EXTRA_JAVA_HOME = "javaHome"
