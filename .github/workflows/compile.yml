@@ -42,6 +42,13 @@ jobs:
         run: bash tools/check-16kb-elf.sh "$RUNNER_TEMP/lwjgl-arm64"
       - name: Assemble debug APK
         run: bash ./gradlew --no-daemon :app-ui:assembleDebug
+      - name: Verify packaged APK native libraries use 16 KB ELF alignment
+        run: |
+          apk="app-ui/build/outputs/apk/debug/app-ui-debug.apk"
+          test -f "$apk"
+          mkdir -p "$RUNNER_TEMP/apk-native"
+          unzip -q "$apk" 'lib/arm64-v8a/*.so' -d "$RUNNER_TEMP/apk-native"
+          bash tools/check-16kb-elf.sh "$RUNNER_TEMP/apk-native"
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
