@@ -18,4 +18,5 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.commons.compress)
     implementation(libs.xz)
+    testImplementation(libs.junit)
 }

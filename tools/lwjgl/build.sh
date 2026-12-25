@@ -82,3 +82,19 @@ fi
   >"$work/openal.log" 2>&1 || { tail -30 "$work/openal.log"; exit 1; }
 cp -L "$work/openal/libopenal.so" "$out/libopenal.so"
 echo "built libopenal.so"
+
+# unpack200 is a program, not a library. It is named lib*.so so that Android installs it where
+# apps are allowed to run it.
+jdk=$src/jdk8u/jdk/src
+pack=$jdk/share/native/com/sun/java/util/jar/pack
+if [ "$target" = android ]; then
+  cxx=$CC++
+  cxx_flags=(-static-libstdc++ -Wl,-z,max-page-size=16384)
+else
+  cxx=g++
+  cxx_flags=()
+fi
+"$cxx" -std=gnu++98 -O2 -w -fPIE -pie -DNO_JNI "${jni[@]}" -I"$pack" -I"$jdk/share/native/common" \
+  -I"$jdk/solaris/native/common" "$pack"/{bands,bytes,coding,main,unpack,utils,zip}.cpp \
+  "${cxx_flags[@]}" -lz -o "$out/libunpack200.so"
+echo "built libunpack200.so"

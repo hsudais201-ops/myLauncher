@@ -33,3 +33,15 @@ if [ ! -d "$dir/openal-soft" ]; then
   git -C "$dir/openal-soft" -c advice.detachedHead=false checkout -q FETCH_HEAD
 fi
 [ "$(git -C "$dir/openal-soft" rev-parse HEAD)" = "$openal_commit" ] || { echo "unexpected OpenAL commit"; exit 1; }
+# OpenJDK's unpack200 (GPL-2.0 with Classpath exception) expands the .pack files that Java 8
+# runtimes ship. Only the folders it needs are checked out.
+jdk_commit=943a5ea328fd2fc8eed0aed4ec9b1957d41f8144
+if [ ! -d "$dir/jdk8u" ]; then
+  git init -q "$dir/jdk8u"
+  git -C "$dir/jdk8u" remote add origin https://github.com/openjdk/jdk8u
+  git -C "$dir/jdk8u" sparse-checkout set jdk/src/share/native/com/sun/java/util/jar/pack \
+    jdk/src/share/native/common jdk/src/solaris/native/common
+  git -C "$dir/jdk8u" fetch -q --depth 1 --filter=blob:none origin "$jdk_commit"
+  git -C "$dir/jdk8u" -c advice.detachedHead=false checkout -q FETCH_HEAD
+fi
+[ "$(git -C "$dir/jdk8u" rev-parse HEAD)" = "$jdk_commit" ] || { echo "unexpected JDK commit"; exit 1; }

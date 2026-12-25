@@ -16,8 +16,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Install desktop EGL for the GLFW test
-        run: sudo apt-get update -q && sudo apt-get install -y -q libegl-dev libgles-dev libegl-mesa0
+      - name: Install desktop EGL for the GLFW test, and JDK 8 for the unpack200 test
+        run: sudo apt-get update -q && sudo apt-get install -y -q libegl-dev libgles-dev libegl-mesa0 openjdk-8-jdk-headless
       - name: Test native loader and GLFW layer on desktop
         run: bash tools/host-test/run.sh
       - name: Compile Kotlin and Java

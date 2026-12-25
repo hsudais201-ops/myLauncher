@@ -36,3 +36,16 @@ MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless LIBGL_ES=2 LIBGL_GL=21 LIBGL_NOB
 # Sound, with OpenAL Soft's silent driver: there is no sound card here.
 ALSOFT_DRIVERS=null timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
   -Dorg.lwjgl.openal.libname="$work/natives/libopenal.so" -Dorg.lwjgl.system.allocator=system AlTest
+
+# unpack200: pack a small program with a JDK 8, unpack it with ours and run it.
+jdk8=$(ls -d /usr/lib/jvm/java-8-openjdk* 2>/dev/null | head -1 || true)
+if [ -n "$jdk8" ]; then
+  rm -rf "$work/pack" && mkdir -p "$work/pack/classes"
+  "$jdk8/bin/javac" -d "$work/pack/classes" "$root/tools/lwjgl/pack/Packed.java"
+  "$jdk8/bin/jar" cf "$work/pack/in.jar" -C "$work/pack/classes" .
+  "$jdk8/bin/pack200" --no-gzip "$work/pack/in.pack" "$work/pack/in.jar"
+  "$work/natives/libunpack200.so" --log-file=- "$work/pack/in.pack" "$work/pack/out.jar"
+  timeout 60 "$jdk8/bin/java" -cp "$work/pack/out.jar" Packed
+else
+  echo "skipped the unpack200 test: no JDK 8 here"
+fi

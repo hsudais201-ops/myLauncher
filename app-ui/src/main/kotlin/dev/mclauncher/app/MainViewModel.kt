@@ -23,7 +23,10 @@ data class UiState(
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
-    private val manager = RuntimeManager(File(app.filesDir, "runtimes"), app.cacheDir)
+    private val manager = RuntimeManager(
+        File(app.filesDir, "runtimes"), app.cacheDir,
+        unpacker = File(app.applicationInfo.nativeLibraryDir, "libunpack200.so"),
+    )
     private val files = LaunchFiles(app)
     private val state = MutableStateFlow(UiState())
     val uiState = state.asStateFlow()

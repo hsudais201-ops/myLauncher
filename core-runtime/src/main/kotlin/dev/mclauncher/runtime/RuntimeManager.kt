@@ -26,8 +26,33 @@ fun pickRuntime(runtimes: List<JavaRuntime>, required: Int, chosen: String): Jav
         ?: runtimes.filter { if (required <= 8) it.majorVersion == 8 else it.majorVersion >= required }
             .minByOrNull { it.majorVersion }
 
+/**
+ * Replaces every `x.jar.pack` under [home] with `x.jar`, using the unpack200 program [unpacker].
+ * Java 8 runtimes ship some of their jars packed like this.
+ */
+internal fun unpackPacks(home: File, unpacker: File?, onStatus: (String) -> Unit) {
+    val packs = home.walk().filter { it.isFile && it.name.endsWith(".pack") }.toList()
+    if (packs.isEmpty()) return
+    if (unpacker == null || !unpacker.isFile) {
+        throw IOException("This runtime has packed jars and this build has no unpack200")
+    }
+    packs.forEachIndexed { index, pack ->
+        onStatus("Unpacking ${index + 1}/${packs.size}")
+        val jar = File(pack.path.removeSuffix(".pack"))
+        val process = ProcessBuilder(unpacker.path, "--log-file=-", pack.path, jar.path)
+            .redirectErrorStream(true)
+            .start()
+        // Read before waiting, so a full pipe cannot stall the program.
+        val output = process.inputStream.bufferedReader().use { it.readText() }
+        if (process.waitFor() != 0 || !jar.isFile) {
+            throw IOException("Cannot unpack ${pack.name}: ${output.trim().takeLast(200)}")
+        }
+        pack.delete()
+    }
+}
+
 /** Installs and lists Java runtimes under [root]. Runtimes must be Android (bionic) builds. */
-class RuntimeManager(private val root: File, private val cacheDir: File) {
+class RuntimeManager(private val root: File, private val cacheDir: File, private val unpacker: File? = null) {
 
     fun list(): List<JavaRuntime> = root.listFiles().orEmpty()
         .filter { it.isDirectory && !it.name.startsWith(".") }
@@ -101,9 +126,7 @@ class RuntimeManager(private val root: File, private val cacheDir: File) {
                 }
                 // Accept archives that wrap everything in one top-level folder.
                 val home = findHome(staging) ?: throw IOException("No 'release' file: not a Java runtime")
-                if (home.walk().any { it.name.endsWith(".pack") }) {
-                    throw IOException("This runtime uses pack200 files, which are not supported yet")
-                }
+                unpackPacks(home, unpacker, onStatus)
                 val info = inspect(home)
                 val target = File(root, name)
                 target.deleteRecursively()

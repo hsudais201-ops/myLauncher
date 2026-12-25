@@ -85,7 +85,7 @@ The code compiles in CI, but nothing has run on a phone yet.
 - A Java runtime **built for Android** (bionic) as `.tar.xz`. Desktop Linux JDKs will not work.
   One source of build scripts is PojavLauncherTeam/android-openjdk-build-multiarch (GitHub).
   Its page names no download location or license, so check both before relying on it.
-  Start with Java 17 or 21. Builds that contain `.pack` files (some Java 8 ones) are rejected for now.
+  Start with Java 17 or 21. Java 8 builds with `.pack` files are unpacked on import, which needs the `tools/lwjgl` build steps.
 
 ## Build and install
 The LWJGL libraries are built from source first (Linux, with `ANDROID_NDK_HOME` set):
