@@ -1,4 +1,4 @@
-# MC Launcher
+# Flame Launcher
 
 **It cannot start Minecraft yet.** The rendering bridge (Milestone 5) is missing.
 
@@ -96,7 +96,7 @@ The LWJGL libraries are built from source first (Linux, with `ANDROID_NDK_HOME` 
     adb logcat -c
     adb logcat -s MCJVM AndroidRuntime DEBUG libc
 
-1. Open MC Launcher. Set Name `jre-17`. Either enter URL + SHA-256 and press Download, or press
+1. Open Flame Launcher. Set Name `jre-17`. Either enter URL + SHA-256 and press Download, or press
    "Import files" and select the archive(s). If a build is split (universal + arm64), select both.
 2. A card "jre-17: Java 17 (aarch64)" appears.
 3. Press **Run probe**. Expected logcat (untested on device; versions and paths will differ):
