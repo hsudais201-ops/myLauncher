@@ -11,7 +11,7 @@ permissions:
 jobs:
   compile:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Test 16 KB ELF checker with mocked readelf output
@@ -40,3 +40,12 @@ jobs:
         run: bash tools/lwjgl/build.sh android "$RUNNER_TEMP/lwjgl" "$RUNNER_TEMP/lwjgl-arm64"
       - name: Verify LWJGL and GL4ES 16 KB ELF alignment
         run: bash tools/check-16kb-elf.sh "$RUNNER_TEMP/lwjgl-arm64"
+      - name: Assemble debug APK
+        run: bash ./gradlew --no-daemon :app-ui:assembleDebug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: flame-launcher-debug-apk
+          path: app-ui/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
