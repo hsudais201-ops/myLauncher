@@ -1,7 +1,9 @@
-# Compiles the code to catch errors. Builds no APK and uploads nothing.
+# Compiles and tests the Android launcher and native libraries.
 name: Compile check
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 permissions:
@@ -9,9 +11,11 @@ permissions:
 jobs:
   compile:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Test 16 KB ELF checker with mocked readelf output
+        run: bash -n tools/check-16kb-elf.sh tools/test-check-16kb-elf.sh && bash tools/test-check-16kb-elf.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -26,13 +30,37 @@ jobs:
         run: bash ./gradlew --no-daemon --continue testDebugUnitTest
       - name: Compile native code (arm64)
         run: bash ./gradlew --no-daemon :native-bridge:externalNativeBuildDebug
+      - name: Verify native bridge 16 KB ELF alignment
+        run: bash tools/check-16kb-elf.sh native-bridge/build/intermediates/cxx
       - name: Fetch LWJGL and libffi sources
         run: bash tools/lwjgl/fetch.sh "$RUNNER_TEMP/lwjgl"
       - name: Test LWJGL, OpenGL and sound on the GLFW layer (desktop)
         run: bash tools/lwjgl/test.sh "$RUNNER_TEMP/lwjgl" "$RUNNER_TEMP/lwjgl-test"
       - name: Build LWJGL natives (arm64)
+        run: bash tools/lwjgl/build.sh android "$RUNNER_TEMP/lwjgl" "$RUNNER_TEMP/lwjgl-arm64"
+      - name: Verify LWJGL and GL4ES 16 KB ELF alignment
+        run: bash tools/check-16kb-elf.sh "$RUNNER_TEMP/lwjgl-arm64"
+      - name: Assemble debug APK
+        run: bash ./gradlew --no-daemon :app-ui:assembleDebug
+      - name: Verify packaged APK native libraries use 16 KB ELF alignment
         run: |
-          bash tools/lwjgl/build.sh android "$RUNNER_TEMP/lwjgl" "$RUNNER_TEMP/lwjgl-arm64"
-          for lib in "$RUNNER_TEMP"/lwjgl-arm64/*.so; do
-            readelf -h "$lib" | grep -q AArch64 || { echo "$lib is not arm64"; exit 1; }
-          done
+          apk="app-ui/build/outputs/apk/debug/app-ui-debug.apk"
+          test -f "$apk"
+          mkdir -p "$RUNNER_TEMP/apk-native"
+          unzip -q "$apk" 'lib/arm64-v8a/*.so' -d "$RUNNER_TEMP/apk-native"
+          bash tools/check-16kb-elf.sh "$RUNNER_TEMP/apk-native"
+      - name: Verify APK ZIP alignment for 16 KB pages
+        run: |
+          apk="app-ui/build/outputs/apk/debug/app-ui-debug.apk"
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk_root"
+          zipalign="$(find "$sdk_root/build-tools" -type f -name zipalign -perm -u+x | sort -V | tail -n 1)"
+          test -n "$zipalign"
+          "$zipalign" -c -P 16 -v 4 "$apk"
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: flame-launcher-debug-apk
+          path: app-ui/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
