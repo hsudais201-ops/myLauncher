@@ -66,3 +66,11 @@ if [ ! -d "$dir/freetype" ]; then
   git -C "$dir/freetype" -c advice.detachedHead=false checkout -q FETCH_HEAD
 fi
 [ "$(git -C "$dir/freetype" rev-parse HEAD)" = "$ft_commit" ] || { echo "unexpected FreeType commit"; exit 1; }
+# lwjglx (MIT) provides the LWJGL 2 API of Minecraft 1.12.2 and older on top of LWJGL 3.
+lwjglx_commit=2f93aa6dca7efa461c19a8eee1a9ea33b34c9f37
+if [ ! -d "$dir/lwjglx" ]; then
+  git init -q "$dir/lwjglx"
+  git -C "$dir/lwjglx" fetch -q --depth 1 https://github.com/WMCL-Development/lwjglx "$lwjglx_commit"
+  git -C "$dir/lwjglx" -c advice.detachedHead=false checkout -q FETCH_HEAD
+fi
+[ "$(git -C "$dir/lwjglx" rev-parse HEAD)" = "$lwjglx_commit" ] || { echo "unexpected lwjglx commit"; exit 1; }
