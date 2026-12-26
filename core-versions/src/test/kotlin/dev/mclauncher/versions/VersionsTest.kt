@@ -149,4 +149,16 @@ class VersionsTest {
         assertEquals(listOf("One", "Three"), store.list().map { it.name })
         assertEquals("jre-21", store.list()[1].runtime)
     }
+
+    @Test fun renamingKeepsTheOtherEdits() {
+        val root = java.nio.file.Files.createTempDirectory("instances").toFile()
+        try {
+            val store = InstanceStore(root)
+            store.create(Instance("Old", "1.20.1"))
+            store.update("Old", Instance("New", "1.20.1", ramMb = 2048, renderer = Renderer.MOBILEGLUES))
+            assertEquals(listOf(Instance("New", "1.20.1", ramMb = 2048, renderer = Renderer.MOBILEGLUES)), store.list())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

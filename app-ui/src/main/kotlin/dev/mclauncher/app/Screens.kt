@@ -117,11 +117,10 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
         },
         confirmButton = {
             TextButton({
-                // Rename and save are separate tasks, so only one of them runs per tap.
-                if (name != instance.name) vm.rename(instance, name)
-                else vm.save(instance.copy(ramMb = ram.toInt(), jvmArgs = jvmArgs, runtime = runtime, renderer = renderer))
+                vm.update(instance, instance.copy(name = name, ramMb = ram.toInt(), jvmArgs = jvmArgs,
+                    runtime = runtime, renderer = renderer))
                 close()
-            }) { Text(stringResource(if (name != instance.name) R.string.rename else R.string.save)) }
+            }) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
     )

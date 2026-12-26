@@ -51,6 +51,12 @@ class InstanceStore(private val root: File) {
         File(dir(instance.name), "instance.json").writeText(json.toString())
     }
 
+    /** Saves edited settings, renaming first if [edited] has a new name. */
+    fun update(from: String, edited: Instance) {
+        if (edited.name != from) rename(from, edited.name)
+        save(edited)
+    }
+
     fun delete(name: String) {
         dir(name).deleteRecursively()
     }

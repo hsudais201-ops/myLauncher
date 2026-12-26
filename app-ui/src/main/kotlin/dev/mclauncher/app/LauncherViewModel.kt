@@ -280,9 +280,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun repair(instance: Instance) = task { repository.install(instance.versionId, ::status) }
     fun delete(instance: Instance) = task { instances.delete(instance.name) }
-    fun rename(instance: Instance, to: String) = task { instances.rename(instance.name, to) }
     fun duplicate(instance: Instance, to: String) = task { instances.duplicate(instance.name, to) }
-    fun save(instance: Instance) = task { instances.save(instance) }
+    fun update(instance: Instance, edited: Instance) = task { instances.update(instance.name, edited) }
 
     private class Prepared(
         val account: Account,
