@@ -45,3 +45,16 @@ if [ ! -d "$dir/jdk8u" ]; then
   git -C "$dir/jdk8u" -c advice.detachedHead=false checkout -q FETCH_HEAD
 fi
 [ "$(git -C "$dir/jdk8u" rev-parse HEAD)" = "$jdk_commit" ] || { echo "unexpected JDK commit"; exit 1; }
+# MobileGlues (LGPL-2.1) translates desktop OpenGL 3.2 and newer to OpenGL ES 3, for Minecraft
+# 1.17+. Built as its own shared library. Only the submodules the build needs are fetched; their
+# commits are fixed by the MobileGlues commit.
+mg_commit=e341beb88fea57e9e4153d36efa0ba1333f77dc0
+if [ ! -d "$dir/mobileglues" ]; then
+  git init -q "$dir/mobileglues"
+  git -C "$dir/mobileglues" remote add origin https://github.com/MobileGL-Dev/MobileGlues
+  git -C "$dir/mobileglues" fetch -q --depth 1 origin "$mg_commit"
+  git -C "$dir/mobileglues" -c advice.detachedHead=false checkout -q FETCH_HEAD
+fi
+[ "$(git -C "$dir/mobileglues" rev-parse HEAD)" = "$mg_commit" ] || { echo "unexpected MobileGlues commit"; exit 1; }
+git -C "$dir/mobileglues" submodule update -q --init --depth 1 MobileGlues-cpp/3rdparty/glslang \
+  MobileGlues-cpp/3rdparty/SPIRV-Cross MobileGlues-cpp/3rdparty/xxhash MobileGlues-cpp/include/ska

@@ -22,9 +22,23 @@ data class LaunchCommand(val jvmArgs: List<String>, val mainClass: String, val g
 
 private val lwjgl3 = Regex("^org/lwjgl/lwjgl(-[a-z0-9]+)?/3\\.")
 
-/** What the launcher can start today: Java 8 versions on LWJGL 3, which is 1.13 to 1.16.5. */
+// LWJGL modules the launcher has no Android build of.
+private val missingModules = Regex("^org/lwjgl/lwjgl-(freetype|sdl|shaderc|spvc|vma|vulkan)/")
+
+/**
+ * What the launcher can start today: versions on LWJGL 3 (1.13 and newer) that need no more than
+ * Java 21 and only the LWJGL modules it builds.
+ */
 val ResolvedVersion.isPlayable: Boolean
-    get() = javaMajor <= 8 && libraries.any { lwjgl3.containsMatchIn(it.path) }
+    get() = javaMajor <= 21 && libraries.any { lwjgl3.containsMatchIn(it.path) } &&
+        libraries.none { missingModules.containsMatchIn(it.path) }
+
+/**
+ * The library that gives the game desktop OpenGL. Java 8 versions use OpenGL 2.1 and older, which
+ * GL4ES translates. Newer ones need OpenGL 3.2, which MobileGlues translates.
+ */
+val ResolvedVersion.glLibrary: String
+    get() = if (javaMajor <= 8) "libgl4es.so" else "libmobileglues.so"
 
 object LaunchArguments {
     fun build(

@@ -71,6 +71,25 @@ class VersionsTest {
         assertFalse("-cp" in rest || classpath in rest)
     }
 
+    @Test fun picksTheRendererAndRefusesWhatItCannotRun() {
+        fun version(id: String, java: Int, vararg modules: String) = runBlocking {
+            val libraries = modules.mapIndexed { i, module ->
+                """{"name":"a:l$i:1","downloads":{"artifact":
+                    {"path":"org/lwjgl/$module/3.3.1/$module-3.3.1.jar","url":"u","sha1":""}}}"""
+            }.joinToString()
+            write(id, """{"id":"$id","mainClass":"m","javaVersion":{"majorVersion":$java},
+                "libraries":[$libraries]}""")
+            VersionRepository(GameFiles(root), Downloader()).resolve(id)
+        }
+        val old = version("v8", 8, "lwjgl")
+        val newer = version("v17", 17, "lwjgl", "lwjgl-stb")
+        assertTrue(old.isPlayable && newer.isPlayable)
+        assertEquals("libgl4es.so", old.glLibrary)
+        assertEquals("libmobileglues.so", newer.glLibrary)
+        assertFalse(version("freetype", 21, "lwjgl", "lwjgl-freetype").isPlayable)
+        assertFalse(version("java25", 25, "lwjgl").isPlayable)
+    }
+
     @Test fun keepsInstallerGeneratedLibraries() {
         write("forge", """{"id":"forge","mainClass":"m","libraries":[{"name":"g:patched:1",
             "downloads":{"artifact":{"path":"g/patched/1/patched-1.jar","url":"","sha1":""}}}]}""")

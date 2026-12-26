@@ -98,3 +98,16 @@ fi
   -I"$jdk/solaris/native/common" "$pack"/{bands,bytes,coding,main,unpack,utils,zip}.cpp \
   "${cxx_flags[@]}" -lz -o "$out/libunpack200.so"
 echo "built libunpack200.so"
+
+# MobileGlues: the libGL for Minecraft 1.17 and newer.
+mg_args=(-DCMAKE_BUILD_TYPE=Release)
+if [ "$target" = android ]; then
+  mg_args+=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static
+    -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384)
+fi
+{ cmake -S "$src/mobileglues/MobileGlues-cpp" -B "$work/mobileglues" "${mg_args[@]}" &&
+  cmake --build "$work/mobileglues" -j"$(nproc)" --target mobileglues; } \
+  >"$work/mobileglues.log" 2>&1 || { grep -m20 -i error "$work/mobileglues.log"; tail -15 "$work/mobileglues.log"; exit 1; }
+cp "$work/mobileglues/libmobileglues.so" "$out/libmobileglues.so"
+echo "built libmobileglues.so"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Desktop end-to-end test: LWJGL (Java and natives built here) on top of the launcher's GLFW layer.
 # usage: test.sh <source dir from fetch.sh> <work dir>
-# Needs a JDK, g++, libegl-dev and libegl-mesa0.
+# Needs a JDK, g++, libegl-dev, libgles-dev, libegl-mesa0 and libvulkan-dev.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 src=$(cd "${1:?source dir}" && pwd)
@@ -32,6 +32,15 @@ MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless LIBGL_ES=2 LIBGL_GL=21 LIBGL_NOB
   MCL_GL_LIBRARY="$work/natives/libgl4es.so" \
   timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
   -Dorg.lwjgl.opengl.libname="$work/natives/libgl4es.so" -Dorg.lwjgl.system.allocator=system GlTest
+
+# OpenGL 3.2, translated by MobileGlues.
+# It looks for the GLES library under the name Android uses, which desktop Mesa does not have.
+mkdir -p "$work/mg"
+gles=$(ldconfig -p | awk '/libGLESv2\.so\.2 /{print $NF; exit}')
+ln -sf "$gles" "$work/mg/libGLESv3.so"
+LD_LIBRARY_PATH="$work/mg" MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless MG_DIR_PATH="$work/mg" MCL_GL_LIBRARY="$work/natives/libmobileglues.so" \
+  timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
+  -Dorg.lwjgl.opengl.libname="$work/natives/libmobileglues.so" -Dorg.lwjgl.system.allocator=system Gl32Test
 
 # Sound, with OpenAL Soft's silent driver: there is no sound card here.
 ALSOFT_DRIVERS=null timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \

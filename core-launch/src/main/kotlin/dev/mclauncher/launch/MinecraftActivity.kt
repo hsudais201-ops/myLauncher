@@ -38,6 +38,8 @@ class GameStart(
     val mainClass: String,
     val gameArgs: List<String>,
     val gameDir: File,
+    /** File name of the desktop OpenGL library to use, among the app's native libraries. */
+    val glLibrary: String,
 )
 
 /** The game screen: the surface Minecraft draws on, with the touch controls on top. */
@@ -237,8 +239,11 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         val gameArgs = intent.getStringArrayExtra(EXTRA_GAME_ARGS) ?: return finish()
         val files = LaunchFiles(this)
 
-        // Read by our native code and by GL4ES. See glfwInit for why the library is named here.
-        Os.setenv("MCL_GL_LIBRARY", "${applicationInfo.nativeLibraryDir}/libgl4es.so", true)
+        val glLibrary = intent.getStringExtra(EXTRA_GL_LIBRARY) ?: return finish()
+
+        // Read by our native code, GL4ES and MobileGlues. See glfwInit for why the library is named here.
+        Os.setenv("MCL_GL_LIBRARY", "${applicationInfo.nativeLibraryDir}/$glLibrary", true)
+        Os.setenv("MG_DIR_PATH", "${filesDir.absolutePath}/mobileglues", true)
         Os.setenv("LIBGL_ES", "2", true)
         Os.setenv("LIBGL_GL", "21", true)
         Os.setenv("MCL_GAME_DIR", gameDir.absolutePath, true)
@@ -280,6 +285,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         private const val EXTRA_CLASSPATH = "classpath"
         private const val EXTRA_MAIN_CLASS = "mainClass"
         private const val EXTRA_GAME_ARGS = "gameArgs"
+        private const val EXTRA_GL_LIBRARY = "glLibrary"
         private var started = false
 
         fun intent(context: Context, start: GameStart): Intent = Intent(context, MinecraftActivity::class.java)
@@ -289,5 +295,6 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             .putExtra(EXTRA_CLASSPATH, start.classpath)
             .putExtra(EXTRA_MAIN_CLASS, start.mainClass)
             .putExtra(EXTRA_GAME_ARGS, start.gameArgs.toTypedArray())
+            .putExtra(EXTRA_GL_LIBRARY, start.glLibrary)
     }
 }

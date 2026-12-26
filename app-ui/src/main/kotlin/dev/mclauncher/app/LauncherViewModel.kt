@@ -47,6 +47,7 @@ import dev.mclauncher.versions.InstanceStore
 import dev.mclauncher.versions.LaunchArguments
 import dev.mclauncher.versions.LaunchCommand
 import dev.mclauncher.versions.ResolvedVersion
+import dev.mclauncher.versions.glLibrary
 import dev.mclauncher.versions.isPlayable
 import dev.mclauncher.versions.RemoteVersion
 import dev.mclauncher.versions.Session
@@ -285,8 +286,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             "-Dorg.lwjgl.openal.libname=$nativeDir/libopenal.so",
             "-Dorg.lwjgl.system.allocator=system",
         )
-        // Java 8 versions use desktop OpenGL 2.1, which GL4ES translates. Newer ones need more.
-        if (version.javaMajor <= 8) extra += "-Dorg.lwjgl.opengl.libname=$nativeDir/libgl4es.so"
+        extra += "-Dorg.lwjgl.opengl.libname=$nativeDir/${version.glLibrary}"
         if (account.server.isNotEmpty()) {
             val jar = ensureAuthlibInjector(downloader, File(getApplication<Application>().filesDir, "authlib.jar"))
             extra += "-javaagent:${jar.path}=${account.server}"
@@ -307,7 +307,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun play(instance: Instance) = task("Game started") {
         val app = getApplication<Application>()
         if (!repository.resolve(instance.versionId).isPlayable) {
-            throw IOException("Only Minecraft 1.13 to 1.16.5 can be started so far")
+            throw IOException("This Minecraft version cannot be started yet. See the status table in the README")
         }
         if (gamePid() != null) throw IOException("Java is already running. Close it first")
         val jar = File(app.filesDir, "lwjgl.jar")
@@ -322,7 +322,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (!files.clientJar(prepared.version.jarId).isFile) throw IOException("Game files are missing. Use Repair")
         val (classpath, jvmArgs) = prepared.command.splitClasspath()
         val start = GameStart(runtime.home, jvmArgs, classpath, prepared.command.mainClass,
-            prepared.command.gameArgs, instances.gameDir(instance.name))
+            prepared.command.gameArgs, instances.gameDir(instance.name), prepared.version.glLibrary)
         val intent = MinecraftActivity.intent(app, start).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         withContext(Dispatchers.Main) { app.startActivity(intent) }
     }
