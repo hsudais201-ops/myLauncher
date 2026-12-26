@@ -1,5 +1,6 @@
 package dev.mclauncher.app
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.horizontalScroll
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -40,18 +41,18 @@ fun InstancesScreen(state: LauncherState, vm: LauncherViewModel, openTab: (Int) 
     var browsing by remember { mutableStateOf<Instance?>(null) }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = pad) {
         item { SetupGuide(state, openTab) }
-        if (state.instances.isEmpty()) item { Text("No instances yet. Create one in the Install tab.") }
+        if (state.instances.isEmpty()) item { Text(stringResource(R.string.no_instances)) }
         items(state.instances, key = { it.name }) { instance ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text(instance.name, style = MaterialTheme.typography.titleMedium)
                     Text("${instance.versionId}, ${instance.ramMb} MB")
                     Row {
-                        TextButton({ vm.play(instance) }) { Text("Play") }
-                        TextButton({ vm.preview(instance) }) { Text("Command") }
-                        TextButton({ vm.repair(instance) }) { Text("Repair") }
-                        TextButton({ editing = instance }) { Text("Edit") }
-                        TextButton({ browsing = instance }) { Text("Files") }
+                        TextButton({ vm.play(instance) }) { Text(stringResource(R.string.play)) }
+                        TextButton({ vm.preview(instance) }) { Text(stringResource(R.string.command)) }
+                        TextButton({ vm.repair(instance) }) { Text(stringResource(R.string.repair)) }
+                        TextButton({ editing = instance }) { Text(stringResource(R.string.edit)) }
+                        TextButton({ browsing = instance }) { Text(stringResource(R.string.files)) }
                     }
                 }
             }
@@ -62,8 +63,8 @@ fun InstancesScreen(state: LauncherState, vm: LauncherViewModel, openTab: (Int) 
     if (state.preview.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = vm::closePreview,
-            confirmButton = { TextButton(vm::closePreview) { Text("Close") } },
-            title = { Text("Launch command") },
+            confirmButton = { TextButton(vm::closePreview) { Text(stringResource(R.string.close)) } },
+            title = { Text(stringResource(R.string.launch_command)) },
             text = { Text(state.preview, Modifier.verticalScroll(rememberScrollState())) },
         )
     }
@@ -248,38 +249,38 @@ fun AccountsScreen(state: LauncherState, vm: LauncherViewModel) {
                         SkinHead(account, vm)
                         Text(account.name, style = MaterialTheme.typography.titleMedium)
                     }
-                    Text((if (account.microsoft) "Microsoft" else account.server.ifEmpty { "Offline" }) + if (index == 0) " (selected)" else "")
+                    Text((if (account.microsoft) "Microsoft" else account.server.ifEmpty { stringResource(R.string.offline) }) + if (index == 0) " (${stringResource(R.string.selected)})" else "")
                     Row {
-                        TextButton({ vm.selectAccount(account) }) { Text("Select") }
-                        TextButton({ vm.removeAccount(account) }) { Text("Remove") }
+                        TextButton({ vm.selectAccount(account) }) { Text(stringResource(R.string.select)) }
+                        TextButton({ vm.removeAccount(account) }) { Text(stringResource(R.string.remove)) }
                     }
                     if (account.microsoft || account.server.isNotEmpty()) SkinButtons(account, state, vm)
                 }
             }
         }
-        OutlinedTextField(state.clientId, vm::setClientId, label = { Text("Azure client ID") },
+        OutlinedTextField(state.clientId, vm::setClientId, label = { Text(stringResource(R.string.client_id)) },
             modifier = Modifier.fillMaxWidth())
-        Button(vm::signIn, enabled = !state.busy) { Text("Sign in with Microsoft") }
+        Button(vm::signIn, enabled = !state.busy) { Text(stringResource(R.string.sign_in_microsoft)) }
         HorizontalDivider()
-        OutlinedTextField(offlineName, { offlineName = it }, label = { Text("Offline player name") },
+        OutlinedTextField(offlineName, { offlineName = it }, label = { Text(stringResource(R.string.offline_name)) },
             modifier = Modifier.fillMaxWidth())
-        Text("Offline works in single-player and on servers with online-mode=false only.")
-        OutlinedButton({ vm.addOffline(offlineName) }) { Text("Add offline account") }
+        Text(stringResource(R.string.offline_limits))
+        OutlinedButton({ vm.addOffline(offlineName) }) { Text(stringResource(R.string.add_offline)) }
         HorizontalDivider()
-        Text("Third-party login server")
+        Text(stringResource(R.string.third_party))
         Row(horizontalArrangement = pad) {
             AssistChip({ server = "https://authserver.ely.by/api/authlib-injector" }, { Text("Ely.by") })
             AssistChip({ server = "https://littleskin.cn/api/yggdrasil" }, { Text("LittleSkin") })
         }
-        OutlinedTextField(server, { server = it }, label = { Text("Server API address") },
+        OutlinedTextField(server, { server = it }, label = { Text(stringResource(R.string.server_address)) },
             modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(user, { user = it }, label = { Text("Email or username") },
+        OutlinedTextField(user, { user = it }, label = { Text(stringResource(R.string.email_or_name)) },
             modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(password, { password = it }, label = { Text("Password") },
+        OutlinedTextField(password, { password = it }, label = { Text(stringResource(R.string.password)) },
             visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-        Text("Your password is sent to the server above. Only use servers you trust.")
+        Text(stringResource(R.string.password_warning))
         OutlinedButton({ vm.signInServer(server, user, password); password = "" },
-            enabled = !state.busy && server.isNotBlank()) { Text("Sign in to server") }
+            enabled = !state.busy && server.isNotBlank()) { Text(stringResource(R.string.sign_in_server)) }
     }
 }
 
@@ -290,8 +291,8 @@ private fun SkinButtons(account: Account, state: LauncherState, vm: LauncherView
         if (it != null) vm.changeSkin(account, it, slim)
     }
     Row(horizontalArrangement = pad) {
-        FilterChip(slim, { slim = !slim }, { Text("Slim arms") })
-        TextButton({ picker.launch(arrayOf("image/png")) }, enabled = !state.busy) { Text("Change skin") }
+        FilterChip(slim, { slim = !slim }, { Text(stringResource(R.string.slim_arms)) })
+        TextButton({ picker.launch(arrayOf("image/png")) }, enabled = !state.busy) { Text(stringResource(R.string.change_skin)) }
     }
 }
 
@@ -334,31 +335,37 @@ fun SettingsBar(state: LauncherState, vm: LauncherViewModel) {
         if (it != null) vm.restore(it)
     }
     var controls by remember { mutableStateOf(false) }
-    TextButton({ controls = true }, Modifier.padding(horizontal = 16.dp)) { Text("Edit touch controls") }
+    TextButton({ controls = true }, Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.edit_controls)) }
     if (controls) ControlsEditor(vm) { controls = false }
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = pad) {
         listOf("system", "light", "dark").forEach {
-            FilterChip(state.theme == it, { vm.setTheme(it) }, { Text(it) })
+            FilterChip(state.theme == it, { vm.setTheme(it) }, {
+                Text(when (it) {
+                    "light" -> stringResource(R.string.theme_light)
+                    "dark" -> stringResource(R.string.theme_dark)
+                    else -> stringResource(R.string.theme_system)
+                })
+            })
         }
     }
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = pad) {
         FilterChip(state.mirror == Mirror.BMCLAPI,
             { vm.setMirror(if (state.mirror == Mirror.BMCLAPI) Mirror.OFFICIAL else Mirror.BMCLAPI) },
-            { Text("BMCLAPI mirror") })
-        TextButton({ export.launch("mclauncher-logs.zip") }) { Text("Export logs") }
+            { Text(stringResource(R.string.mirror)) })
+        TextButton({ export.launch("mclauncher-logs.zip") }) { Text(stringResource(R.string.export_logs)) }
     }
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = pad) {
-        TextButton({ backup.launch("mclauncher-backup.zip") }) { Text("Back up settings") }
-        TextButton({ restore.launch(arrayOf("*/*")) }) { Text("Restore") }
+        TextButton({ backup.launch("mclauncher-backup.zip") }) { Text(stringResource(R.string.back_up)) }
+        TextButton({ restore.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.restore)) }
     }
     val links = LocalUriHandler.current
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = pad) {
-        TextButton(vm::checkForUpdates, enabled = !state.busy) { Text("Check for updates") }
+        TextButton(vm::checkForUpdates, enabled = !state.busy) { Text(stringResource(R.string.check_updates)) }
         if (state.newRelease.isNotEmpty()) {
-            TextButton({ links.openUri(RELEASES_PAGE + state.newRelease) }) { Text("Open download page") }
+            TextButton({ links.openUri(RELEASES_PAGE + state.newRelease) }) { Text(stringResource(R.string.open_download)) }
         }
     }
-    OutlinedTextField(state.curseKey, vm::setCurseKey, label = { Text("CurseForge API key") },
+    OutlinedTextField(state.curseKey, vm::setCurseKey, label = { Text(stringResource(R.string.curse_key)) },
         visualTransformation = PasswordVisualTransformation(),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
 }

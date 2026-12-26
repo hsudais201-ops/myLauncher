@@ -1,5 +1,6 @@
 package dev.mclauncher.app
 
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -56,7 +57,7 @@ private fun LauncherTheme(theme: String, content: @Composable () -> Unit) {
 private fun App(vm: LauncherViewModel) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(0) }
-    val tabs = listOf("Play", "Install", "Mods", "Accounts", "Settings")
+    val tabs = listOf(R.string.play, R.string.tab_install, R.string.tab_mods, R.string.tab_accounts, R.string.tab_settings).map { stringResource(it) }
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -69,7 +70,7 @@ private fun App(vm: LauncherViewModel) {
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (state.busy) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                TextButton(vm::cancel) { Text("Cancel") }
+                TextButton(vm::cancel) { Text(stringResource(R.string.cancel)) }
             }
             if (state.message.isNotEmpty()) Text(state.message, Modifier.padding(horizontal = 16.dp))
             when (tab) {

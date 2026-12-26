@@ -39,7 +39,8 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | OptiFine | Not started |
 | 3D skin preview (tap the face on the Accounts tab) | Compiles; model unit-tested; not run on a device |
 | Update check (a button in Settings; releases must be tagged `mclauncher-vX.Y.Z`, none exist yet) | Compiles; version comparison unit-tested |
-| Translations, multiplayer | Not started |
+| Urdu translation (main screens only; messages, dialogs and the Java tools are still English) | Compiles; needs a check by a native speaker |
+| Other translations, multiplayer | Not started |
 
 ## Test the new features (after it compiles)
 1. Install tab: Load versions, then tap a release. Expect progress counts, then "Done".
