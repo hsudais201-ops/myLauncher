@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify every Android shared library has 16 KB LOAD and GNU_RELRO alignment.
+# Verify Android shared libraries have 16 KB LOAD alignment and safe GNU_RELRO placement.
 # usage: check-16kb-elf.sh <directory> [directory ...]
 set -euo pipefail
 
@@ -47,8 +47,28 @@ for library in "${libraries[@]}"; do
   }
   relro_end=$((relro_address + relro_size))
   if (( relro_end % 16384 != 0 )); then
-    printf 'GNU_RELRO end 0x%x is not 16 KB aligned: %s\n' "$relro_end" "$library" >&2
-    exit 1
+    # Android's 16 KB guidance permits an unaligned RELRO end only when RELRO
+    # consumes the rest of its containing writable LOAD segment. Otherwise
+    # writable data could share the page that the linker makes read-only.
+    writable_loads="$(awk '$1 == "LOAD" && ($7 ~ /W/ || $8 ~ /W/) { print $3, $6 }' <<< "$program_headers")"
+    relro_reaches_writable_end=false
+    while read -r load_address load_size; do
+      [[ -n "${load_address:-}" && -n "${load_size:-}" ]] || continue
+      [[ "$load_address" =~ ^0x[0-9a-fA-F]+$ && "$load_size" =~ ^0x[0-9a-fA-F]+$ ]] || {
+        echo "Invalid writable LOAD address/size in $library: $load_address $load_size" >&2
+        exit 1
+      }
+      load_start=$((load_address))
+      load_end=$((load_start + load_size))
+      if (( relro_address >= load_start && relro_end == load_end )); then
+        relro_reaches_writable_end=true
+        break
+      fi
+    done <<< "$writable_loads"
+    if [[ "$relro_reaches_writable_end" != true ]]; then
+      printf 'GNU_RELRO end 0x%x is not 16 KB aligned and does not end its writable LOAD segment: %s\n' "$relro_end" "$library" >&2
+      exit 1
+    fi
   fi
   echo "16 KB LOAD and GNU_RELRO alignment: $library"
 done
