@@ -294,13 +294,16 @@ private fun SkinButtons(account: Account, state: LauncherState, vm: LauncherView
     }
 }
 
-/** The 8x8 face from the skin, with the hat layer on top. */
+/** The 8x8 face from the skin, with the hat layer on top. Tap it for the whole player in 3D. */
 @Composable
 private fun SkinHead(account: Account, vm: LauncherViewModel) {
+    var full by remember(account.uuid, account.server) { mutableStateOf<Bitmap?>(null) }
+    var preview by remember { mutableStateOf(false) }
     val head by produceState<ImageBitmap?>(null, account.uuid, account.server) {
         value = vm.skin(account)?.let { bytes ->
             val skin = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@let null
             if (skin.width < 64 || skin.height < 32) return@let null
+            full = skin
             val scale = skin.width / 64
             val face = Bitmap.createBitmap(8 * scale, 8 * scale, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(face)
@@ -312,9 +315,10 @@ private fun SkinHead(account: Account, vm: LauncherViewModel) {
         }
     }
     head?.let {
-        Image(it, contentDescription = "Skin of ${account.name}", modifier = Modifier.size(32.dp),
-            filterQuality = FilterQuality.None)
+        Image(it, contentDescription = "Skin of ${account.name}",
+            modifier = Modifier.size(32.dp).clickable { preview = true }, filterQuality = FilterQuality.None)
     }
+    full?.let { if (preview) SkinPreview(account.name, it) { preview = false } }
 }
 
 @Composable

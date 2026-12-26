@@ -32,12 +32,13 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Gyroscope aiming | Compiles; never tried on a phone |
 | Minecraft 1.12.2 and older (LWJGL 2) | **Not started** |
 | Minecraft 26.3+ (uses SDL3 instead of GLFW) | **Not started** |
-| Physical keyboard and mouse into the GLFW layer | Compiles; used only by the graphics test |
+| Physical keyboard and mouse into the GLFW layer | Compiles; not tried on a device |
 | Renderer selection (M7) | Not started |
 | CurseForge modpack import, skin heads, theme setting, Run a JAR file | Compiles; not run |
 | Forge and NeoForge install (runs the official installer), mod search for both | Compiles; unit tests; installer never run on a device |
 | OptiFine | Not started |
-| 3D skin preview, translations, updater, multiplayer | Not started |
+| 3D skin preview (tap the face on the Accounts tab) | Compiles; model unit-tested; not run on a device |
+| Translations, updater, multiplayer | Not started |
 
 ## Test the new features (after it compiles)
 1. Install tab: Load versions, then tap a release. Expect progress counts, then "Done".
