@@ -230,7 +230,7 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
                     Text(file.name, Modifier.weight(1f))
                     if (type == ContentType.MODS) {
                         TextButton({ vm.toggleContent(file) }) {
-                            Text(if (file.name.endsWith(".disabled")) "Enable" else "Disable")
+                            Text(stringResource(if (file.name.endsWith(".disabled")) R.string.enable else R.string.disable))
                         }
                     }
                     TextButton({ doomed = file }) { Text(stringResource(R.string.delete)) }

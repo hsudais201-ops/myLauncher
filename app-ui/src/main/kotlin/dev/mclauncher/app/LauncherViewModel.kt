@@ -127,12 +127,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteContent(file: File) = task { file.deleteRecursively() }
 
     fun importContent(uri: Uri) = task {
-        val (instance, type) = shownContent ?: throw IOException("Pick an instance first")
+        val (instance, type) = shownContent ?: throw IOException(text(R.string.pick_instance_first))
         val app = getApplication<Application>()
         val name = app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
-            ?: throw IOException("Cannot read the file name")
-        val input = app.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open file")
+            ?: throw IOException(text(R.string.cannot_read_name))
+        val input = app.contentResolver.openInputStream(uri) ?: throw IOException(text(R.string.cannot_open_file))
         input.use { store(instance).import(type, name, it, app.cacheDir) }
     }
 
@@ -153,25 +153,27 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancel() { job?.cancel() }
 
+    private fun text(id: Int, vararg args: Any?): String = getApplication<Application>().getString(id, *args)
+
     private fun status(message: String) = state.update { it.copy(message = message) }
 
     /** Only when asked: the launcher never contacts GitHub by itself. */
     fun checkForUpdates() {
         if (state.value.busy) return
         var result = ""
-        state.update { it.copy(busy = true, message = "Checking...") }
+        state.update { it.copy(busy = true, message = text(R.string.checking)) }
         job = viewModelScope.launch {
             try {
                 val app = getApplication<Application>()
                 val current = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
                 val tag = withContext(Dispatchers.IO) { newerRelease(releaseTags(), current) }
                 state.update { it.copy(newRelease = tag.orEmpty()) }
-                result = if (tag == null) "No newer release than $current" else "A newer release is available: $tag"
+                result = if (tag == null) text(R.string.no_newer_release, current) else text(R.string.newer_release, tag)
             } catch (e: CancellationException) {
-                result = "Cancelled"
+                result = text(R.string.cancelled)
                 throw e
             } catch (e: Exception) {
-                result = "Error: ${e.message}"
+                result = text(R.string.error_message, e.message)
             } finally {
                 state.update { it.copy(busy = false) }
                 status(result)
@@ -179,18 +181,18 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun task(success: String = "Done", block: suspend () -> Unit) {
+    private fun task(success: String = text(R.string.done), block: suspend () -> Unit) {
         if (state.value.busy) return
-        state.update { it.copy(busy = true, message = "Working...") }
+        state.update { it.copy(busy = true, message = text(R.string.working)) }
         job = viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { block() }
                 status(success)
             } catch (e: CancellationException) {
-                status("Cancelled")
+                status(text(R.string.cancelled))
                 throw e
             } catch (e: Exception) {
-                status("Error: ${e.message}")
+                status(text(R.string.error_message, e.message))
             } finally {
                 state.update { it.copy(busy = false) }
                 refresh()
@@ -221,20 +223,20 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         // The installer patches the vanilla client, so that has to be in place first.
         val vanilla = repository.install(minecraft, ::status)
         val runtime = pickRuntime(runtimes.list(), vanilla.javaMajor, "")
-            ?: throw IOException("Add a Java ${vanilla.javaMajor} runtime in the Settings tab first")
-        status("Downloading the ${loader.id} installer")
+            ?: throw IOException(text(R.string.add_java_first, vanilla.javaMajor))
+        status(text(R.string.downloading_installer, loader.id))
         val jar = File(getApplication<Application>().cacheDir, "${loader.id}-installer.jar")
         try {
             Installers.download(downloader, loader, minecraft, loaderVersion, jar)
             val installer = Installers.read(jar)
             if (installer.minecraft != minecraft) {
-                throw IOException("This installer is for Minecraft ${installer.minecraft}, not $minecraft")
+                throw IOException(text(R.string.installer_wrong_version, installer.minecraft, minecraft))
             }
             Installers.prepare(files)
-            status("Running the ${loader.id} installer. This can take several minutes")
+            status(text(R.string.running_installer, loader.id))
             runInstaller(runtime.home, jar, installer.mainClass)
             if (!files.versionJson(installer.versionId).isFile) {
-                throw IOException("The installer finished without creating ${installer.versionId}")
+                throw IOException(text(R.string.installer_created_nothing, installer.versionId))
             }
             return installer.versionId
         } finally {
@@ -245,7 +247,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Runs the installer in the :game process and waits for its exit code. */
     private suspend fun runInstaller(javaHome: File, jar: File, mainClass: String) {
         val app = getApplication<Application>()
-        if (gamePid() != null) throw IOException("Java is already running. Wait for it to finish")
+        if (gamePid() != null) throw IOException(text(R.string.java_busy_wait))
         val result = LaunchFiles(app).status
         result.delete()
         val intent = GameActivity.jarIntent(app, javaHome, jar, mainClass,
@@ -262,14 +264,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 waited += 500
                 val code = exitCode()
                 if (code != null) {
-                    if (code != 0) throw IOException("The installer failed (exit $code). See the log in the Settings tab")
+                    if (code != 0) throw IOException(text(R.string.installer_failed, code))
                     break
                 }
                 if (gamePid() != null) {
                     started = true
                 } else if (exitCode() == null) { // read again: it may have just finished
-                    if (started) throw IOException("The installer process died. See the log in the Settings tab")
-                    if (waited >= 20_000) throw IOException("Java did not start. Keep the launcher open and retry")
+                    if (started) throw IOException(text(R.string.installer_died))
+                    if (waited >= 20_000) throw IOException(text(R.string.java_did_not_start))
                 }
             }
         } finally {
@@ -292,7 +294,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Signs in again if needed and builds the launch command. */
     private suspend fun prepare(instance: Instance, lwjglJar: File?): Prepared {
-        var account = accounts.list().firstOrNull() ?: throw IOException("Add an account first")
+        var account = accounts.list().firstOrNull() ?: throw IOException(text(R.string.add_account_first))
         if (account.microsoft) {
             account = MicrosoftAuth(state.value.clientId).refresh(account)
             accounts.select(account)
@@ -331,26 +333,26 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         state.update { it.copy(preview = text) }
     }
 
-    fun play(instance: Instance) = task("Game started") {
+    fun play(instance: Instance) = task(text(R.string.game_started)) {
         val app = getApplication<Application>()
         if (!repository.resolve(instance.versionId).isPlayable) {
-            throw IOException("This Minecraft version cannot be started yet. See the status table in the README")
+            throw IOException(text(R.string.version_not_playable))
         }
         if (gamePid() != null) {
             state.update { it.copy(gameRunning = true) }
-            throw IOException("Java is already running. Close it or stop it first")
+            throw IOException(text(R.string.java_busy_stop))
         }
         state.update { it.copy(gameRunning = false) }
         val jar = File(app.filesDir, "lwjgl.jar")
         try {
             app.assets.open("lwjgl.jar").use { input -> jar.outputStream().use { input.copyTo(it) } }
         } catch (e: FileNotFoundException) {
-            throw IOException("This build has no LWJGL files. See Build and install in the README")
+            throw IOException(text(R.string.no_lwjgl))
         }
         val prepared = prepare(instance, jar)
         val runtime = prepared.runtime
-            ?: throw IOException("Add a Java ${prepared.version.javaMajor} runtime in the Settings tab first")
-        if (!files.clientJar(prepared.version.jarId).isFile) throw IOException("Game files are missing. Use Repair")
+            ?: throw IOException(text(R.string.add_java_first, prepared.version.javaMajor))
+        if (!files.clientJar(prepared.version.jarId).isFile) throw IOException(text(R.string.files_missing))
         val (classpath, jvmArgs) = prepared.command.splitClasspath()
         val start = GameStart(runtime.home, jvmArgs, classpath, prepared.command.mainClass,
             prepared.command.gameArgs, instances.gameDir(instance.name), prepared.version.glLibrary(instance.renderer))
@@ -368,7 +370,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** For a game that hangs or was left running. Unsaved progress is lost. */
     fun stopGame() {
         gamePid()?.let { android.os.Process.killProcess(it) }
-        state.update { it.copy(gameRunning = false, message = "Java stopped") }
+        state.update { it.copy(gameRunning = false, message = text(R.string.java_stopped)) }
     }
 
     fun closePreview() = state.update { it.copy(preview = "") }
@@ -384,7 +386,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun signIn() = task {
         val auth = MicrosoftAuth(state.value.clientId)
         val code = auth.start()
-        status("Open ${code.verificationUri} and enter ${code.userCode}")
+        status(text(R.string.open_and_enter, code.verificationUri, code.userCode))
         accounts.select(auth.waitForLogin(code))
     }
 
@@ -397,7 +399,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun requireLoader(instance: Instance): Pair<String, Loader> {
         val (minecraft, loader) = minecraftVersion(instance)
-        return minecraft to (loader ?: throw IOException("Pick an instance with a mod loader"))
+        return minecraft to (loader ?: throw IOException(text(R.string.need_loader)))
     }
 
     fun searchMods(instance: Instance, query: String, curse: Boolean) = task {
@@ -416,16 +418,16 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearResults() = state.update { it.copy(projects = emptyList()) }
 
-    fun updateInstalledMods(instance: Instance) = task("Mod update check finished") {
+    fun updateInstalledMods(instance: Instance) = task(text(R.string.mod_update_finished)) {
         val (minecraft, loader) = requireLoader(instance)
-        status("Checking for updates")
+        status(text(R.string.checking_updates))
         updateMods(downloader, File(instances.gameDir(instance.name), "mods"), minecraft, loader)
     }
 
     /** Settings and instance definitions only: no tokens, API keys, worlds or mods. */
     fun backup(uri: Uri) = task {
         val output = getApplication<Application>().contentResolver.openOutputStream(uri)
-            ?: throw IOException("Cannot write file")
+            ?: throw IOException(text(R.string.cannot_write_file))
         ZipOutputStream(output).use { zip ->
             fun put(name: String, bytes: ByteArray) {
                 zip.putNextEntry(ZipEntry(name))
@@ -441,9 +443,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun restore(uri: Uri) = task("Restored. Use Repair to download game files") {
+    fun restore(uri: Uri) = task(text(R.string.restored)) {
         val input = getApplication<Application>().contentResolver.openInputStream(uri)
-            ?: throw IOException("Cannot open file")
+            ?: throw IOException(text(R.string.cannot_open_file))
         val backup = input.use { readBackup(it) }
         val settings = JSONObject(backup.settings)
         setMirror(if (settings.optBoolean("bmclapi")) Mirror.BMCLAPI else Mirror.OFFICIAL)
@@ -458,16 +460,16 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Accepts Modrinth .mrpack and CurseForge zip packs. */
-    fun importPack(uri: Uri) = task("Modpack installed") {
+    fun importPack(uri: Uri) = task(text(R.string.modpack_installed)) {
         val app = getApplication<Application>()
         val temp = File.createTempFile("pack", ".zip", app.cacheDir)
         try {
-            val input = app.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open file")
+            val input = app.contentResolver.openInputStream(uri) ?: throw IOException(text(R.string.cannot_open_file))
             input.use { source -> temp.outputStream().use { source.copyTo(it) } }
             val curse = CursePack.isCursePack(temp)
             val importer = Mrpack(downloader)
             val curseForge = CurseForge(downloader, state.value.curseKey)
-            if (curse && state.value.curseKey.isBlank()) throw IOException("Enter your CurseForge API key in the Settings tab")
+            if (curse && state.value.curseKey.isBlank()) throw IOException(text(R.string.need_curse_key))
             val pack = if (curse) CursePack.read(temp) else importer.read(temp)
             val name = pack.name.replace(Regex("[^A-Za-z0-9 ._()-]"), "_").trim('.', ' ').take(48)
             if (instances.dir(name).exists()) throw IOException("\"$name\" already exists")
@@ -499,11 +501,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Returns the message to show. */
     fun exportLayout(uri: Uri, layout: ControlLayout): String = try {
         val output = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
-            ?: throw IOException("Cannot write file")
+            ?: throw IOException(text(R.string.cannot_write_file))
         output.use { it.write(layout.toJson().toByteArray()) }
-        "Layout exported"
+        text(R.string.layout_exported)
     } catch (e: IOException) {
-        "Error: ${e.message}"
+        text(R.string.error_message, e.message)
     }
 
     fun importLayout(uri: Uri): ControlLayout? = runCatching {
@@ -517,20 +519,20 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val resolver = getApplication<Application>().contentResolver
         val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
-            ?: throw IOException("Cannot read the file name")
-        val input = resolver.openInputStream(uri) ?: throw IOException("Cannot open file")
+            ?: throw IOException(text(R.string.cannot_read_name))
+        val input = resolver.openInputStream(uri) ?: throw IOException(text(R.string.cannot_open_file))
         input.use { browser(instance).import(path, name, it) }
     }
 
     fun exportFile(instance: Instance, path: String, uri: Uri) {
         val output = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
-            ?: throw IOException("Cannot write file")
+            ?: throw IOException(text(R.string.cannot_write_file))
         output.use { out -> browser(instance).resolve(path).inputStream().use { it.copyTo(out) } }
     }
 
-    fun changeSkin(account: Account, uri: Uri, slim: Boolean) = task("Skin changed") {
+    fun changeSkin(account: Account, uri: Uri, slim: Boolean) = task(text(R.string.skin_changed)) {
         val input = getApplication<Application>().contentResolver.openInputStream(uri)
-            ?: throw IOException("Cannot open file")
+            ?: throw IOException(text(R.string.cannot_open_file))
         val png = input.use { it.readBytes() }
         val fresh = if (account.microsoft) MicrosoftAuth(state.value.clientId).refresh(account)
         else YggdrasilAuth(account.server).refresh(account)
@@ -556,7 +558,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun exportLogs(uri: Uri) = task {
         val app = getApplication<Application>()
-        val output = app.contentResolver.openOutputStream(uri) ?: throw IOException("Cannot write file")
+        val output = app.contentResolver.openOutputStream(uri) ?: throw IOException(text(R.string.cannot_write_file))
         ZipOutputStream(output).use { zip ->
             Logs.find(LaunchFiles(app).dir, File(app.filesDir, "instances")).forEach { log ->
                 zip.putNextEntry(ZipEntry(log.label.replace(": ", "/")))
