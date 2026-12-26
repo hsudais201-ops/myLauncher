@@ -47,7 +47,7 @@ for library in "${libraries[@]}"; do
   }
   relro_end=$((relro_address + relro_size))
   if (( relro_end % 16384 != 0 )); then
-    printf 'GNU_RELRO end 0x%x is not 16 KB aligned: %s\\n' "$relro_end" "$library" >&2
+    printf 'GNU_RELRO end 0x%x is not 16 KB aligned: %s\n' "$relro_end" "$library" >&2
     exit 1
   fi
   echo "16 KB LOAD and GNU_RELRO alignment: $library"
