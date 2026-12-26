@@ -1,0 +1,30 @@
+<resources>
+    <string name="game_function_nothing">کچھ نہیں</string>
+    <string name="game_function_jump">چھلانگ</string>
+    <string name="game_function_sneak">جھک کر چلنا</string>
+    <string name="game_function_sprint">تیز دوڑنا</string>
+    <string name="game_function_attack">حملہ / توڑنا</string>
+    <string name="game_function_use">استعمال / رکھنا</string>
+    <string name="game_function_inventory">انوینٹری</string>
+    <string name="game_function_drop">چیز گرانا</string>
+    <string name="game_function_swap_hands">ہاتھ بدلنا</string>
+    <string name="game_function_chat">چیٹ</string>
+    <string name="game_function_player_list">کھلاڑیوں کی فہرست</string>
+    <string name="game_function_pause">وقفہ مینو</string>
+    <string name="game_function_camera">کیمرہ بدلیں</string>
+    <string name="game_function_debug">ڈیبگ اسکرین</string>
+    <string name="game_function_previous_slot">پچھلا ہاٹ بار خانہ</string>
+    <string name="game_function_next_slot">اگلا ہاٹ بار خانہ</string>
+    <string name="game_keyboard">کی بورڈ</string>
+    <string name="game_gamepad">گیم پیڈ</string>
+    <string name="game_gamepad_title">دنیا میں گیم پیڈ کے بٹن</string>
+    <string name="game_reset_all">سب ری سیٹ کریں</string>
+    <string name="game_done">مکمل</string>
+    <string name="game_button_title">بٹن %1$s</string>
+    <string name="game_back">واپس</string>
+    <string name="game_gyro">جائرو: %1$s</string>
+    <string name="game_gyro_off">بند</string>
+    <string name="game_gyro_low">کم</string>
+    <string name="game_gyro_medium">درمیانہ</string>
+    <string name="game_gyro_high">زیادہ</string>
+</resources>

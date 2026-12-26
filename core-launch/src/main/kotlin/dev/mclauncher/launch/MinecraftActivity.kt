@@ -113,7 +113,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             size.marginStart = (4 * density).roundToInt()
             bar.addView(button, size)
         }
-        add("Keyboard") {
+        add(getString(R.string.game_keyboard)) {
             // A grabbed cursor means no menu is open. T opens the chat without typing a "t".
             if (GameInput.cursorGrabbed()) {
                 GameInput.key(Key.T.code, true)
@@ -121,7 +121,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             }
             keyboard.show()
         }
-        add("Gamepad") { showButtonList() }
+        add(getString(R.string.game_gamepad)) { showButtonList() }
         if (gyro.available) add(gyro.label) { button ->
             gyro.next()
             button.text = gyro.label
@@ -133,27 +133,46 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
     /** Lists the gamepad buttons; picking one offers what it can do instead. */
     private fun showButtonList() {
         val buttons = GamepadMapper.Button.values()
-        val rows = buttons.map { "${it.name}: ${gamepad.bindings[it].label}" }.toTypedArray()
+        val rows = buttons.map { "${it.name}: ${getString(gamepad.bindings[it].label)}" }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Gamepad buttons in the world")
+            .setTitle(R.string.game_gamepad_title)
             .setItems(rows) { _, index -> showFunctionList(buttons[index]) }
-            .setNeutralButton("Reset all") { _, _ -> gamepad.bindings = GamepadBindings() }
-            .setPositiveButton("Done", null)
+            .setNeutralButton(R.string.game_reset_all) { _, _ -> gamepad.bindings = GamepadBindings() }
+            .setPositiveButton(R.string.game_done, null)
             .show()
     }
 
     private fun showFunctionList(button: GamepadMapper.Button) {
         val functions = GameFunction.values()
         AlertDialog.Builder(this)
-            .setTitle("Button ${button.name}")
-            .setSingleChoiceItems(functions.map { it.label }.toTypedArray(), gamepad.bindings[button].ordinal) {
+            .setTitle(getString(R.string.game_button_title, button.name))
+            .setSingleChoiceItems(functions.map { getString(it.label) }.toTypedArray(), gamepad.bindings[button].ordinal) {
                     dialog, index ->
                 gamepad.bindings = gamepad.bindings.with(button, functions[index])
                 dialog.dismiss()
                 showButtonList()
             }
-            .setNegativeButton("Back") { _, _ -> showButtonList() }
+            .setNegativeButton(R.string.game_back) { _, _ -> showButtonList() }
             .show()
+    }
+
+    private val GameFunction.label: Int get() = when (this) {
+        GameFunction.NOTHING -> R.string.game_function_nothing
+        GameFunction.JUMP -> R.string.game_function_jump
+        GameFunction.SNEAK -> R.string.game_function_sneak
+        GameFunction.SPRINT -> R.string.game_function_sprint
+        GameFunction.ATTACK -> R.string.game_function_attack
+        GameFunction.USE -> R.string.game_function_use
+        GameFunction.INVENTORY -> R.string.game_function_inventory
+        GameFunction.DROP -> R.string.game_function_drop
+        GameFunction.SWAP_HANDS -> R.string.game_function_swap_hands
+        GameFunction.CHAT -> R.string.game_function_chat
+        GameFunction.PLAYER_LIST -> R.string.game_function_player_list
+        GameFunction.PAUSE -> R.string.game_function_pause
+        GameFunction.CAMERA -> R.string.game_function_camera
+        GameFunction.DEBUG -> R.string.game_function_debug
+        GameFunction.PREVIOUS_SLOT -> R.string.game_function_previous_slot
+        GameFunction.NEXT_SLOT -> R.string.game_function_next_slot
     }
 
     override fun onResume() {

@@ -6,23 +6,23 @@ import dev.mclauncher.launch.GamepadMapper.Button
  * Something a gamepad button can do in the world. Keys are GLFW codes for Minecraft's default
  * key bindings; the mouse and wheel functions have none.
  */
-enum class GameFunction(val label: String, val key: Int = 0) {
-    NOTHING("Nothing"),
-    JUMP("Jump", 32),
-    SNEAK("Sneak", 340),
-    SPRINT("Sprint", 341),
-    ATTACK("Attack / destroy"),
-    USE("Use / place"),
-    INVENTORY("Inventory", 69),
-    DROP("Drop item", 81),
-    SWAP_HANDS("Swap hands", 70),
-    CHAT("Chat", 84),
-    PLAYER_LIST("Player list", 258),
-    PAUSE("Pause menu", 256),
-    CAMERA("Change camera", 294),
-    DEBUG("Debug screen", 292),
-    PREVIOUS_SLOT("Previous hotbar slot"),
-    NEXT_SLOT("Next hotbar slot"),
+enum class GameFunction(val key: Int = 0) {
+    NOTHING,
+    JUMP(32),
+    SNEAK(340),
+    SPRINT(341),
+    ATTACK,
+    USE,
+    INVENTORY(69),
+    DROP(81),
+    SWAP_HANDS(70),
+    CHAT(84),
+    PLAYER_LIST(258),
+    PAUSE(256),
+    CAMERA(294),
+    DEBUG(292),
+    PREVIOUS_SLOT,
+    NEXT_SLOT,
 }
 
 /** Which function each button has. Only changes from the defaults are saved. */

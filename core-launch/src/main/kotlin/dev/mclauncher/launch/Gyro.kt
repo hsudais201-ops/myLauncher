@@ -13,13 +13,16 @@ internal class Gyro(private val activity: Activity) : SensorEventListener {
     private val sensors = activity.getSystemService(SensorManager::class.java)
     private val sensor: Sensor? = sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
     private val preferences = activity.getSharedPreferences("game", Context.MODE_PRIVATE)
-    private val levels = listOf("off" to 0f, "low" to 0.5f, "medium" to 1f, "high" to 2f)
+    private val levels = listOf(
+        R.string.game_gyro_off to 0f, R.string.game_gyro_low to 0.5f,
+        R.string.game_gyro_medium to 1f, R.string.game_gyro_high to 2f,
+    )
     private var level = preferences.getInt("gyro", 0).coerceIn(levels.indices)
     private var lastTime = 0L
     private var resumed = false
 
     val available get() = sensor != null
-    val label get() = "Gyro: ${levels[level].first}"
+    val label get() = activity.getString(R.string.game_gyro, activity.getString(levels[level].first))
 
     /** Off, low, medium, high, and off again. */
     fun next() {

@@ -1,0 +1,30 @@
+<resources>
+    <string name="game_function_nothing">Nothing</string>
+    <string name="game_function_jump">Jump</string>
+    <string name="game_function_sneak">Sneak</string>
+    <string name="game_function_sprint">Sprint</string>
+    <string name="game_function_attack">Attack / destroy</string>
+    <string name="game_function_use">Use / place</string>
+    <string name="game_function_inventory">Inventory</string>
+    <string name="game_function_drop">Drop item</string>
+    <string name="game_function_swap_hands">Swap hands</string>
+    <string name="game_function_chat">Chat</string>
+    <string name="game_function_player_list">Player list</string>
+    <string name="game_function_pause">Pause menu</string>
+    <string name="game_function_camera">Change camera</string>
+    <string name="game_function_debug">Debug screen</string>
+    <string name="game_function_previous_slot">Previous hotbar slot</string>
+    <string name="game_function_next_slot">Next hotbar slot</string>
+    <string name="game_keyboard">Keyboard</string>
+    <string name="game_gamepad">Gamepad</string>
+    <string name="game_gamepad_title">Gamepad buttons in the world</string>
+    <string name="game_reset_all">Reset all</string>
+    <string name="game_done">Done</string>
+    <string name="game_button_title">Button %1$s</string>
+    <string name="game_back">Back</string>
+    <string name="game_gyro">Gyro: %1$s</string>
+    <string name="game_gyro_off">off</string>
+    <string name="game_gyro_low">low</string>
+    <string name="game_gyro_medium">medium</string>
+    <string name="game_gyro_high">high</string>
+</resources>
