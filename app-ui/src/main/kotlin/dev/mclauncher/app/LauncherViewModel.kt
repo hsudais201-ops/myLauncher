@@ -20,7 +20,6 @@ import dev.mclauncher.runtime.RuntimeManager
 import dev.mclauncher.runtime.JavaRuntime
 import dev.mclauncher.runtime.pickRuntime
 import android.provider.OpenableColumns
-import java.util.zip.ZipInputStream
 import org.json.JSONObject
 import dev.mclauncher.auth.offlineAccount
 import dev.mclauncher.auth.fetchSkin
@@ -445,23 +444,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun restore(uri: Uri) = task("Restored. Use Repair to download game files") {
         val input = getApplication<Application>().contentResolver.openInputStream(uri)
             ?: throw IOException("Cannot open file")
-        ZipInputStream(input).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                val text = zip.readBytes().decodeToString()
-                if (entry.name == "settings.json") {
-                    val json = JSONObject(text)
-                    setMirror(if (json.optBoolean("bmclapi")) Mirror.BMCLAPI else Mirror.OFFICIAL)
-                    setClientId(json.optString("clientId"))
-                } else if (entry.name.startsWith("instances/")) {
-                    val name = entry.name.removePrefix("instances/").removeSuffix(".json")
-                    if (!instances.dir(name).exists()) { // never overwrite an existing instance
-                        val json = JSONObject(text)
-                        instances.save(Instance(name, VersionRepository.checkId(json.getString("version")),
-                            json.optInt("ram", 1024), json.optString("jvmArgs"), json.optString("runtime")))
-                    }
-                }
-            }
+        val backup = input.use { readBackup(it) }
+        val settings = JSONObject(backup.settings)
+        setMirror(if (settings.optBoolean("bmclapi")) Mirror.BMCLAPI else Mirror.OFFICIAL)
+        setClientId(settings.optString("clientId"))
+        for ((name, text) in backup.instances) {
+            if (instances.dir(name).exists()) continue // never overwrite an existing instance
+            val json = JSONObject(text)
+            instances.save(Instance(name, VersionRepository.checkId(json.getString("version")),
+                json.optInt("ram", 1024), json.optString("jvmArgs"), json.optString("runtime")))
         }
     }
 
