@@ -46,6 +46,11 @@ LD_LIBRARY_PATH="$work/mg" MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless MG_DI
 ALSOFT_DRIVERS=null timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
   -Dorg.lwjgl.openal.libname="$work/natives/libopenal.so" -Dorg.lwjgl.system.allocator=system AlTest
 
+# FreeType, with a font that most Linux systems have.
+timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
+  -Dorg.lwjgl.freetype.libname="$work/natives/libfreetype.so" -Dorg.lwjgl.system.allocator=system \
+  FtTest /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+
 # unpack200: pack a small program with a JDK 8, unpack it with ours and run it.
 jdk8=$(ls -d /usr/lib/jvm/java-8-openjdk* 2>/dev/null | head -1 || true)
 if [ -n "$jdk8" ]; then

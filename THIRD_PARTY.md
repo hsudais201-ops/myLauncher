@@ -7,6 +7,7 @@
 | libffi 3.4.6 | MIT | Same, linked into `liblwjgl.so` |
 | GL4ES | MIT | Downloaded at a pinned commit, compiled into `libgl4es.so`, not modified |
 | OpenAL Soft 1.24.3 | LGPL-2.0-or-later | Downloaded at a pinned commit, built as the separate `libopenal.so`, not modified |
+| FreeType 2.13.3 | FreeType License (credit required) | Downloaded at a pinned commit, built as `libfreetype.so`, not modified. Portions of this software are copyright The FreeType Project (www.freetype.org). All rights reserved. |
 | MobileGlues | LGPL-2.1 | Downloaded at a pinned commit, built as the separate `libmobileglues.so`, not modified |
 | glslang, SPIRV-Cross, xxHash, cJSON, flat_hash_map, FSR1 (inside MobileGlues) | BSD-style and others for glslang, Apache-2.0, BSD-2-Clause, MIT, BSL-1.0, MIT | Compiled into `libmobileglues.so` |
 | unpack200 (OpenJDK 8) | GPL-2.0 with Classpath exception | Downloaded at a pinned commit, built as the separate program `libunpack200.so`, not modified |

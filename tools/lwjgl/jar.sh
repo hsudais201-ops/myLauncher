@@ -11,7 +11,7 @@ classes=$(mktemp -d)
 trap 'rm -rf "$classes"' EXIT
 
 sources=()
-for module in core egl glfw jemalloc openal opengl opengles stb tinyfd; do
+for module in core egl freetype glfw jemalloc openal opengl opengles stb tinyfd; do
   for kind in main generated; do
     dir=$src/lwjgl3/modules/lwjgl/$module/src/$kind/java
     [ -d "$dir" ] && sources+=($(find "$dir" -name '*.java' ! -name module-info.java ! -name package-info.java \

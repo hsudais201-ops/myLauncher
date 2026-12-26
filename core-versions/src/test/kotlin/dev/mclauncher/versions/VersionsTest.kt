@@ -86,7 +86,8 @@ class VersionsTest {
         assertTrue(old.isPlayable && newer.isPlayable)
         assertEquals("libgl4es.so", old.glLibrary)
         assertEquals("libmobileglues.so", newer.glLibrary)
-        assertFalse(version("freetype", 21, "lwjgl", "lwjgl-freetype").isPlayable)
+        assertTrue(version("freetype", 21, "lwjgl", "lwjgl-freetype").isPlayable)
+        assertFalse(version("sdl", 21, "lwjgl", "lwjgl-sdl").isPlayable)
         assertFalse(version("java25", 25, "lwjgl").isPlayable)
     }
 

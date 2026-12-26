@@ -284,6 +284,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             "-Dorg.lwjgl.librarypath=$nativeDir",
             "-Dorg.lwjgl.glfw.libname=$nativeDir/libglfw.so",
             "-Dorg.lwjgl.openal.libname=$nativeDir/libopenal.so",
+            "-Dorg.lwjgl.freetype.libname=$nativeDir/libfreetype.so",
             "-Dorg.lwjgl.system.allocator=system",
         )
         extra += "-Dorg.lwjgl.opengl.libname=$nativeDir/${version.glLibrary}"

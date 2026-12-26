@@ -58,3 +58,11 @@ fi
 [ "$(git -C "$dir/mobileglues" rev-parse HEAD)" = "$mg_commit" ] || { echo "unexpected MobileGlues commit"; exit 1; }
 git -C "$dir/mobileglues" submodule update -q --init --depth 1 MobileGlues-cpp/3rdparty/glslang \
   MobileGlues-cpp/3rdparty/SPIRV-Cross MobileGlues-cpp/3rdparty/xxhash MobileGlues-cpp/include/ska
+# FreeType (FreeType License) renders the fonts of newer versions. This is VER-2-13-3.
+ft_commit=42608f77f20749dd6ddc9e0536788eaad70ea4b5
+if [ ! -d "$dir/freetype" ]; then
+  git init -q "$dir/freetype"
+  git -C "$dir/freetype" fetch -q --depth 1 https://github.com/freetype/freetype "$ft_commit"
+  git -C "$dir/freetype" -c advice.detachedHead=false checkout -q FETCH_HEAD
+fi
+[ "$(git -C "$dir/freetype" rev-parse HEAD)" = "$ft_commit" ] || { echo "unexpected FreeType commit"; exit 1; }

@@ -23,7 +23,7 @@ data class LaunchCommand(val jvmArgs: List<String>, val mainClass: String, val g
 private val lwjgl3 = Regex("^org/lwjgl/lwjgl(-[a-z0-9]+)?/3\\.")
 
 // LWJGL modules the launcher has no Android build of.
-private val missingModules = Regex("^org/lwjgl/lwjgl-(freetype|sdl|shaderc|spvc|vma|vulkan)/")
+private val missingModules = Regex("^org/lwjgl/lwjgl-(sdl|shaderc|spvc|vma|vulkan)/")
 
 /**
  * What the launcher can start today: versions on LWJGL 3 (1.13 and newer) that need no more than

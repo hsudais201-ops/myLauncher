@@ -111,3 +111,16 @@ fi
   >"$work/mobileglues.log" 2>&1 || { grep -m20 -i error "$work/mobileglues.log"; tail -15 "$work/mobileglues.log"; exit 1; }
 cp "$work/mobileglues/libmobileglues.so" "$out/libmobileglues.so"
 echo "built libmobileglues.so"
+
+# FreeType: LWJGL's bindings call it directly, so there is no liblwjgl_freetype.
+ft_args=(-DBUILD_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=Release -DFT_DISABLE_ZLIB=ON -DFT_DISABLE_BZIP2=ON
+  -DFT_DISABLE_PNG=ON -DFT_DISABLE_HARFBUZZ=ON -DFT_DISABLE_BROTLI=ON)
+if [ "$target" = android ]; then
+  ft_args+=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26
+    -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384)
+fi
+{ cmake -S "$src/freetype" -B "$work/freetype" "${ft_args[@]}" && cmake --build "$work/freetype" -j"$(nproc)"; } \
+  >"$work/freetype.log" 2>&1 || { tail -30 "$work/freetype.log"; exit 1; }
+cp -L "$work/freetype/libfreetype.so" "$out/libfreetype.so"
+echo "built libfreetype.so"
