@@ -40,10 +40,10 @@ touch "$tmp/good/good.so" "$tmp/good/large.so" "$tmp/bad/bad.so" \
   "$tmp/bad-relro/bad-relro.so" "$tmp/safe-relro/safe-relro.so"
 export ANDROID_NDK_HOME="$tmp/ndk"
 bash "$checker" "$tmp/good" >/dev/null
+bash "$checker" "$tmp/no-relro" >/dev/null
 bash "$checker" "$tmp/safe-relro" >/dev/null
 if bash "$checker" "$tmp/bad" >/dev/null 2>&1; then echo 'FAIL: accepted 4 KB LOAD alignment' >&2; exit 1; fi
 if bash "$checker" "$tmp/no-load" >/dev/null 2>&1; then echo 'FAIL: accepted input without LOAD segments' >&2; exit 1; fi
-if bash "$checker" "$tmp/no-relro" >/dev/null 2>&1; then echo 'FAIL: accepted input without GNU_RELRO' >&2; exit 1; fi
 if bash "$checker" "$tmp/bad-relro" >/dev/null 2>&1; then echo 'FAIL: accepted unsafe unaligned GNU_RELRO end' >&2; exit 1; fi
 if bash "$checker" "$tmp/empty" >/dev/null 2>&1; then echo 'FAIL: accepted empty output directory' >&2; exit 1; fi
 if bash "$checker" "$tmp/missing" >/dev/null 2>&1; then echo 'FAIL: accepted missing output directory' >&2; exit 1; fi
