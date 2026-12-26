@@ -33,6 +33,13 @@ if bash "$checker" "$tmp/app.apk" >/dev/null 2>&1; then
   echo "FAIL: swallowed zipalign verification failure" >&2; exit 1
 fi
 unset ZIPALIGN ZIPALIGN_EXIT
+original_path=$PATH
+mkdir -p "$tmp/minimal-path"
+for command in find sort tail; do ln -s "$(command -v "$command")" "$tmp/minimal-path/$command"; done
+unset ANDROID_HOME ANDROID_SDK_ROOT
+if PATH="$tmp/minimal-path" "$BASH" "$checker" "$tmp/app.apk" >/dev/null 2>&1; then
+  echo "FAIL: accepted a missing zipalign tool" >&2; exit 1
+fi
 export ANDROID_HOME="$tmp/sdk"
 # The script should discover an executable build-tools zipalign when no override is set.
 cat > "$tmp/sdk/build-tools/36.0.0/zipalign" <<'MOCK'
@@ -40,6 +47,7 @@ cat > "$tmp/sdk/build-tools/36.0.0/zipalign" <<'MOCK'
 printf '%s\n' "$@" > "$ZIPALIGN_LOG"
 MOCK
 chmod +x "$tmp/sdk/build-tools/36.0.0/zipalign"
-bash "$checker" "$tmp/app.apk" >/dev/null
+PATH="$tmp/minimal-path" "$BASH" "$checker" "$tmp/app.apk" >/dev/null
+export PATH="$original_path"
 grep -Fxq "$tmp/app.apk" "$tmp/args"
 echo "APK 16 KB ZIP-alignment wrapper tests passed"
