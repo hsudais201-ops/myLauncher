@@ -71,6 +71,15 @@ class VersionsTest {
         assertFalse("-cp" in rest || classpath in rest)
     }
 
+    @Test fun joinsTwoWordOptionsForJni() {
+        val jvm = listOf("-Xmx1g", "-p", "a.jar:b.jar", "--add-modules", "ALL-MODULE-PATH",
+            "--add-opens", "java.base/java.lang=x", "--add-opens=java.base/java.io=x", "-cp", "c.jar")
+        val (classpath, args) = LaunchCommand(jvm, "Main", emptyList()).splitClasspath()
+        assertEquals("c.jar", classpath)
+        assertEquals(listOf("-Xmx1g", "--module-path=a.jar:b.jar", "--add-modules=ALL-MODULE-PATH",
+            "--add-opens=java.base/java.lang=x", "--add-opens=java.base/java.io=x"), args)
+    }
+
     @Test fun picksTheRendererAndRefusesWhatItCannotRun() {
         fun version(id: String, java: Int, vararg modules: String) = runBlocking {
             val libraries = modules.mapIndexed { i, module ->

@@ -48,4 +48,5 @@
     <string name="done">Done</string>
     <string name="open">Open</string>
     <string name="java_note">Java runtimes are not included. They must be Android builds, added by you.</string>
+    <string name="stop_game">Stop the running game (unsaved progress is lost)</string>
 </resources>

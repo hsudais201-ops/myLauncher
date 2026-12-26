@@ -81,6 +81,7 @@ data class LauncherState(
     val theme: String = "system",
     val content: List<File> = emptyList(),
     val runtimes: List<String> = emptyList(),
+    val gameRunning: Boolean = false, // Play was refused because Java is still running
     val newRelease: String = "", // tag of a newer launcher release, once one was found
 )
 
@@ -335,7 +336,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (!repository.resolve(instance.versionId).isPlayable) {
             throw IOException("This Minecraft version cannot be started yet. See the status table in the README")
         }
-        if (gamePid() != null) throw IOException("Java is already running. Close it first")
+        if (gamePid() != null) {
+            state.update { it.copy(gameRunning = true) }
+            throw IOException("Java is already running. Close it or stop it first")
+        }
+        state.update { it.copy(gameRunning = false) }
         val jar = File(app.filesDir, "lwjgl.jar")
         try {
             app.assets.open("lwjgl.jar").use { input -> jar.outputStream().use { input.copyTo(it) } }
@@ -358,6 +363,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val manager = app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         return manager.runningAppProcesses.orEmpty()
             .firstOrNull { it.processName == "${app.packageName}:game" }?.pid
+    }
+
+    /** For a game that hangs or was left running. Unsaved progress is lost. */
+    fun stopGame() {
+        gamePid()?.let { android.os.Process.killProcess(it) }
+        state.update { it.copy(gameRunning = false, message = "Java stopped") }
     }
 
     fun closePreview() = state.update { it.copy(preview = "") }

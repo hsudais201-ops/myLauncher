@@ -60,8 +60,9 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Restored after the game's process ended: do not start it again.
-        if (savedInstanceState != null) return finish()
+        // Restored after the game's process ended: do not start it again. If the game is still
+        // running (only the screen was destroyed), fall through and give it a new surface.
+        if (savedInstanceState != null && !started) return finish()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val root = FrameLayout(this)
@@ -253,6 +254,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             try {
                 val args = arrayOf(
                     "-Xrs",
+                    "-Djava.awt.headless=true", // there is no AWT display on Android
                     "-Djava.io.tmpdir=${cacheDir.absolutePath}",
                     "-Duser.home=${filesDir.absolutePath}",
                     "-Duser.dir=${gameDir.absolutePath}",

@@ -47,4 +47,5 @@
     <string name="done">مکمل</string>
     <string name="open">کھولیں</string>
     <string name="java_note">Java رن ٹائم ساتھ شامل نہیں۔ آپ کو Android والا رن ٹائم خود شامل کرنا ہوگا۔</string>
+    <string name="stop_game">چلتی گیم بند کریں (غیر محفوظ پیش رفت ضائع ہو جائے گی)</string>
 </resources>

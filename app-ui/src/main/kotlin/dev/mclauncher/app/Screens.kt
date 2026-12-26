@@ -41,6 +41,7 @@ fun InstancesScreen(state: LauncherState, vm: LauncherViewModel, openTab: (Int) 
     var browsing by remember { mutableStateOf<Instance?>(null) }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = pad) {
         item { SetupGuide(state, openTab) }
+        if (state.gameRunning) item { OutlinedButton(vm::stopGame) { Text(stringResource(R.string.stop_game)) } }
         if (state.instances.isEmpty()) item { Text(stringResource(R.string.no_instances)) }
         items(state.instances, key = { it.name }) { instance ->
             Card(Modifier.fillMaxWidth()) {

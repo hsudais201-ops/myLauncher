@@ -12,13 +12,37 @@ data class LaunchCommand(val jvmArgs: List<String>, val mainClass: String, val g
     fun splitClasspath(): Pair<String, List<String>> {
         val at = jvmArgs.indexOfLast { it == "-cp" || it == "-classpath" }
         require(at >= 0 && at + 1 < jvmArgs.size) { "The launch command has no class path" }
-        return jvmArgs[at + 1] to jvmArgs.filterIndexed { index, _ -> index != at && index != at + 1 }
+        return jvmArgs[at + 1] to joinPairs(jvmArgs.filterIndexed { index, _ -> index != at && index != at + 1 })
+    }
+
+    /**
+     * The java program accepts "--add-opens value", but a JVM started through JNI needs
+     * "--add-opens=value". Forge and NeoForge use the two-word form.
+     */
+    private fun joinPairs(args: List<String>): List<String> {
+        val out = mutableListOf<String>()
+        var i = 0
+        while (i < args.size) {
+            val option = if (args[i] == "-p") "--module-path" else args[i]
+            if (option in pairedOptions && i + 1 < args.size) {
+                out += "$option=${args[i + 1]}"
+                i += 2
+            } else {
+                out += args[i++]
+            }
+        }
+        return out
     }
 
     /** For display and logs: never shows the access token. */
     fun redacted(token: String): String =
         (jvmArgs + mainClass + gameArgs).joinToString("\n") { if (token.length > 1) it.replace(token, "***") else it }
 }
+
+private val pairedOptions = setOf(
+    "--module-path", "--upgrade-module-path", "--add-modules", "--limit-modules", "--add-opens",
+    "--add-exports", "--add-reads", "--patch-module", "--enable-native-access",
+)
 
 private val lwjgl3 = Regex("^org/lwjgl/lwjgl(-[a-z0-9]+)?/3\\.")
 
