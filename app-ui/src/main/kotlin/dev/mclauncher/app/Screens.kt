@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import dev.mclauncher.download.Mirror
 import dev.mclauncher.mods.ContentType
@@ -349,6 +350,13 @@ fun SettingsBar(state: LauncherState, vm: LauncherViewModel) {
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = pad) {
         TextButton({ backup.launch("mclauncher-backup.zip") }) { Text("Back up settings") }
         TextButton({ restore.launch(arrayOf("*/*")) }) { Text("Restore") }
+    }
+    val links = LocalUriHandler.current
+    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = pad) {
+        TextButton(vm::checkForUpdates, enabled = !state.busy) { Text("Check for updates") }
+        if (state.newRelease.isNotEmpty()) {
+            TextButton({ links.openUri(RELEASES_PAGE + state.newRelease) }) { Text("Open download page") }
+        }
     }
     OutlinedTextField(state.curseKey, vm::setCurseKey, label = { Text("CurseForge API key") },
         visualTransformation = PasswordVisualTransformation(),

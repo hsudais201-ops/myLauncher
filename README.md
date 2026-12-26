@@ -38,7 +38,8 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Forge and NeoForge install (runs the official installer), mod search for both | Compiles; unit tests; installer never run on a device |
 | OptiFine | Not started |
 | 3D skin preview (tap the face on the Accounts tab) | Compiles; model unit-tested; not run on a device |
-| Translations, updater, multiplayer | Not started |
+| Update check (a button in Settings; releases must be tagged `mclauncher-vX.Y.Z`, none exist yet) | Compiles; version comparison unit-tested |
+| Translations, multiplayer | Not started |
 
 ## Test the new features (after it compiles)
 1. Install tab: Load versions, then tap a release. Expect progress counts, then "Done".

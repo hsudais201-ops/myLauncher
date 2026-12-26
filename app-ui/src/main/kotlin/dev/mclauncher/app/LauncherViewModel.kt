@@ -81,6 +81,7 @@ data class LauncherState(
     val theme: String = "system",
     val content: List<File> = emptyList(),
     val runtimes: List<String> = emptyList(),
+    val newRelease: String = "", // tag of a newer launcher release, once one was found
 )
 
 class LauncherViewModel(app: Application) : AndroidViewModel(app) {
@@ -152,6 +153,30 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun cancel() { job?.cancel() }
 
     private fun status(message: String) = state.update { it.copy(message = message) }
+
+    /** Only when asked: the launcher never contacts GitHub by itself. */
+    fun checkForUpdates() {
+        if (state.value.busy) return
+        var result = ""
+        state.update { it.copy(busy = true, message = "Checking...") }
+        job = viewModelScope.launch {
+            try {
+                val app = getApplication<Application>()
+                val current = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
+                val tag = withContext(Dispatchers.IO) { newerRelease(releaseTags(), current) }
+                state.update { it.copy(newRelease = tag.orEmpty()) }
+                result = if (tag == null) "No newer release than $current" else "A newer release is available: $tag"
+            } catch (e: CancellationException) {
+                result = "Cancelled"
+                throw e
+            } catch (e: Exception) {
+                result = "Error: ${e.message}"
+            } finally {
+                state.update { it.copy(busy = false) }
+                status(result)
+            }
+        }
+    }
 
     private fun task(success: String = "Done", block: suspend () -> Unit) {
         if (state.value.busy) return
