@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -50,11 +51,11 @@ fun ControlsEditor(vm: LauncherViewModel, close: () -> Unit) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding()) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    TextButton({ buttons = buttons + ControlButton(Key.SPACE, 0.5f, 0.5f) }) { Text("Add") }
-                    TextButton({ import.launch(arrayOf("*/*")) }) { Text("Import") }
-                    TextButton({ export.launch("controls.json") }) { Text("Export") }
-                    TextButton({ buttons = ControlLayout.DEFAULT.buttons }) { Text("Reset") }
-                    TextButton({ vm.saveLayout(ControlLayout(buttons)); close() }) { Text("Save") }
+                    TextButton({ buttons = buttons + ControlButton(Key.SPACE, 0.5f, 0.5f) }) { Text(stringResource(R.string.add)) }
+                    TextButton({ import.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.import_file_short)) }
+                    TextButton({ export.launch("controls.json") }) { Text(stringResource(R.string.export)) }
+                    TextButton({ buttons = ControlLayout.DEFAULT.buttons }) { Text(stringResource(R.string.reset)) }
+                    TextButton({ vm.saveLayout(ControlLayout(buttons)); close() }) { Text(stringResource(R.string.save)) }
                 }
                 if (message.isNotEmpty()) Text(message, Modifier.padding(8.dp))
                 BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -95,25 +96,25 @@ fun ControlsEditor(vm: LauncherViewModel, close: () -> Unit) {
     val button = buttons.getOrNull(selected) ?: return
     AlertDialog(
         onDismissRequest = { selected = -1 },
-        confirmButton = { TextButton({ selected = -1 }) { Text("Done") } },
+        confirmButton = { TextButton({ selected = -1 }) { Text(stringResource(R.string.done)) } },
         dismissButton = {
             TextButton({ buttons = buttons.filterIndexed { i, _ -> i != selected }; selected = -1 }) {
-                Text("Remove")
+                Text(stringResource(R.string.remove))
             }
         },
         title = { Text(button.key.title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Size")
+                Text(stringResource(R.string.size))
                 Slider(button.size.toFloat(), { v -> update(selected) { it.copy(size = v.toInt()) } },
                     valueRange = 32f..128f)
-                Text("Opacity")
+                Text(stringResource(R.string.opacity))
                 Slider(button.opacity, { v -> update(selected) { it.copy(opacity = v) } }, valueRange = 0.1f..1f)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(button.sticky, { v -> update(selected) { it.copy(sticky = v) } })
-                    Text("Sticky (tap to hold, tap to release)")
+                    Text(stringResource(R.string.sticky))
                 }
-                Text("Key")
+                Text(stringResource(R.string.key))
                 Key.values().forEach { key ->
                     FilterChip(button.key == key, { update(selected) { it.copy(key = key) } }, { Text(key.title) })
                 }

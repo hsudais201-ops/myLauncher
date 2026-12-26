@@ -123,13 +123,13 @@ private fun RuntimeScreen(vm: MainViewModel = viewModel()) {
         Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Java runtimes", style = MaterialTheme.typography.headlineSmall)
-        OutlinedTextField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(url, { url = it }, label = { Text("Archive URL (.tar.xz)") }, modifier = Modifier.fillMaxWidth())
+        Text(stringResource(R.string.java_runtimes), style = MaterialTheme.typography.headlineSmall)
+        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.name)) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(url, { url = it }, label = { Text(stringResource(R.string.archive_url)) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(sha, { sha = it }, label = { Text("SHA-256") }, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({ vm.download(name, url, sha) }, enabled = !state.busy) { Text("Download") }
-            OutlinedButton({ picker.launch(arrayOf("*/*")) }, enabled = !state.busy) { Text("Import files") }
+            Button({ vm.download(name, url, sha) }, enabled = !state.busy) { Text(stringResource(R.string.download)) }
+            OutlinedButton({ picker.launch(arrayOf("*/*")) }, enabled = !state.busy) { Text(stringResource(R.string.import_files)) }
         }
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (state.message.isNotEmpty()) Text(state.message)
@@ -144,24 +144,24 @@ private fun RuntimeScreen(vm: MainViewModel = viewModel()) {
                         TextButton({ run() }) { Text("Run probe") }
                         TextButton({ run("exit", "3") }) { Text("Exit 3") }
                         TextButton({ run("throw") }) { Text("Throw") }
-                        TextButton({ vm.delete(runtime) }) { Text("Delete") }
+                        TextButton({ vm.delete(runtime) }) { Text(stringResource(R.string.delete)) }
                     }
                     TextButton({
                         jarHome = runtime.home.path
                         jarPicker.launch(arrayOf("*/*"))
-                    }) { Text("Run a JAR file") }
+                    }) { Text(stringResource(R.string.run_jar)) }
                 }
             }
         }
 
-        Text("Only run JAR files you trust: they can read the launcher's files.")
+        Text(stringResource(R.string.jar_warning))
         if (jarError.isNotEmpty()) Text(jarError, color = MaterialTheme.colorScheme.error)
         if (state.lastRun.isNotEmpty()) Text(state.lastRun, style = MaterialTheme.typography.titleMedium)
         OutlinedButton({ context.startActivity(Intent(context, GraphicsTestActivity::class.java)) }) {
-            Text("Test graphics and input")
+            Text(stringResource(R.string.test_graphics))
         }
         var showLogs by rememberSaveable { mutableStateOf(false) }
-        OutlinedButton({ showLogs = true }) { Text("View logs and crash reports") }
+        OutlinedButton({ showLogs = true }) { Text(stringResource(R.string.view_logs)) }
         if (showLogs) LogsDialog { showLogs = false }
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
 /** The player model wearing [skin]. Drag to turn it. */
@@ -22,7 +23,7 @@ fun SkinPreview(name: String, skin: Bitmap, close: () -> Unit) {
     var pitch by remember { mutableFloatStateOf(0.15f) }
     AlertDialog(
         onDismissRequest = close,
-        confirmButton = { TextButton(close) { Text("Close") } },
+        confirmButton = { TextButton(close) { Text(stringResource(R.string.close)) } },
         title = { Text(name) },
         text = {
             Canvas(Modifier.fillMaxWidth().height(320.dp).pointerInput(Unit) {

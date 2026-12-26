@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -48,16 +49,16 @@ fun FilesDialog(instance: Instance, vm: LauncherViewModel, close: () -> Unit) {
                 Text("${instance.name}/$path", style = MaterialTheme.typography.titleMedium)
                 Row {
                     TextButton({ path = path.substringBeforeLast('/', "") }, enabled = path.isNotEmpty()) {
-                        Text("Up")
+                        Text(stringResource(R.string.up))
                     }
-                    TextButton({ importer.launch(arrayOf("*/*")) }) { Text("Import") }
-                    TextButton(close) { Text("Close") }
+                    TextButton({ importer.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.import_file_short)) }
+                    TextButton(close) { Text(stringResource(R.string.close)) }
                 }
                 Row {
-                    OutlinedTextField(folder, { folder = it }, label = { Text("New folder") },
+                    OutlinedTextField(folder, { folder = it }, label = { Text(stringResource(R.string.new_folder)) },
                         modifier = Modifier.weight(1f))
                     TextButton({ attempt { vm.browser(instance).newFolder(path, folder); folder = "" } }) {
-                        Text("Create")
+                        Text(stringResource(R.string.create))
                     }
                 }
                 if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
@@ -70,10 +71,10 @@ fun FilesDialog(instance: Instance, vm: LauncherViewModel, close: () -> Unit) {
                                     .padding(vertical = 12.dp))
                             if (file.isFile) {
                                 TextButton({ exporting = child(file.name); exporter.launch(file.name) }) {
-                                    Text("Save")
+                                    Text(stringResource(R.string.save))
                                 }
                             }
-                            TextButton({ doomed = child(file.name) }) { Text("Delete") }
+                            TextButton({ doomed = child(file.name) }) { Text(stringResource(R.string.delete)) }
                         }
                     }
                 }
@@ -83,12 +84,12 @@ fun FilesDialog(instance: Instance, vm: LauncherViewModel, close: () -> Unit) {
     doomed?.let { target ->
         AlertDialog(
             onDismissRequest = { doomed = null },
-            title = { Text("Delete ${target.substringAfterLast('/')}?") },
-            text = { Text("This cannot be undone.") },
+            title = { Text(stringResource(R.string.delete_question, target.substringAfterLast('/'))) },
+            text = { Text(stringResource(R.string.cannot_undo)) },
             confirmButton = {
-                TextButton({ attempt { vm.browser(instance).delete(target) }; doomed = null }) { Text("Delete") }
+                TextButton({ attempt { vm.browser(instance).delete(target) }; doomed = null }) { Text(stringResource(R.string.delete)) }
             },
-            dismissButton = { TextButton({ doomed = null }) { Text("Cancel") } },
+            dismissButton = { TextButton({ doomed = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

@@ -81,24 +81,24 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
     val maxRam = maxOf(1024, vm.deviceRamMb * 3 / 4).toFloat()
     AlertDialog(
         onDismissRequest = close,
-        title = { Text("Edit instance") },
+        title = { Text(stringResource(R.string.edit_instance)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = pad) {
-                OutlinedTextField(name, { name = it }, label = { Text("Name") })
-                Text("RAM: ${ram.toInt()} MB of ${vm.deviceRamMb} MB")
+                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.name)) })
+                Text(stringResource(R.string.ram_amount, ram.toInt(), vm.deviceRamMb))
                 Slider(ram, { ram = it }, valueRange = 512f..maxRam)
                 if (ram > vm.deviceRamMb / 2) {
-                    Text("Over half of device memory: Android may kill the game.",
+                    Text(stringResource(R.string.ram_warning),
                         color = MaterialTheme.colorScheme.error)
                 }
-                OutlinedTextField(jvmArgs, { jvmArgs = it }, label = { Text("JVM arguments") })
-                Text("Java runtime")
+                OutlinedTextField(jvmArgs, { jvmArgs = it }, label = { Text(stringResource(R.string.jvm_arguments)) })
+                Text(stringResource(R.string.java_runtime))
                 (listOf("") + runtimes).forEach {
-                    FilterChip(runtime == it, { runtime = it }, { Text(it.ifEmpty { "Automatic" }) })
+                    FilterChip(runtime == it, { runtime = it }, { Text(it.ifEmpty { stringResource(R.string.automatic) }) })
                 }
                 Row {
-                    TextButton({ vm.duplicate(instance, "$name copy"); close() }) { Text("Duplicate") }
-                    TextButton({ vm.delete(instance); close() }) { Text("Delete") }
+                    TextButton({ vm.duplicate(instance, "$name copy"); close() }) { Text(stringResource(R.string.duplicate)) }
+                    TextButton({ vm.delete(instance); close() }) { Text(stringResource(R.string.delete)) }
                 }
             }
         },
@@ -110,7 +110,7 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
                 close()
             }) { Text(if (name != instance.name) "Rename" else "Save") }
         },
-        dismissButton = { TextButton(close) { Text("Cancel") } },
+        dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -129,7 +129,7 @@ fun InstallScreen(state: LauncherState, vm: LauncherViewModel) {
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = pad) {
         item {
             Column(verticalArrangement = pad) {
-                OutlinedTextField(name, { name = it }, label = { Text("Instance name") },
+                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.instance_name)) },
                     modifier = Modifier.fillMaxWidth())
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = pad) {
                     FilterChip(loaderName == "", { loaderName = "" }, { Text("Vanilla") })
@@ -138,14 +138,14 @@ fun InstallScreen(state: LauncherState, vm: LauncherViewModel) {
                     }
                 }
                 Row(horizontalArrangement = pad) {
-                    FilterChip(snapshots, { snapshots = !snapshots }, { Text("Snapshots") })
-                    FilterChip(old, { old = !old }, { Text("Old") })
+                    FilterChip(snapshots, { snapshots = !snapshots }, { Text(stringResource(R.string.snapshots)) })
+                    FilterChip(old, { old = !old }, { Text(stringResource(R.string.old_versions)) })
                 }
                 Row(horizontalArrangement = pad) {
-                    Button(vm::loadVersions, enabled = !state.busy) { Text("Load versions") }
-                    OutlinedButton({ picker.launch(arrayOf("*/*")) }, enabled = !state.busy) { Text("Import modpack") }
+                    Button(vm::loadVersions, enabled = !state.busy) { Text(stringResource(R.string.load_versions)) }
+                    OutlinedButton({ picker.launch(arrayOf("*/*")) }, enabled = !state.busy) { Text(stringResource(R.string.import_modpack)) }
                 }
-                if (shown.isNotEmpty()) Text("Tap a version to download it.")
+                if (shown.isNotEmpty()) Text(stringResource(R.string.tap_version))
             }
         }
         items(shown, key = { it.id }) { version ->
@@ -175,7 +175,7 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = pad) {
         item {
             Column(verticalArrangement = pad) {
-                Text("Instance:")
+                Text(stringResource(R.string.instance_label))
                 state.instances.forEach {
                     FilterChip(selected == it.name, { selected = it.name; vm.clearResults() }, { Text(it.name) })
                 }
@@ -186,10 +186,10 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
                 }
                 Row(horizontalArrangement = pad) {
                     OutlinedButton({ picker.launch(arrayOf("*/*")) },
-                        enabled = instance != null && !state.busy) { Text("Import file") }
+                        enabled = instance != null && !state.busy) { Text(stringResource(R.string.import_file)) }
                     if (type == ContentType.MODS) {
                         OutlinedButton({ instance?.let { vm.updateInstalledMods(it) } },
-                            enabled = instance != null && !state.busy) { Text("Update mods") }
+                            enabled = instance != null && !state.busy) { Text(stringResource(R.string.update_mods)) }
                     }
                 }
             }
@@ -203,7 +203,7 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
                             Text(if (file.name.endsWith(".disabled")) "Enable" else "Disable")
                         }
                     }
-                    TextButton({ vm.deleteContent(file) }) { Text("Delete") }
+                    TextButton({ vm.deleteContent(file) }) { Text(stringResource(R.string.delete)) }
                 }
             }
         }
@@ -215,10 +215,10 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
                         FilterChip(!curse, { curse = false; vm.clearResults() }, { Text("Modrinth") })
                         FilterChip(curse, { curse = true; vm.clearResults() }, { Text("CurseForge") })
                     }
-                    OutlinedTextField(query, { query = it }, label = { Text("Search mods") },
+                    OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.search_mods)) },
                         modifier = Modifier.fillMaxWidth())
                     Button({ instance?.let { vm.searchMods(it, query, curse) } },
-                        enabled = instance != null && !state.busy) { Text("Search") }
+                        enabled = instance != null && !state.busy) { Text(stringResource(R.string.search)) }
                 }
             }
             items(state.projects, key = { "project-" + it.id }) { project ->
@@ -227,7 +227,7 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
                         Text(project.title, style = MaterialTheme.typography.titleMedium)
                         Text(project.description)
                         TextButton({ instance?.let { vm.installMod(it, project, curse) } },
-                            enabled = instance != null && !state.busy) { Text("Install") }
+                            enabled = instance != null && !state.busy) { Text(stringResource(R.string.install)) }
                     }
                 }
             }
