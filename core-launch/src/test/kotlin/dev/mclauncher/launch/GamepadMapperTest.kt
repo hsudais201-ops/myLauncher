@@ -75,4 +75,32 @@ class GamepadMapperTest {
         mapper.releaseAll()
         assertEquals(listOf("key 340 false", "key 68 false"), takeLog())
     }
+
+    @Test
+    fun aRemappedButtonDoesItsNewFunction() {
+        mapper.bindings = GamepadBindings().with(Button.A, GameFunction.ATTACK).with(Button.Y, GameFunction.NOTHING)
+        mapper.button(Button.A, true)
+        mapper.button(Button.A, false)
+        mapper.button(Button.Y, true)
+        mapper.button(Button.Y, false)
+        assertEquals(listOf("mouse 0 true", "mouse 0 false"), takeLog())
+    }
+
+    @Test
+    fun menusStillClickAndGoBackAfterRemapping() {
+        grabbed = false
+        mapper.bindings = GamepadBindings().with(Button.A, GameFunction.NOTHING).with(Button.B, GameFunction.JUMP)
+        mapper.button(Button.A, true)
+        mapper.button(Button.B, true)
+        assertEquals(listOf("pointer 500 250", "mouse 0 true", "key 256 true"), takeLog())
+    }
+
+    @Test
+    fun bindingsSurviveSavingAndUnknownTextIsSkipped() {
+        val changed = GamepadBindings().with(Button.L3, GameFunction.CHAT)
+        assertEquals("L3=CHAT", changed.save())
+        assertEquals(changed, GamepadBindings.load(changed.save() + ",junk,Z=CHAT,A=FLY"))
+        assertEquals("", changed.with(Button.L3, GameFunction.SPRINT).save())
+        assertEquals(GamepadBindings(), GamepadBindings.load(""))
+    }
 }

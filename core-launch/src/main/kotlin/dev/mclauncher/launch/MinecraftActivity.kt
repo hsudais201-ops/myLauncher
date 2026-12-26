@@ -2,6 +2,7 @@ package dev.mclauncher.launch
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -120,12 +121,39 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             }
             keyboard.show()
         }
+        add("Gamepad") { showButtonList() }
         if (gyro.available) add(gyro.label) { button ->
             gyro.next()
             button.text = gyro.label
         }
         root.addView(bar, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+    }
+
+    /** Lists the gamepad buttons; picking one offers what it can do instead. */
+    private fun showButtonList() {
+        val buttons = GamepadMapper.Button.values()
+        val rows = buttons.map { "${it.name}: ${gamepad.bindings[it].label}" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Gamepad buttons in the world")
+            .setItems(rows) { _, index -> showFunctionList(buttons[index]) }
+            .setNeutralButton("Reset all") { _, _ -> gamepad.bindings = GamepadBindings() }
+            .setPositiveButton("Done", null)
+            .show()
+    }
+
+    private fun showFunctionList(button: GamepadMapper.Button) {
+        val functions = GameFunction.values()
+        AlertDialog.Builder(this)
+            .setTitle("Button ${button.name}")
+            .setSingleChoiceItems(functions.map { it.label }.toTypedArray(), gamepad.bindings[button].ordinal) {
+                    dialog, index ->
+                gamepad.bindings = gamepad.bindings.with(button, functions[index])
+                dialog.dismiss()
+                showButtonList()
+            }
+            .setNegativeButton("Back") { _, _ -> showButtonList() }
+            .show()
     }
 
     override fun onResume() {

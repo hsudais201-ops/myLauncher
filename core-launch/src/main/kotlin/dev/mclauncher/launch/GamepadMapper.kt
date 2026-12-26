@@ -9,6 +9,9 @@ import kotlin.math.min
  * left stick moves a pointer and the right stick scrolls.
  */
 class GamepadMapper(private val output: Output) {
+    /** What the buttons do in the world. Change it only while nothing is held. */
+    var bindings = GamepadBindings()
+
     interface Output {
         fun grabbed(): Boolean
         fun key(key: Int, down: Boolean)
@@ -119,22 +122,22 @@ class GamepadMapper(private val output: Output) {
         walking.addAll(wanted)
     }
 
-    private fun action(button: Button, grabbed: Boolean): Action? = when (button) {
-        Button.A -> if (grabbed) Press(32) else Click(0) // jump
-        Button.B -> Press(if (grabbed) 340 else 256) // sneak, or Escape
-        Button.X -> if (grabbed) Press(70) else Click(1) // swap hands
-        Button.Y -> Press(69) // inventory
-        Button.L1 -> Wheel(1f) // previous hotbar slot
-        Button.R1 -> Wheel(-1f)
-        Button.L2 -> Click(1) // use
-        Button.R2 -> Click(0) // attack
-        Button.L3 -> Press(341) // sprint
-        Button.START -> Press(256)
-        Button.SELECT -> Press(258) // player list
-        Button.UP -> Press(294) // F5, camera
-        Button.DOWN -> Press(81) // drop
-        Button.LEFT -> Press(292) // F3
-        Button.RIGHT -> Press(84) // chat
+    private fun action(button: Button, grabbed: Boolean): Action? {
+        // In menus A, B and X always click and go back, so no remapping can lock the player out.
+        if (!grabbed) when (button) {
+            Button.A -> return Click(0)
+            Button.B -> return Press(256) // Escape
+            Button.X -> return Click(1)
+            else -> Unit
+        }
+        return when (val function = bindings[button]) {
+            GameFunction.NOTHING -> null
+            GameFunction.ATTACK -> Click(0)
+            GameFunction.USE -> Click(1)
+            GameFunction.PREVIOUS_SLOT -> Wheel(1f)
+            GameFunction.NEXT_SLOT -> Wheel(-1f)
+            else -> Press(function.key)
+        }
     }
 
     private fun send(action: Action, down: Boolean) {

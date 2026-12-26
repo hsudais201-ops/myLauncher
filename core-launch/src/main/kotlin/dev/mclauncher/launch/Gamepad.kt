@@ -45,10 +45,23 @@ internal class Gamepad(context: Context) : Choreographer.FrameCallback {
             schedule() // to hide it again once the menu closes
         }
     })
+    private val preferences = context.getSharedPreferences("gamepad", Context.MODE_PRIVATE)
     private var scheduled = false
     private var lastFrame = 0L
     private var hatX = 0f
     private var hatY = 0f
+
+    init {
+        mapper.bindings = GamepadBindings.load(preferences.getString("bindings", "").orEmpty())
+    }
+
+    var bindings: GamepadBindings
+        get() = mapper.bindings
+        set(value) {
+            mapper.releaseAll()
+            mapper.bindings = value
+            preferences.edit().putString("bindings", value.save()).apply()
+        }
 
     fun resize(width: Int, height: Int) = mapper.resize(width, height)
 

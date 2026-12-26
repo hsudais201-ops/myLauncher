@@ -28,7 +28,7 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Rendering bridge (M5): LWJGL jar swapped in for the game's own; OpenAL Soft for sound | Desktop tests pass; **not run on a device** |
 | Game screen: Play button, touch controls from your layout, look, tap, hold | Compiles; gestures unit-tested; **not run on a device** |
 | On-screen keyboard in game | Compiles; never run on a phone |
-| Gamepad (fixed button layout) | Compiles; never tried with a controller |
+| Gamepad, with button remapping from the in-game Gamepad button | Compiles; never tried with a controller |
 | Gyroscope aiming | Compiles; never tried on a phone |
 | Minecraft 1.12.2 and older (LWJGL 2) | **Not started** |
 | Minecraft 26.3+ (uses SDL3 instead of GLFW) | **Not started** |
