@@ -1,4 +1,4 @@
-# MC Launcher
+# Flame Launcher
 
 **Minecraft has never been started with it on a phone.** A first launch path for 1.13 to 1.16.5 is
 written and its parts are tested on desktop, but expect it to fail at first.
@@ -101,7 +101,7 @@ The LWJGL libraries are built from source first (Linux, with `ANDROID_NDK_HOME` 
     adb logcat -c
     adb logcat -s MCJVM AndroidRuntime DEBUG libc
 
-1. Open MC Launcher. Set Name `jre-17`. Either enter URL + SHA-256 and press Download, or press
+1. Open Flame Launcher. Set Name `jre-17`. Either enter URL + SHA-256 and press Download, or press
    "Import files" and select the archive(s). If a build is split (universal + arm64), select both.
 2. A card "jre-17: Java 17 (aarch64)" appears.
 3. Press **Run probe**. Expected logcat (untested on device; versions and paths will differ):
