@@ -1,6 +1,6 @@
-# Known-good set, not necessarily the newest; Android Studio will offer upgrades.
+# Android 16 (API 36) build toolchain.
 [versions]
-agp = "8.7.3"
+agp = "8.9.1"
 kotlin = "2.0.21"
 composeBom = "2024.12.01"
 coroutines = "1.9.0"

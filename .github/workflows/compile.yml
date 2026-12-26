@@ -1,22 +1,32 @@
-# Compiles the code to catch errors. Builds no APK and uploads nothing.
-name: Compile check
+# Build, test, package, and verify the Android launcher and all native runtime libraries.
+name: Android verification
 on:
   push:
+    branches: [main, 'build/**']
+  pull_request:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: android-verification-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
 jobs:
-  compile:
+  android:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Test 16 KB alignment checkers
+        run: |
+          bash -n tools/check-16kb-elf.sh tools/test-check-16kb-elf.sh tools/check-apk-zip-alignment.sh tools/test-check-apk-zip-alignment.sh
+          bash tools/test-check-16kb-elf.sh
+          bash tools/test-check-apk-zip-alignment.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - name: Install desktop EGL for the GLFW test, and JDK 8 for the unpack200 test
+      - name: Install desktop EGL for the GLFW test, and JDK 8 for unpack200 tests
         run: sudo apt-get update -q && sudo apt-get install -y -q libegl-dev libgles-dev libegl-mesa0 openjdk-8-jdk-headless
       - name: Test native loader and GLFW layer on desktop
         run: bash tools/host-test/run.sh
@@ -26,13 +36,53 @@ jobs:
         run: bash ./gradlew --no-daemon --continue testDebugUnitTest
       - name: Compile native code (arm64)
         run: bash ./gradlew --no-daemon :native-bridge:externalNativeBuildDebug
-      - name: Fetch LWJGL and libffi sources
+      - name: Verify native bridge 16 KB ELF alignment
+        run: bash tools/check-16kb-elf.sh native-bridge/build/intermediates/cxx
+      - name: Fetch LWJGL and native dependency sources
         run: bash tools/lwjgl/fetch.sh "$RUNNER_TEMP/lwjgl"
       - name: Test LWJGL, OpenGL and sound on the GLFW layer (desktop)
         run: bash tools/lwjgl/test.sh "$RUNNER_TEMP/lwjgl" "$RUNNER_TEMP/lwjgl-test"
-      - name: Build LWJGL natives (arm64)
+      - name: Build LWJGL and runtime natives (arm64)
+        run: bash tools/lwjgl/build.sh android "$RUNNER_TEMP/lwjgl" "$RUNNER_TEMP/lwjgl-arm64"
+      - name: Verify generated LWJGL and runtime libraries use 16 KB ELF alignment
+        run: bash tools/check-16kb-elf.sh "$RUNNER_TEMP/lwjgl-arm64"
+      - name: Package generated LWJGL libraries and matching Java bindings
         run: |
-          bash tools/lwjgl/build.sh android "$RUNNER_TEMP/lwjgl" "$RUNNER_TEMP/lwjgl-arm64"
-          for lib in "$RUNNER_TEMP"/lwjgl-arm64/*.so; do
-            readelf -h "$lib" | grep -q AArch64 || { echo "$lib is not arm64"; exit 1; }
+          output="$RUNNER_TEMP/lwjgl-arm64"
+          destination="app-ui/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$destination"
+          for library in \
+            liblwjgl.so liblwjgl_opengl.so liblwjgl_opengles.so \
+            liblwjgl_stb.so liblwjgl_tinyfd.so libgl4es.so \
+            libopenal.so libunpack200.so; do
+            test -s "$output/$library"
+            install -m 0644 "$output/$library" "$destination/$library"
           done
+          bash tools/lwjgl/jar.sh "$RUNNER_TEMP/lwjgl" app-ui/src/main/assets/lwjgl.jar
+          test -s app-ui/src/main/assets/lwjgl.jar
+      - name: Assemble debug APK
+        run: bash ./gradlew --no-daemon :app-ui:assembleDebug
+      - name: Verify packaged APK contains every required LWJGL runtime library
+        run: |
+          apk="app-ui/build/outputs/apk/debug/app-ui-debug.apk"
+          test -s "$apk"
+          mkdir -p "$RUNNER_TEMP/apk-native"
+          unzip -q "$apk" 'lib/arm64-v8a/*.so' -d "$RUNNER_TEMP/apk-native"
+          packaged="$RUNNER_TEMP/apk-native/lib/arm64-v8a"
+          unzip -Z1 "$apk" | grep -Fxq 'assets/lwjgl.jar'
+          for library in \
+            libmcjvm.so libglfw.so liblwjgl.so liblwjgl_opengl.so liblwjgl_opengles.so \
+            liblwjgl_stb.so liblwjgl_tinyfd.so libgl4es.so \
+            libopenal.so libunpack200.so; do
+            test -s "$packaged/$library" || { echo "Missing packaged native library: $library" >&2; exit 1; }
+          done
+          bash tools/check-16kb-elf.sh "$packaged"
+      - name: Verify APK 16 KB ZIP alignment
+        run: bash tools/check-apk-zip-alignment.sh app-ui/build/outputs/apk/debug/app-ui-debug.apk
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: flame-launcher-debug-apk
+          path: app-ui/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7

@@ -17,7 +17,7 @@ case $target in
     host=(--host=aarch64-linux-android)
     jni=()  # jni.h comes with the NDK
     ffi_headers=$L/core/src/main/c/libffi/aarch64
-    link=(-Wl,-z,max-page-size=16384 -llog) ;;
+    link=(-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 -llog) ;;
   host)
     export CC=${CC:-gcc}
     host=()
@@ -62,7 +62,7 @@ cmake_args=(-DNOX11=ON -DDEFAULT_ES=2 -DCMAKE_BUILD_TYPE=Release)
 if [ "$target" = android ]; then
   cmake_args+=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26
-    -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384)
+    "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384")
 fi
 rm -rf "$src/gl4es/lib"/libGL*  # both targets write here
 { cmake -S "$src/gl4es" -B "$work/gl4es" "${cmake_args[@]}" && cmake --build "$work/gl4es" -j"$(nproc)"; } \
@@ -76,7 +76,7 @@ al_args=(-DALSOFT_UTILS=OFF -DALSOFT_EXAMPLES=OFF -DALSOFT_INSTALL=OFF -DCMAKE_B
 if [ "$target" = android ]; then
   al_args+=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static
-    -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384)
+    "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384")
 fi
 { cmake -S "$src/openal-soft" -B "$work/openal" "${al_args[@]}" && cmake --build "$work/openal" -j"$(nproc)"; } \
   >"$work/openal.log" 2>&1 || { tail -30 "$work/openal.log"; exit 1; }
@@ -89,7 +89,7 @@ jdk=$src/jdk8u/jdk/src
 pack=$jdk/share/native/com/sun/java/util/jar/pack
 if [ "$target" = android ]; then
   cxx=$CC++
-  cxx_flags=(-static-libstdc++ -Wl,-z,max-page-size=16384)
+  cxx_flags=(-static-libstdc++ -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384)
 else
   cxx=g++
   cxx_flags=()
