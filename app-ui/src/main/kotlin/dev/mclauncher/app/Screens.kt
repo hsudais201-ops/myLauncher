@@ -1,19 +1,14 @@
 package dev.mclauncher.app
 
-import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.horizontalScroll
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Rect
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import dev.mclauncher.auth.Account
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,14 +18,20 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import dev.mclauncher.auth.Account
 import dev.mclauncher.download.Mirror
 import dev.mclauncher.mods.ContentType
 import dev.mclauncher.mods.Loader
 import dev.mclauncher.versions.Instance
 import dev.mclauncher.versions.Renderer
+import java.io.File
 
 private val pad = Arrangement.spacedBy(8.dp)
 
@@ -73,12 +74,27 @@ fun InstancesScreen(state: LauncherState, vm: LauncherViewModel, openTab: (Int) 
 }
 
 @Composable
+private fun ConfirmDelete(name: String, dismiss: () -> Unit, delete: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(R.string.delete_question, name)) },
+        text = { Text(stringResource(R.string.cannot_undo)) },
+        confirmButton = { TextButton({ dismiss(); delete() }) { Text(stringResource(R.string.delete)) } },
+        dismissButton = { TextButton(dismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
 private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> Unit) {
     var name by remember { mutableStateOf(instance.name) }
     var ram by remember { mutableStateOf(instance.ramMb.toFloat()) }
     var jvmArgs by remember { mutableStateOf(instance.jvmArgs) }
     var runtime by remember { mutableStateOf(instance.runtime) }
     var renderer by remember { mutableStateOf(instance.renderer) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        ConfirmDelete(instance.name, { confirmDelete = false }) { vm.delete(instance); close() }
+    }
     val runtimes = vm.uiState.value.runtimes
     val maxRam = maxOf(1024, vm.deviceRamMb * 3 / 4).toFloat()
     AlertDialog(
@@ -111,7 +127,7 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
                 Text(stringResource(R.string.renderer_note), style = MaterialTheme.typography.bodySmall)
                 Row {
                     TextButton({ vm.duplicate(instance, "$name copy"); close() }) { Text(stringResource(R.string.duplicate)) }
-                    TextButton({ vm.delete(instance); close() }) { Text(stringResource(R.string.delete)) }
+                    TextButton({ confirmDelete = true }) { Text(stringResource(R.string.delete)) }
                 }
             }
         },
@@ -172,6 +188,8 @@ fun InstallScreen(state: LauncherState, vm: LauncherViewModel) {
 
 @Composable
 fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
+    var doomed by remember { mutableStateOf<File?>(null) }
+    doomed?.let { file -> ConfirmDelete(file.name, { doomed = null }) { vm.deleteContent(file) } }
     var selected by rememberSaveable { mutableStateOf("") }
     var typeName by rememberSaveable { mutableStateOf(ContentType.MODS.name) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -215,7 +233,7 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
                             Text(if (file.name.endsWith(".disabled")) "Enable" else "Disable")
                         }
                     }
-                    TextButton({ vm.deleteContent(file) }) { Text(stringResource(R.string.delete)) }
+                    TextButton({ doomed = file }) { Text(stringResource(R.string.delete)) }
                 }
             }
         }
