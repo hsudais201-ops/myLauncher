@@ -32,10 +32,13 @@ import dev.mclauncher.versions.Instance
 private val pad = Arrangement.spacedBy(8.dp)
 
 @Composable
-fun InstancesScreen(state: LauncherState, vm: LauncherViewModel) {
+fun InstancesScreen(state: LauncherState, vm: LauncherViewModel, openTab: (Int) -> Unit) {
+    // Runtimes are added on another tab, by another view model.
+    LaunchedEffect(Unit) { vm.refresh() }
     var editing by remember { mutableStateOf<Instance?>(null) }
     var browsing by remember { mutableStateOf<Instance?>(null) }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = pad) {
+        item { SetupGuide(state, openTab) }
         if (state.instances.isEmpty()) item { Text("No instances yet. Create one in the Install tab.") }
         items(state.instances, key = { it.name }) { instance ->
             Card(Modifier.fillMaxWidth()) {

@@ -73,7 +73,7 @@ private fun App(vm: LauncherViewModel) {
             }
             if (state.message.isNotEmpty()) Text(state.message, Modifier.padding(horizontal = 16.dp))
             when (tab) {
-                0 -> InstancesScreen(state, vm)
+                0 -> InstancesScreen(state, vm) { tab = it }
                 1 -> InstallScreen(state, vm)
                 2 -> ModsScreen(state, vm)
                 3 -> AccountsScreen(state, vm)

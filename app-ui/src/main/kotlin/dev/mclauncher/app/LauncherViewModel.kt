@@ -195,7 +195,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         // The installer patches the vanilla client, so that has to be in place first.
         val vanilla = repository.install(minecraft, ::status)
         val runtime = pickRuntime(runtimes.list(), vanilla.javaMajor, "")
-            ?: throw IOException("Add a Java ${vanilla.javaMajor} runtime in the Java tab first")
+            ?: throw IOException("Add a Java ${vanilla.javaMajor} runtime in the Settings tab first")
         status("Downloading the ${loader.id} installer")
         val jar = File(getApplication<Application>().cacheDir, "${loader.id}-installer.jar")
         try {
@@ -236,13 +236,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 waited += 500
                 val code = exitCode()
                 if (code != null) {
-                    if (code != 0) throw IOException("The installer failed (exit $code). See the log in the Java tab")
+                    if (code != 0) throw IOException("The installer failed (exit $code). See the log in the Settings tab")
                     break
                 }
                 if (gamePid() != null) {
                     started = true
                 } else if (exitCode() == null) { // read again: it may have just finished
-                    if (started) throw IOException("The installer process died. See the log in the Java tab")
+                    if (started) throw IOException("The installer process died. See the log in the Settings tab")
                     if (waited >= 20_000) throw IOException("Java did not start. Keep the launcher open and retry")
                 }
             }
@@ -299,7 +299,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Shows the exact command. */
     fun preview(instance: Instance) = task {
         val prepared = prepare(instance, null)
-        val java = prepared.runtime?.let { "${it.name} (Java ${it.majorVersion})" } ?: "none installed, see the Java tab"
+        val java = prepared.runtime?.let { "${it.name} (Java ${it.majorVersion})" } ?: "none installed, see the Settings tab"
         val text = "Needs Java ${prepared.version.javaMajor}. Runtime: $java\n\n" +
             prepared.command.redacted(prepared.account.accessToken)
         state.update { it.copy(preview = text) }
@@ -319,7 +319,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
         val prepared = prepare(instance, jar)
         val runtime = prepared.runtime
-            ?: throw IOException("Add a Java ${prepared.version.javaMajor} runtime in the Java tab first")
+            ?: throw IOException("Add a Java ${prepared.version.javaMajor} runtime in the Settings tab first")
         if (!files.clientJar(prepared.version.jarId).isFile) throw IOException("Game files are missing. Use Repair")
         val (classpath, jvmArgs) = prepared.command.splitClasspath()
         val start = GameStart(runtime.home, jvmArgs, classpath, prepared.command.mainClass,
@@ -438,7 +438,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             val curse = CursePack.isCursePack(temp)
             val importer = Mrpack(downloader)
             val curseForge = CurseForge(downloader, state.value.curseKey)
-            if (curse && state.value.curseKey.isBlank()) throw IOException("Enter your CurseForge API key in the Java tab")
+            if (curse && state.value.curseKey.isBlank()) throw IOException("Enter your CurseForge API key in the Settings tab")
             val pack = if (curse) CursePack.read(temp) else importer.read(temp)
             val name = pack.name.replace(Regex("[^A-Za-z0-9 ._()-]"), "_").trim('.', ' ').take(48)
             if (instances.dir(name).exists()) throw IOException("\"$name\" already exists")

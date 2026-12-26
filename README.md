@@ -89,6 +89,9 @@ The code compiles in CI, but nothing has run on a phone yet.
   Its page names no download location or license, so check both before relying on it.
   Start with Java 17 or 21. Java 8 builds with `.pack` files are unpacked on import, which needs the `tools/lwjgl` build steps.
 
+The Play tab shows a short getting-started list until there is an account, an instance and a Java
+runtime (compiles; not tried on a device).
+
 ## Build and install
 The LWJGL libraries are built from source first (Linux, with `ANDROID_NDK_HOME` set):
 
