@@ -7,7 +7,7 @@ checker="$repo_root/check-16kb-elf.sh"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 ndk="$tmp/ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
-mkdir -p "$ndk" "$tmp/good" "$tmp/bad" "$tmp/no-load" "$tmp/no-relro" "$tmp/bad-relro" "$tmp/empty"
+mkdir -p "$ndk" "$tmp/good" "$tmp/bad" "$tmp/no-load" "$tmp/no-relro" "$tmp/bad-relro" "$tmp/safe-relro" "$tmp/empty"
 cat > "$ndk/llvm-readelf" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -31,9 +31,9 @@ esac
 MOCK
 chmod +x "$ndk/llvm-readelf"
 touch "$tmp/good/good.so" "$tmp/good/large.so" "$tmp/bad/bad.so" \
-  "$tmp/no-load/no-load.so" "$tmp/no-relro/no-relro.so" "$tmp/bad-relro/bad-relro.so"
+  "$tmp/no-load/no-load.so" "$tmp/no-relro/no-relro.so" "$tmp/bad-relro/bad-relro.so" "$tmp/safe-relro/safe-relro.so"
 export ANDROID_NDK_HOME="$tmp/ndk"
-bash "$checker" "$tmp/good" >/dev/null
+bash "$checker" "$tmp/good" >/dev/null\nbash "$checker" "$tmp/safe-relro" >/dev/null
 if bash "$checker" "$tmp/bad" >/dev/null 2>&1; then echo 'FAIL: accepted 4 KB LOAD alignment' >&2; exit 1; fi
 if bash "$checker" "$tmp/no-load" >/dev/null 2>&1; then echo 'FAIL: accepted input without LOAD segments' >&2; exit 1; fi
 if bash "$checker" "$tmp/no-relro" >/dev/null 2>&1; then echo 'FAIL: accepted input without GNU_RELRO' >&2; exit 1; fi
