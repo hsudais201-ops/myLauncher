@@ -14,8 +14,11 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Test 16 KB ELF checker with mocked readelf output
-        run: bash -n tools/check-16kb-elf.sh tools/test-check-16kb-elf.sh && bash tools/test-check-16kb-elf.sh
+      - name: Test 16 KB alignment checkers
+        run: |
+          bash -n tools/check-16kb-elf.sh tools/test-check-16kb-elf.sh tools/check-apk-zip-alignment.sh tools/test-check-apk-zip-alignment.sh
+          bash tools/test-check-16kb-elf.sh
+          bash tools/test-check-apk-zip-alignment.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -49,6 +52,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/apk-native"
           unzip -q "$apk" 'lib/arm64-v8a/*.so' -d "$RUNNER_TEMP/apk-native"
           bash tools/check-16kb-elf.sh "$RUNNER_TEMP/apk-native"
+      - name: Verify APK 16 KB ZIP alignment
+        run: bash tools/check-apk-zip-alignment.sh app-ui/build/outputs/apk/debug/app-ui-debug.apk
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
