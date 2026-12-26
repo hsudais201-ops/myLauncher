@@ -76,7 +76,7 @@ al_args=(-DALSOFT_UTILS=OFF -DALSOFT_EXAMPLES=OFF -DALSOFT_INSTALL=OFF -DCMAKE_B
 if [ "$target" = android ]; then
   al_args+=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static
-    -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384)
+    "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384")
 fi
 { cmake -S "$src/openal-soft" -B "$work/openal" "${al_args[@]}" && cmake --build "$work/openal" -j"$(nproc)"; } \
   >"$work/openal.log" 2>&1 || { tail -30 "$work/openal.log"; exit 1; }
