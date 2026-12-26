@@ -49,6 +49,13 @@ private val pairedOptions = setOf(
 
 private val lwjgl3 = Regex("^org/lwjgl/lwjgl(-[a-z0-9]+)?/3\\.")
 
+// LWJGL 2's jars, of Minecraft 1.12.2 and older.
+private val lwjgl2 = Regex("^org/lwjgl/lwjgl/(lwjgl|lwjgl_util|lwjgl-platform)/2\\.")
+
+/** Versions that need the launcher's LWJGL 2 jar rather than the LWJGL 3 one. */
+val ResolvedVersion.usesLwjgl2: Boolean
+    get() = libraries.any { lwjgl2.containsMatchIn(it.path) }
+
 // The LWJGL modules the launcher has Android builds of. A newer Minecraft that asks for another one
 // is refused here, rather than crashing while it starts.
 private val builtModules = setOf(
@@ -58,11 +65,11 @@ private val builtModules = setOf(
 private val lwjglModule = Regex("^org/lwjgl/lwjgl-([a-z0-9]+)/")
 
 /**
- * What the launcher can start today: versions on LWJGL 3 (1.13 and newer) that need no more than
- * Java 25 and only the LWJGL modules it builds.
+ * What the launcher can start today: versions that need no more than Java 25 and only the LWJGL
+ * modules it builds, or LWJGL 2.
  */
 val ResolvedVersion.isPlayable: Boolean
-    get() = javaMajor <= 25 && libraries.any { lwjgl3.containsMatchIn(it.path) } &&
+    get() = javaMajor <= 25 && (usesLwjgl2 || libraries.any { lwjgl3.containsMatchIn(it.path) }) &&
         libraries.all { lib -> lwjglModule.find(lib.path)?.let { it.groupValues[1] in builtModules } ?: true }
 
 /**
@@ -108,9 +115,9 @@ object LaunchArguments {
         session: Session,
         lwjglJar: File? = null,
     ): LaunchCommand {
-        // [lwjglJar] matches the launcher's Android natives, so it replaces the game's LWJGL 3.
+        // [lwjglJar] matches the launcher's Android natives, so it replaces the game's LWJGL.
         val libraries = version.libraries
-            .filterNot { lwjglJar != null && lwjgl3.containsMatchIn(it.path) }
+            .filterNot { lwjglJar != null && (lwjgl3.containsMatchIn(it.path) || lwjgl2.containsMatchIn(it.path)) }
             .map { File(files.libraries, it.path) }
         val classpath = (listOfNotNull(lwjglJar) + libraries + files.clientJar(version.jarId))
             .joinToString(":") { it.absolutePath }

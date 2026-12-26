@@ -1,6 +1,6 @@
 # MC Launcher
 
-**Minecraft has never been started with it on a phone.** A first launch path for 1.13 and newer (including 26.3 and 26.4, which use SDL3) is
+**Minecraft has never been started with it on a phone.** A first launch path for old and new versions (1.12.2 and older, 1.13 to 26.4) is
 written and its parts are tested on desktop, but expect it to fail at first.
 
 ## Status
@@ -31,7 +31,7 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | On-screen keyboard in game | Compiles; never run on a phone |
 | Gamepad, with button remapping from the in-game Gamepad button | Compiles; never tried with a controller |
 | Gyroscope aiming | Compiles; never tried on a phone |
-| Minecraft 1.12.2 and older (LWJGL 2) | **Not started** |
+| Minecraft 1.12.2 and older: the LWJGL 2 API from [lwjglx](https://github.com/WMCL-Development/lwjglx) (MIT) over LWJGL 3, drawn by GL4ES | Desktop test of the calls such a game makes; **no real game run**, on a device or elsewhere |
 | Minecraft 26.3+: SDL3 with the launcher's own video driver, on the GLFW layer (`tools/lwjgl/sdl/`) | Desktop test passes through LWJGL; arm64 build in CI; **not run on a device** |
 | Physical keyboard and mouse into the GLFW layer | Compiles; not tried on a device |
 | Renderer choice per instance (GL4ES, MobileGlues, [LTW](https://github.com/MojoLauncher/LTW) (LGPL-3.0, 1.17+), or an imported OpenGL ES-based `.so`); no Zink or ANGLE | Compiles; MobileGlues on 1.16.5 and older is untried |
@@ -105,6 +105,7 @@ The LWJGL libraries are built from source first (Linux, with `ANDROID_NDK_HOME` 
     bash tools/lwjgl/fetch.sh build/lwjgl
     bash tools/lwjgl/build.sh android build/lwjgl app-ui/src/main/jniLibs/arm64-v8a
     bash tools/lwjgl/jar.sh build/lwjgl app-ui/src/main/assets/lwjgl.jar
+    bash tools/lwjgl/jar.sh build/lwjgl app-ui/src/main/assets/lwjgl2.jar lwjgl2
     ./gradlew :app-ui:installDebug
 
 ## Test

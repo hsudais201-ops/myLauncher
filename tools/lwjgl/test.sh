@@ -58,6 +58,15 @@ LD_LIBRARY_PATH="$work/natives:$work/mg" MCL_HOST_SURFACE=64x32 EGL_PLATFORM=sur
   -Dorg.lwjgl.glfw.libname="$work/natives/libglfw.so" -Dorg.lwjgl.sdl.libname="$work/natives/libSDL3.so" \
   -Dorg.lwjgl.opengl.libname="$work/natives/libmobileglues.so" -Dorg.lwjgl.system.allocator=system SdlTest
 
+# The LWJGL 2 jar, for Minecraft 1.12.2 and older, on GL4ES.
+bash "$root/tools/lwjgl/jar.sh" "$src" "$work/lwjgl2.jar" lwjgl2
+mkdir -p "$work/classes2"
+javac -encoding UTF-8 -cp "$work/lwjgl2.jar" -d "$work/classes2" "$root"/tools/lwjgl/test2/*.java
+MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless LIBGL_ES=2 LIBGL_GL=21 MCL_GL_LIBRARY="$work/natives/libgl4es.so" \
+  ALSOFT_DRIVERS=null timeout 60 java -cp "$work/classes2:$work/lwjgl2.jar" -Dorg.lwjgl.librarypath="$work/natives" \
+  -Dorg.lwjgl.opengl.libname="$work/natives/libgl4es.so" -Dorg.lwjgl.openal.libname="$work/natives/libopenal.so" \
+  -Dorg.lwjgl.system.allocator=system Lwjgl2Test
+
 # Sound, with OpenAL Soft's silent driver: there is no sound card here.
 ALSOFT_DRIVERS=null timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
   -Dorg.lwjgl.openal.libname="$work/natives/libopenal.so" -Dorg.lwjgl.system.allocator=system AlTest

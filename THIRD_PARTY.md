@@ -11,6 +11,7 @@
 | MobileGlues | LGPL-2.1 | Downloaded at a pinned commit, built as the separate `libmobileglues.so`, not modified |
 | glslang, SPIRV-Cross, xxHash, cJSON, flat_hash_map, FSR1 (inside MobileGlues) | BSD-style and others for glslang, Apache-2.0, BSD-2-Clause, MIT, BSL-1.0, MIT | Compiled into `libmobileglues.so` |
 | unpack200 (OpenJDK 8) | GPL-2.0 with Classpath exception | Downloaded at a pinned commit, built as the separate program `libunpack200.so`, not modified |
+| lwjglx | MIT | Downloaded at a pinned commit and **altered** by `tools/lwjgl/lwjglx.py` (keys without a character are no longer lost), compiled into `lwjgl2.jar`. It contains code from LWJGL 2 (BSD-3-Clause) |
 | SDL 3.4.22 | zlib | Downloaded at a pinned commit and **altered** by `tools/lwjgl/sdl/patch.py` (adds the launcher's video driver, builds for Android as for Linux), built as `libSDL3.so` |
 | shaderc 2025.5, glslang, SPIRV-Tools, SPIRV-Headers | Apache-2.0; BSD-style and others for glslang | Downloaded at pinned commits, built as `libshaderc.so`, not modified |
 | SPIRV-Cross (Vulkan SDK 1.4.341.0) | Apache-2.0 | Downloaded at a pinned commit, built as `libspirv-cross.so`, not modified |

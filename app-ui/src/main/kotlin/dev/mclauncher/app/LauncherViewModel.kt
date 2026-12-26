@@ -62,6 +62,7 @@ import dev.mclauncher.versions.ResolvedVersion
 import dev.mclauncher.versions.glLibrary
 import dev.mclauncher.versions.isArm64Library
 import dev.mclauncher.versions.isPlayable
+import dev.mclauncher.versions.usesLwjgl2
 import dev.mclauncher.versions.preferOpenGl
 import dev.mclauncher.versions.RemoteVersion
 import dev.mclauncher.versions.Session
@@ -448,7 +449,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun play(instance: Instance) = task(text(R.string.game_started)) {
         val app = getApplication<Application>()
-        if (!repository.resolve(instance.versionId).isPlayable) {
+        val wanted = repository.resolve(instance.versionId)
+        if (!wanted.isPlayable) {
             throw IOException(text(R.string.version_not_playable))
         }
         if (gamePid() != null) {
@@ -456,9 +458,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             throw IOException(text(R.string.java_busy_stop))
         }
         state.update { it.copy(gameRunning = false) }
-        val jar = File(app.filesDir, "lwjgl.jar")
+        val jarName = if (wanted.usesLwjgl2) "lwjgl2.jar" else "lwjgl.jar"
+        val jar = File(app.filesDir, jarName)
         try {
-            app.assets.open("lwjgl.jar").use { input -> jar.outputStream().use { input.copyTo(it) } }
+            app.assets.open(jarName).use { input -> jar.outputStream().use { input.copyTo(it) } }
         } catch (e: FileNotFoundException) {
             throw IOException(text(R.string.no_lwjgl))
         }

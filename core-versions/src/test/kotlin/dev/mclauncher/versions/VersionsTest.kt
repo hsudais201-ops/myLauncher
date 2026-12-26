@@ -70,6 +70,22 @@ class VersionsTest {
         assertEquals(emptyList<String>(), args("new-s", "--demo"))
     }
 
+    @Test fun swapsLwjgl2AsWell() {
+        fun lib(name: String, path: String) =
+            """{"name":"$name","downloads":{"artifact":{"path":"$path","url":"u","sha1":""}}}"""
+        write("twelve", """{"id":"twelve","mainClass":"m","minecraftArguments":"","libraries":[
+            ${lib("org.lwjgl.lwjgl:lwjgl:2.9.4", "org/lwjgl/lwjgl/lwjgl/2.9.4/lwjgl-2.9.4.jar")},
+            ${lib("org.lwjgl.lwjgl:lwjgl_util:2.9.4", "org/lwjgl/lwjgl/lwjgl_util/2.9.4/lwjgl_util-2.9.4.jar")},
+            ${lib("a:x:1", "a/x/1/x-1.jar")}]}""")
+        val files = GameFiles(root)
+        val version = runBlocking { VersionRepository(files, Downloader()).resolve("twelve") }
+        assertTrue(version.usesLwjgl2 && version.isPlayable)
+        val command = LaunchArguments.build(version, files, Instance("x", "twelve"), File(root, "game"),
+            Session("Steve", "uuid", "t", "legacy"), File(root, "ours.jar"))
+        assertEquals(listOf("ours.jar", "x-1.jar", "twelve.jar"),
+            command.splitClasspath().first.split(':').map { File(it).name })
+    }
+
     @Test fun swapsTheGamesLwjglForOurs() {
         fun lib(path: String) = """{"name":"a:b:1","downloads":{"artifact":{"path":"$path","url":"u","sha1":""}}}"""
         write("old", """{"id":"old","mainClass":"m","minecraftArguments":"","libraries":[

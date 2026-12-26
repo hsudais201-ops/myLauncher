@@ -94,3 +94,12 @@ fetch_commit spirv-cross KhronosGroup/SPIRV-Cross a0fba56c34a6700f1724bf9b751da5
 # release-3.4.22, with the launcher's video driver added by sdl/patch.py.
 fetch_commit sdl libsdl-org/SDL 4efb4a0d95e8187a77f2574d197e6843e483c5bf
 python3 -I "$(cd "$(dirname "$0")" && pwd)/sdl/patch.py" "$dir/sdl"
+# lwjglx (MIT) provides the LWJGL 2 API of Minecraft 1.12.2 and older on top of LWJGL 3.
+lwjglx_commit=2f93aa6dca7efa461c19a8eee1a9ea33b34c9f37
+if [ ! -d "$dir/lwjglx" ]; then
+  git init -q "$dir/lwjglx"
+  git -C "$dir/lwjglx" fetch -q --depth 1 https://github.com/WMCL-Development/lwjglx "$lwjglx_commit"
+  git -C "$dir/lwjglx" -c advice.detachedHead=false checkout -q FETCH_HEAD
+fi
+[ "$(git -C "$dir/lwjglx" rev-parse HEAD)" = "$lwjglx_commit" ] || { echo "unexpected lwjglx commit"; exit 1; }
+python3 -I "$(cd "$(dirname "$0")" && pwd)/lwjglx.py" "$dir/lwjglx"
