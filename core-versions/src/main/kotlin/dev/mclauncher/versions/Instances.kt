@@ -1,5 +1,6 @@
 package dev.mclauncher.versions
 
+import dev.mclauncher.download.replaceWith
 import java.io.File
 import java.io.IOException
 import org.json.JSONObject
@@ -48,7 +49,7 @@ class InstanceStore(private val root: File) {
             .put("jvmArgs", instance.jvmArgs)
             .put("runtime", instance.runtime)
             .put("renderer", instance.renderer.id)
-        File(dir(instance.name), "instance.json").writeText(json.toString())
+        File(dir(instance.name), "instance.json").replaceWith(json.toString().toByteArray())
     }
 
     /** Saves edited settings, renaming first if [edited] has a new name. */

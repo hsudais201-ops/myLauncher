@@ -3,6 +3,7 @@ package dev.mclauncher.auth
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import dev.mclauncher.download.objects
+import dev.mclauncher.download.replaceWith
 import java.io.File
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -42,7 +43,7 @@ class AccountStore(private val file: File) {
         }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
-        file.writeBytes(cipher.iv + cipher.doFinal(array.toString().toByteArray()))
+        file.replaceWith(cipher.iv + cipher.doFinal(array.toString().toByteArray()))
     }
 
     private fun key(): SecretKey {

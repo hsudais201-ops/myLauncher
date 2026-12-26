@@ -1,6 +1,7 @@
 package dev.mclauncher.input
 
 import java.io.File
+import java.io.IOException
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -66,5 +67,10 @@ class LayoutStore(private val file: File) {
     fun load(): ControlLayout =
         runCatching { ControlLayout.fromJson(file.readText()) }.getOrDefault(ControlLayout.DEFAULT)
 
-    fun save(layout: ControlLayout) = file.writeText(layout.toJson())
+    /** All at once, so being killed partway keeps the old layout. */
+    fun save(layout: ControlLayout) {
+        val temp = File(file.absolutePath + ".new")
+        temp.writeText(layout.toJson())
+        if (!temp.renameTo(file)) throw IOException("Cannot save the control layout")
+    }
 }
