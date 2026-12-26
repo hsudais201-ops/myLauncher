@@ -49,6 +49,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/apk-native"
           unzip -q "$apk" 'lib/arm64-v8a/*.so' -d "$RUNNER_TEMP/apk-native"
           bash tools/check-16kb-elf.sh "$RUNNER_TEMP/apk-native"
+      - name: Verify APK ZIP alignment for 16 KB pages
+        run: |
+          apk="app-ui/build/outputs/apk/debug/app-ui-debug.apk"
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk_root"
+          zipalign="$(find "$sdk_root/build-tools" -type f -name zipalign -perm -u+x | sort -V | tail -n 1)"
+          test -n "$zipalign"
+          "$zipalign" -c -P 16 -v 4 "$apk"
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
