@@ -4,6 +4,15 @@ import java.io.File
 import java.io.IOException
 import org.json.JSONObject
 
+/** The library that translates the game's desktop OpenGL. [id] is what is saved. */
+enum class Renderer(val id: String) {
+    AUTO(""), GL4ES("gl4es"), MOBILEGLUES("mobileglues");
+
+    companion object {
+        fun of(id: String) = values().firstOrNull { it.id == id } ?: AUTO
+    }
+}
+
 /** An isolated game directory bound to one version, with its own settings. */
 data class Instance(
     val name: String,
@@ -11,6 +20,7 @@ data class Instance(
     val ramMb: Int = 1024,
     val jvmArgs: String = "",
     val runtime: String = "", // empty: pick automatically
+    val renderer: Renderer = Renderer.AUTO,
 )
 
 class InstanceStore(private val root: File) {
@@ -21,7 +31,7 @@ class InstanceStore(private val root: File) {
         runCatching {
             val json = JSONObject(File(folder, "instance.json").readText())
             Instance(folder.name, json.getString("version"), json.optInt("ram", 1024), json.optString("jvmArgs"),
-                json.optString("runtime"))
+                json.optString("runtime"), Renderer.of(json.optString("renderer")))
         }.getOrNull()
     }.sortedBy { it.name.lowercase() }
 
@@ -37,6 +47,7 @@ class InstanceStore(private val root: File) {
             .put("ram", instance.ramMb)
             .put("jvmArgs", instance.jvmArgs)
             .put("runtime", instance.runtime)
+            .put("renderer", instance.renderer.id)
         File(dir(instance.name), "instance.json").writeText(json.toString())
     }
 

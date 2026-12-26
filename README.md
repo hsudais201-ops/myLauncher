@@ -33,7 +33,7 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Minecraft 1.12.2 and older (LWJGL 2) | **Not started** |
 | Minecraft 26.3+ (uses SDL3 instead of GLFW) | **Not started** |
 | Physical keyboard and mouse into the GLFW layer | Compiles; not tried on a device |
-| Renderer selection (M7) | Not started |
+| Renderer choice per instance (GL4ES or MobileGlues); no Zink or ANGLE | Compiles; MobileGlues on 1.16.5 and older is untried |
 | CurseForge modpack import, skin heads, theme setting, Run a JAR file | Compiles; not run |
 | Forge and NeoForge install (runs the official installer), mod search for both | Compiles; unit tests; installer never run on a device |
 | OptiFine | Not started |

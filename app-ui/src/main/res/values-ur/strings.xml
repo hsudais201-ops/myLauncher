@@ -95,4 +95,7 @@
     <string name="install">انسٹال کریں</string>
     <string name="delete_question">%1$s حذف کریں؟</string>
     <string name="ram_amount">RAM: %2$d MB میں سے %1$d MB</string>
+    <string name="renderer">رینڈرر</string>
+    <string name="renderer_note">GL4ES صرف Minecraft 1.16.5 اور اس سے پرانے ورژنز پر کام کرتا ہے؛ نئے ورژن MobileGlues استعمال کرتے ہیں۔</string>
+    <string name="rename">نام تبدیل کریں</string>
 </resources>

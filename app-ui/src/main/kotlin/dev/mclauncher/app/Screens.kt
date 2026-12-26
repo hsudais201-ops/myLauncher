@@ -30,6 +30,7 @@ import dev.mclauncher.download.Mirror
 import dev.mclauncher.mods.ContentType
 import dev.mclauncher.mods.Loader
 import dev.mclauncher.versions.Instance
+import dev.mclauncher.versions.Renderer
 
 private val pad = Arrangement.spacedBy(8.dp)
 
@@ -77,6 +78,7 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
     var ram by remember { mutableStateOf(instance.ramMb.toFloat()) }
     var jvmArgs by remember { mutableStateOf(instance.jvmArgs) }
     var runtime by remember { mutableStateOf(instance.runtime) }
+    var renderer by remember { mutableStateOf(instance.renderer) }
     val runtimes = vm.uiState.value.runtimes
     val maxRam = maxOf(1024, vm.deviceRamMb * 3 / 4).toFloat()
     AlertDialog(
@@ -96,6 +98,17 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
                 (listOf("") + runtimes).forEach {
                     FilterChip(runtime == it, { runtime = it }, { Text(it.ifEmpty { stringResource(R.string.automatic) }) })
                 }
+                Text(stringResource(R.string.renderer))
+                Renderer.values().forEach {
+                    FilterChip(renderer == it, { renderer = it }, {
+                        Text(when (it) {
+                            Renderer.AUTO -> stringResource(R.string.automatic)
+                            Renderer.GL4ES -> "GL4ES"
+                            Renderer.MOBILEGLUES -> "MobileGlues"
+                        })
+                    })
+                }
+                Text(stringResource(R.string.renderer_note), style = MaterialTheme.typography.bodySmall)
                 Row {
                     TextButton({ vm.duplicate(instance, "$name copy"); close() }) { Text(stringResource(R.string.duplicate)) }
                     TextButton({ vm.delete(instance); close() }) { Text(stringResource(R.string.delete)) }
@@ -106,9 +119,9 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
             TextButton({
                 // Rename and save are separate tasks, so only one of them runs per tap.
                 if (name != instance.name) vm.rename(instance, name)
-                else vm.save(instance.copy(ramMb = ram.toInt(), jvmArgs = jvmArgs, runtime = runtime))
+                else vm.save(instance.copy(ramMb = ram.toInt(), jvmArgs = jvmArgs, runtime = runtime, renderer = renderer))
                 close()
-            }) { Text(if (name != instance.name) "Rename" else "Save") }
+            }) { Text(stringResource(if (name != instance.name) R.string.rename else R.string.save)) }
         },
         dismissButton = { TextButton(close) { Text(stringResource(R.string.cancel)) } },
     )

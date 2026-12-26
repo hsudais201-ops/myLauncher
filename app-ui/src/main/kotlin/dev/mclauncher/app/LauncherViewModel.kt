@@ -42,6 +42,7 @@ import dev.mclauncher.mods.Mrpack
 import dev.mclauncher.mods.Project
 import dev.mclauncher.versions.GameFiles
 import dev.mclauncher.versions.Instance
+import dev.mclauncher.versions.Renderer
 import dev.mclauncher.versions.InstanceStore
 import dev.mclauncher.versions.LaunchArguments
 import dev.mclauncher.versions.LaunchCommand
@@ -313,7 +314,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             "-Dorg.lwjgl.freetype.libname=$nativeDir/libfreetype.so",
             "-Dorg.lwjgl.system.allocator=system",
         )
-        extra += "-Dorg.lwjgl.opengl.libname=$nativeDir/${version.glLibrary}"
+        extra += "-Dorg.lwjgl.opengl.libname=$nativeDir/${version.glLibrary(instance.renderer)}"
         if (account.server.isNotEmpty()) {
             val jar = ensureAuthlibInjector(downloader, File(getApplication<Application>().filesDir, "authlib.jar"))
             extra += "-javaagent:${jar.path}=${account.server}"
@@ -353,7 +354,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (!files.clientJar(prepared.version.jarId).isFile) throw IOException("Game files are missing. Use Repair")
         val (classpath, jvmArgs) = prepared.command.splitClasspath()
         val start = GameStart(runtime.home, jvmArgs, classpath, prepared.command.mainClass,
-            prepared.command.gameArgs, instances.gameDir(instance.name), prepared.version.glLibrary)
+            prepared.command.gameArgs, instances.gameDir(instance.name), prepared.version.glLibrary(instance.renderer))
         val intent = MinecraftActivity.intent(app, start).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         withContext(Dispatchers.Main) { app.startActivity(intent) }
     }
@@ -452,7 +453,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             if (instances.dir(name).exists()) continue // never overwrite an existing instance
             val json = JSONObject(text)
             instances.save(Instance(name, VersionRepository.checkId(json.getString("version")),
-                json.optInt("ram", 1024), json.optString("jvmArgs"), json.optString("runtime")))
+                json.optInt("ram", 1024), json.optString("jvmArgs"), json.optString("runtime"),
+                Renderer.of(json.optString("renderer"))))
         }
     }
 

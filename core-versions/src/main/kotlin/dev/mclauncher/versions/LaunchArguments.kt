@@ -62,7 +62,11 @@ val ResolvedVersion.isPlayable: Boolean
  * GL4ES translates. Newer ones need OpenGL 3.2, which MobileGlues translates.
  */
 val ResolvedVersion.glLibrary: String
-    get() = if (javaMajor <= 8) "libgl4es.so" else "libmobileglues.so"
+    get() = glLibrary(Renderer.AUTO)
+
+/** GL4ES stops at OpenGL 2.1, so choosing it has no effect on versions that need more. */
+fun ResolvedVersion.glLibrary(renderer: Renderer): String =
+    if (javaMajor <= 8 && renderer != Renderer.MOBILEGLUES) "libgl4es.so" else "libmobileglues.so"
 
 object LaunchArguments {
     fun build(
