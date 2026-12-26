@@ -38,8 +38,12 @@ for library in "${libraries[@]}"; do
     fi
   done <<< "$alignments"
 
-  relro="$(awk '$1 == "GNU_RELRO" { print $3, $6 }' <<< "$program_headers")"
-  [[ -n "$relro" ]] || { echo "Missing GNU_RELRO segment: $library" >&2; exit 1; }
+  relro="$(awk '$1 == "GNU_RELRO" { print $3, $6; exit }' <<< "$program_headers")"
+  if [[ -z "$relro" ]]; then
+    # Android's guidance explicitly accepts ELF files without a GNU_RELRO segment.
+    echo "16 KB LOAD alignment (no GNU_RELRO): $library"
+    continue
+  fi
   read -r relro_address relro_size <<< "$relro"
   [[ "$relro_address" =~ ^0x[0-9a-fA-F]+$ && "$relro_size" =~ ^0x[0-9a-fA-F]+$ ]] || {
     echo "Invalid GNU_RELRO address/size in $library: $relro" >&2
