@@ -82,7 +82,7 @@ The code compiles in CI, but nothing has run on a phone yet.
     tools/host-test/ Desktop test of the native loader
 
 ## You need
-- Android Studio with SDK 35, NDK 27.0.12077973, CMake 3.22.1, JDK 17 or newer
+- Android Studio with SDK 36, NDK 27.0.12077973, CMake 3.22.1, JDK 17 or newer
 - An arm64 phone with USB debugging
 - A Java runtime **built for Android** (bionic) as `.tar.xz`. Desktop Linux JDKs will not work.
   One source of build scripts is PojavLauncherTeam/android-openjdk-build-multiarch (GitHub).
