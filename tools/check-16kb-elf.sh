@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify every Android shared library produced for the app has 16 KB ELF LOAD alignment.
+# Verify every Android shared library has 16 KB LOAD and GNU_RELRO alignment.
 # usage: check-16kb-elf.sh <directory> [directory ...]
 set -euo pipefail
 
@@ -26,14 +26,29 @@ done
 (( ${#libraries[@]} > 0 )) || { echo "No shared libraries found in supplied output directories" >&2; exit 1; }
 
 for library in "${libraries[@]}"; do
-  alignments="$("$readelf" -lW "$library" | awk '$1 == "LOAD" { print $NF }')"
+  program_headers="$("$readelf" -lW "$library")"
+  alignments="$(awk '$1 == "LOAD" { print $NF }' <<< "$program_headers")"
   [[ -n "$alignments" ]] || { echo "No ELF LOAD segments found in $library" >&2; exit 1; }
   while IFS= read -r alignment; do
+    [[ "$alignment" =~ ^0x[0-9a-fA-F]+$ ]] || { echo "Invalid ELF LOAD alignment '$alignment': $library" >&2; exit 1; }
     value=$((16#${alignment#0x}))
     if (( value < 16384 )); then
       echo "ELF LOAD segment alignment $alignment is below 16 KB: $library" >&2
       exit 1
     fi
   done <<< "$alignments"
-  echo "16 KB ELF alignment: $library"
+
+  relro="$(awk '$1 == "GNU_RELRO" { print $3, $6 }' <<< "$program_headers")"
+  [[ -n "$relro" ]] || { echo "Missing GNU_RELRO segment: $library" >&2; exit 1; }
+  read -r relro_address relro_size <<< "$relro"
+  [[ "$relro_address" =~ ^0x[0-9a-fA-F]+$ && "$relro_size" =~ ^0x[0-9a-fA-F]+$ ]] || {
+    echo "Invalid GNU_RELRO address/size in $library: $relro" >&2
+    exit 1
+  }
+  relro_end=$((relro_address + relro_size))
+  if (( relro_end % 16384 != 0 )); then
+    printf 'GNU_RELRO end 0x%x is not 16 KB aligned: %s\n' "$relro_end" "$library" >&2
+    exit 1
+  fi
+  echo "16 KB LOAD and GNU_RELRO alignment: $library"
 done
