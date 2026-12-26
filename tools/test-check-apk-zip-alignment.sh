@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Regression tests for the APK 16 KB ZIP-alignment wrapper.
 # Uses a fake zipalign executable; no Android SDK or APK tooling is required.
 set -euo pipefail
@@ -9,7 +9,7 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/sdk/build-tools/35.0.0" "$tmp/sdk/build-tools/36.0.0"
 touch "$tmp/app.apk"
 cat > "$tmp/zipalign" <<'MOCK'
-#!/usr/bin/env bash
+#!/bin/bash
 set -euo pipefail
 printf '%s\n' "$@" > "$ZIPALIGN_LOG"
 exit "${ZIPALIGN_EXIT:-0}"
@@ -43,7 +43,7 @@ fi
 export ANDROID_HOME="$tmp/sdk"
 # The script should discover an executable build-tools zipalign when no override is set.
 cat > "$tmp/sdk/build-tools/36.0.0/zipalign" <<'MOCK'
-#!/usr/bin/env bash
+#!/bin/bash
 printf '%s\n' "$@" > "$ZIPALIGN_LOG"
 MOCK
 chmod +x "$tmp/sdk/build-tools/36.0.0/zipalign"
