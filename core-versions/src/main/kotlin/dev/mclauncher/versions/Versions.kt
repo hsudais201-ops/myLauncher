@@ -19,6 +19,9 @@ class GameFiles(val root: File) {
     fun versionDir(id: String) = File(root, "versions/$id")
     fun versionJson(id: String) = File(versionDir(id), "$id.json")
     fun clientJar(id: String) = File(versionDir(id), "$id.jar")
+
+    /** The game's logging configuration, as the launcher passes it to the game. */
+    fun logConfig(id: String) = File(assets, "log_configs/launcher-${VersionRepository.checkId(id)}")
 }
 
 object Rules {
@@ -79,6 +82,11 @@ class VersionRepository(val files: GameFiles, private val downloader: Downloader
         for (source in listOfNotNull(parent?.json, json)) {
             source.keys().forEach { merged.put(it, source.get(it)) }
         }
+        // Loader JSONs can carry an empty "logging", which must not remove the game's own.
+        val inherited = parent?.json?.optJSONObject("logging")
+        if (inherited != null && json.optJSONObject("logging")?.has("client") != true) {
+            merged.put("logging", inherited)
+        }
         val own = json.optJSONArray("libraries")?.objects().orEmpty().mapNotNull(::parseLibrary)
         // Child libraries win over the parent's copy of the same artifact.
         val libraries = (own + parent?.libraries.orEmpty()).distinctBy { artifactKey(it.path) }
@@ -125,6 +133,20 @@ class VersionRepository(val files: GameFiles, private val downloader: Downloader
         return Library(safePath(path), "$base/$path", lib.optString("sha1").ifEmpty { null })
     }
 
+    /**
+     * Fetches the logging configuration a version asks for. For 1.16.5 and older it is what closes
+     * the Log4Shell hole (a chat message could run code), so launching must not go on without it.
+     * Its XML console format is swapped for plain lines, without message lookups.
+     */
+    suspend fun ensureLogConfig(version: ResolvedVersion) {
+        val file = version.json.optJSONObject("logging")?.optJSONObject("client")?.optJSONObject("file") ?: return
+        val id = checkId(file.getString("id"))
+        val original = File(files.assets, "log_configs/$id")
+        downloader.download(DownloadTask(file.getString("url"), original, file.getString("sha1")))
+        files.logConfig(id).writeText(original.readText().replace(Regex("<LegacyXMLLayout\\s*/>"),
+            "<PatternLayout pattern=\"[%d{HH:mm:ss}] [%t/%level]: %msg{nolookups}%n\" />"))
+    }
+
     /** Downloads everything a version needs. Safe to re-run: it repairs missing or damaged files. */
     suspend fun install(id: String, onStatus: (String) -> Unit): ResolvedVersion {
         onStatus("Reading version $id")
@@ -137,6 +159,7 @@ class VersionRepository(val files: GameFiles, private val downloader: Downloader
             tasks += DownloadTask(it.getString("url"), files.clientJar(version.jarId), it.getString("sha1"))
         }
         downloader.downloadAll(tasks) { done, total -> onStatus("Libraries $done/$total") }
+        ensureLogConfig(version)
 
         val index = version.json.optJSONObject("assetIndex") ?: return version
         val indexId = checkId(index.getString("id"))

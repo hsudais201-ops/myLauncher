@@ -71,6 +71,29 @@ class VersionsTest {
         assertFalse("-cp" in rest || classpath in rest)
     }
 
+    @Test fun replacesTheXmlLogLayoutAndPassesTheConfig() = runBlocking {
+        val xml = "<Console><LegacyXMLLayout /></Console>"
+        val sha1 = java.security.MessageDigest.getInstance("SHA-1").digest(xml.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        File(root, "assets/log_configs/client.xml").apply { parentFile!!.mkdirs(); writeText(xml) }
+        write("logged", """{"id":"logged","mainClass":"m","libraries":[],"logging":{"client":{
+            "argument":"-Dlog4j.configurationFile=${'$'}{path}","type":"log4j2-xml",
+            "file":{"id":"client.xml","url":"https://unused.invalid/c","sha1":"$sha1"}}}}""")
+        val files = GameFiles(root)
+        val repository = VersionRepository(files, Downloader())
+        val version = repository.resolve("logged")
+        repository.ensureLogConfig(version)
+        val written = files.logConfig("client.xml").readText()
+        assertTrue(written.contains("%msg{nolookups}") && !written.contains("LegacyXMLLayout"))
+        val command = LaunchArguments.build(version, files, Instance("i", "logged"), File(root, "game"),
+            Session("p", "u", "t", "msa"))
+        assertEquals("-Dlog4j.configurationFile=${files.logConfig("client.xml").absolutePath}",
+            command.jvmArgs.last())
+
+        write("loader", """{"id":"loader","inheritsFrom":"logged","libraries":[],"logging":{}}""")
+        assertTrue(repository.resolve("loader").json.getJSONObject("logging").has("client"))
+    }
+
     @Test fun joinsTwoWordOptionsForJni() {
         val jvm = listOf("-Xmx1g", "-p", "a.jar:b.jar", "--add-modules", "ALL-MODULE-PATH",
             "--add-opens", "java.base/java.lang=x", "--add-opens=java.base/java.io=x", "-cp", "c.jar")

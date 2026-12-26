@@ -114,6 +114,12 @@ object LaunchArguments {
             fromVersion
         }
 
+        // See VersionRepository.ensureLogConfig. Last, so that nothing above overrides it.
+        version.json.optJSONObject("logging")?.optJSONObject("client")?.let {
+            val config = files.logConfig(it.getJSONObject("file").getString("id"))
+            jvm += it.getString("argument").replace("\${path}", config.absolutePath)
+        }
+
         val legacy = version.json.optString("minecraftArguments")
         val game = if (legacy.isNotEmpty()) {
             legacy.split(' ').filter { it.isNotEmpty() }.map(::fill)

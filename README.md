@@ -95,7 +95,7 @@ The code compiles in CI, but nothing has run on a phone yet.
 The Play tab shows a short getting-started list until there is an account, an instance and a Java
 runtime (compiles; not tried on a device).
 
-## Build and install
+Versions up to 1.16.5 are started with Mojang's logging configuration, which closes the Log4Shell\nhole (a chat message could run code on your device).\n\n## Build and install
 The LWJGL libraries are built from source first (Linux, with `ANDROID_NDK_HOME` set):
 
     bash tools/lwjgl/fetch.sh build/lwjgl

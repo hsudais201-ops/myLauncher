@@ -302,6 +302,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             accounts.select(account)
         }
         val version = repository.resolve(instance.versionId)
+        repository.ensureLogConfig(version)
         var command = LaunchArguments.build(version, files, instance, instances.gameDir(instance.name),
             Session(account.name, account.uuid, account.accessToken, account.userType), lwjglJar)
         // Point LWJGL at the Android builds packaged with the launcher.
