@@ -114,6 +114,19 @@ class RuntimeArchiveLimitsTest {
     }
 
     @Test
+    fun rejectsCompressedArchiveOverLimit() {
+        val destination = folder.newFolder("compressed-limit")
+        val bytes = archive("file" to byteArrayOf(1))
+        assertThrows(IOException::class.java) {
+            extract(
+                bytes,
+                destination,
+                RuntimeArchiveLimits(maxEntries = 4, maxEntryBytes = 8, maxTotalBytes = 16, maxCompressedBytes = 1)
+            )
+        }
+    }
+
+    @Test
     fun validatesLimitConfiguration() {
         assertThrows(IllegalArgumentException::class.java) { RuntimeArchiveLimits(maxEntries = 0) }
         assertThrows(IllegalArgumentException::class.java) {
@@ -121,6 +134,9 @@ class RuntimeArchiveLimitsTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             RuntimeArchiveLimits(maxXzMemoryKiB = 0)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            RuntimeArchiveLimits(maxCompressedBytes = 0)
         }
     }
 }
