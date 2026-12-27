@@ -3,6 +3,7 @@ package dev.mclauncher.runtime
 import android.os.Build
 import android.system.Os
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -22,14 +23,41 @@ data class RuntimeArchiveLimits(
     val maxEntries: Int = 100_000,
     val maxEntryBytes: Long = 2L * 1024 * 1024 * 1024,
     val maxTotalBytes: Long = 8L * 1024 * 1024 * 1024,
+    val maxCompressedBytes: Long = 2L * 1024 * 1024 * 1024,
     val maxXzMemoryKiB: Int = 256 * 1024
 ) {
     init {
         require(maxEntries > 0) { "maxEntries must be positive" }
         require(maxEntryBytes > 0) { "maxEntryBytes must be positive" }
         require(maxTotalBytes > 0) { "maxTotalBytes must be positive" }
+        require(maxCompressedBytes > 0) { "maxCompressedBytes must be positive" }
         require(maxXzMemoryKiB > 0) { "maxXzMemoryKiB must be positive" }
         require(maxEntryBytes <= maxTotalBytes) { "maxEntryBytes cannot exceed maxTotalBytes" }
+    }
+}
+
+/** Counts compressed input and rejects an archive once its encoded-size budget is exceeded. */
+private class CompressedLimitInputStream(input: InputStream, private val limit: Long) : FilterInputStream(input) {
+    private var count = 0L
+
+    override fun read(): Int {
+        if (count == limit) {
+            val extra = super.read()
+            if (extra < 0) return -1
+            throw IOException("Runtime archive exceeds $limit compressed bytes")
+        }
+        val value = super.read()
+        if (value >= 0) count++
+        return value
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (length == 0) return 0
+        if (count == limit) return read().let { if (it < 0) -1 else throw IOException("Runtime archive exceeds $limit compressed bytes") }
+        val allowed = minOf(length.toLong(), limit - count).toInt()
+        val read = super.read(buffer, offset, allowed)
+        if (read > 0) count += read
+        return read
     }
 }
 
@@ -48,7 +76,7 @@ internal suspend fun extractRuntimeArchive(
 ) {
     val base = destination.canonicalPath + File.separator
     fun inside(file: File): Boolean = (file.canonicalPath + File.separator).startsWith(base)
-    TarArchiveInputStream(XZCompressorInputStream(input.buffered(), true, limits.maxXzMemoryKiB)).use { tar ->
+    TarArchiveInputStream(XZCompressorInputStream(CompressedLimitInputStream(input.buffered(), limits.maxCompressedBytes), true, limits.maxXzMemoryKiB)).use { tar ->
         val buffer = ByteArray(64 * 1024)
         while (true) {
             coroutineContext.ensureActive()
@@ -186,6 +214,9 @@ class RuntimeManager(
                                 coroutineContext.ensureActive()
                                 val n = input.read(buffer)
                                 if (n < 0) break
+                                if (n.toLong() > archiveLimits.maxCompressedBytes - total) {
+                                    throw IOException("Runtime archive exceeds ${archiveLimits.maxCompressedBytes} compressed bytes")
+                                }
                                 output.write(buffer, 0, n)
                                 digest.update(buffer, 0, n)
                                 total += n
