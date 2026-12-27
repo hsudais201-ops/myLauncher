@@ -38,4 +38,6 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.coroutines.android)
+    // 1.1.0 is the AndroidX release whose native graphics-path build enables 16 KB ELF pages.
+    implementation("androidx.graphics:graphics-path:1.1.0")
 }
