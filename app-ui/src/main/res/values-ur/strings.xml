@@ -135,4 +135,6 @@
     <string name="enable">فعال کریں</string>
     <string name="disable">غیر فعال کریں</string>
     <string name="started_offline">گیم انٹرنیٹ کے بغیر آپ کے محفوظ اکاؤنٹ سے شروع ہوئی۔ آن لائن سرور اسے قبول نہیں کریں گے۔</string>
+    <string name="install_optifine">OptiFine انسٹال کریں</string>
+    <string name="optifine_note">OptiFine: اس کی jar فائل optifine.net سے ڈاؤن لوڈ کریں، پھر یہاں منتخب کریں۔ انسٹینس اوپر والا نام استعمال کرے گا۔</string>
 </resources>

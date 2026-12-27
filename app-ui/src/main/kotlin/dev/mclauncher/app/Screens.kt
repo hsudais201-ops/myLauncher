@@ -148,6 +148,9 @@ fun InstallScreen(state: LauncherState, vm: LauncherViewModel) {
     var loaderName by rememberSaveable { mutableStateOf("") }
     var snapshots by rememberSaveable { mutableStateOf(false) }
     var old by rememberSaveable { mutableStateOf(false) }
+    val optiFinePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) vm.installOptiFine(it, name.trim())
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         if (it != null) vm.importPack(it)
     }
@@ -173,6 +176,10 @@ fun InstallScreen(state: LauncherState, vm: LauncherViewModel) {
                     Button(vm::loadVersions, enabled = !state.busy) { Text(stringResource(R.string.load_versions)) }
                     OutlinedButton({ picker.launch(arrayOf("*/*")) }, enabled = !state.busy) { Text(stringResource(R.string.import_modpack)) }
                 }
+                OutlinedButton({ optiFinePicker.launch(arrayOf("*/*")) }, enabled = !state.busy) {
+                    Text(stringResource(R.string.install_optifine))
+                }
+                Text(stringResource(R.string.optifine_note), style = MaterialTheme.typography.bodySmall)
                 if (shown.isNotEmpty()) Text(stringResource(R.string.tap_version))
             }
         }

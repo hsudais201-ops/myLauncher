@@ -14,6 +14,7 @@ import dev.mclauncher.auth.YggdrasilAuth
 import dev.mclauncher.auth.ensureAuthlibInjector
 import dev.mclauncher.mods.ContentStore
 import dev.mclauncher.mods.ContentType
+import dev.mclauncher.mods.OptiFine
 import dev.mclauncher.mods.CurseForge
 import dev.mclauncher.mods.updateMods
 import dev.mclauncher.runtime.RuntimeManager
@@ -222,6 +223,34 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         instances.create(Instance(name, id))
     }
 
+    /** The player downloads the OptiFine jar; its own patcher is run on the game jar. */
+    fun installOptiFine(uri: Uri, name: String) = task {
+        if (instances.dir(name).exists()) throw IOException("\"$name\" already exists")
+        val app = getApplication<Application>()
+        val jar = File(app.cacheDir, "optifine.jar")
+        try {
+            val input = app.contentResolver.openInputStream(uri) ?: throw IOException(text(R.string.cannot_open_file))
+            input.use { source -> jar.outputStream().use { source.copyTo(it) } }
+            val info = OptiFine.read(jar)
+            val vanilla = repository.install(info.minecraft, ::status)
+            if (!vanilla.isPlayable) throw IOException(text(R.string.version_not_playable))
+            val runtime = pickRuntime(runtimes.list(), vanilla.javaMajor, "")
+                ?: throw IOException(text(R.string.add_java_first, vanilla.javaMajor))
+            val patched = File(files.libraries, info.libraryPath)
+            patched.parentFile?.mkdirs()
+            patched.delete()
+            status(text(R.string.running_installer, "OptiFine"))
+            runInstaller(runtime.home, jar, OptiFine.PATCHER,
+                listOf(files.clientJar(vanilla.jarId).absolutePath, jar.absolutePath, patched.absolutePath))
+            if (!patched.isFile) throw IOException(text(R.string.installer_created_nothing, patched.name))
+            OptiFine.install(files, jar, info)
+            repository.install(info.versionId, ::status)
+            instances.create(Instance(name, info.versionId))
+        } finally {
+            jar.delete()
+        }
+    }
+
     /** Returns the new version id. Call [VersionRepository.install] on it afterwards. */
     private suspend fun installLoader(loader: Loader, minecraft: String, loaderVersion: String): String {
         if (!loader.needsInstaller) return loader.installProfile(files, minecraft, loaderVersion)
@@ -239,7 +268,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             }
             Installers.prepare(files)
             status(text(R.string.running_installer, loader.id))
-            runInstaller(runtime.home, jar, installer.mainClass)
+            runInstaller(runtime.home, jar, installer.mainClass,
+                listOf("--installClient", files.root.absolutePath))
             if (!files.versionJson(installer.versionId).isFile) {
                 throw IOException(text(R.string.installer_created_nothing, installer.versionId))
             }
@@ -250,13 +280,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Runs the installer in the :game process and waits for its exit code. */
-    private suspend fun runInstaller(javaHome: File, jar: File, mainClass: String) {
+    private suspend fun runInstaller(javaHome: File, jar: File, mainClass: String, args: List<String>) {
         val app = getApplication<Application>()
         if (gamePid() != null) throw IOException(text(R.string.java_busy_wait))
         val result = LaunchFiles(app).status
         result.delete()
         val intent = GameActivity.jarIntent(app, javaHome, jar, mainClass,
-            listOf("--installClient", files.root.absolutePath), (deviceRamMb / 3).coerceIn(256, 1024))
+            args, (deviceRamMb / 3).coerceIn(256, 1024))
         withContext(Dispatchers.Main) { app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         fun exitCode() = if (result.isFile) {
             result.readText().takeIf { it.startsWith("exit:") }?.removePrefix("exit:")?.toIntOrNull()

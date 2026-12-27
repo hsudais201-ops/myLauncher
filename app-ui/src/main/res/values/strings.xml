@@ -136,4 +136,6 @@
     <string name="enable">Enable</string>
     <string name="disable">Disable</string>
     <string name="started_offline">Game started without internet, using your saved account. Online servers will refuse it.</string>
+    <string name="install_optifine">Install OptiFine</string>
+    <string name="optifine_note">OptiFine: download its jar from optifine.net, then pick it here. The instance uses the name above.</string>
 </resources>
