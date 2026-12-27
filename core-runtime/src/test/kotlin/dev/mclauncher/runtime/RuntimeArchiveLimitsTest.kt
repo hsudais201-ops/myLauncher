@@ -100,15 +100,15 @@ class RuntimeArchiveLimitsTest {
                 limits,
                 budget
             )
-            assertThrows(IOException::class.java) {
-                runBlocking {
-                    extractRuntimeArchive(
-                        ByteArrayInputStream(archive("second" to ByteArray(3))),
-                        destination,
-                        limits,
-                        budget
-                    )
-                }
+        }
+        assertThrows(IOException::class.java) {
+            runBlocking {
+                extractRuntimeArchive(
+                    ByteArrayInputStream(archive("second" to ByteArray(3))),
+                    destination,
+                    limits,
+                    budget
+                )
             }
         }
     }
