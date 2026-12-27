@@ -21,12 +21,14 @@ data class JavaRuntime(val name: String, val home: File, val majorVersion: Int, 
 data class RuntimeArchiveLimits(
     val maxEntries: Int = 100_000,
     val maxEntryBytes: Long = 2L * 1024 * 1024 * 1024,
-    val maxTotalBytes: Long = 8L * 1024 * 1024 * 1024
+    val maxTotalBytes: Long = 8L * 1024 * 1024 * 1024,
+    val maxXzMemoryKiB: Int = 256 * 1024
 ) {
     init {
         require(maxEntries > 0) { "maxEntries must be positive" }
         require(maxEntryBytes > 0) { "maxEntryBytes must be positive" }
         require(maxTotalBytes > 0) { "maxTotalBytes must be positive" }
+        require(maxXzMemoryKiB > 0) { "maxXzMemoryKiB must be positive" }
         require(maxEntryBytes <= maxTotalBytes) { "maxEntryBytes cannot exceed maxTotalBytes" }
     }
 }
@@ -41,7 +43,7 @@ internal suspend fun extractRuntimeArchive(
     fun inside(file: File): Boolean = (file.canonicalPath + File.separator).startsWith(base)
     var entryCount = 0
     var totalBytes = 0L
-    TarArchiveInputStream(XZCompressorInputStream(input.buffered())).use { tar ->
+    TarArchiveInputStream(XZCompressorInputStream(input.buffered(), true, limits.maxXzMemoryKiB)).use { tar ->
         val buffer = ByteArray(64 * 1024)
         while (true) {
             coroutineContext.ensureActive()
