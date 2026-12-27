@@ -1,6 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Lets the Install tab see and start the separate Rust Edition app. -->
+    <queries>
+        <package android:name="io.github.juanluci.starling" />
+        <package android:name="dev.horizon.android" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:label="@string/app_name"
