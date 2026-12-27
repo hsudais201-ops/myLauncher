@@ -207,7 +207,7 @@ internal fun replaceRuntimeDirectory(
     }
 
     if (hadPrevious && !backup.deleteRecursively()) {
-        onStatus("New runtime installed; old runtime backup remains at ${backup.name}")
+        runCatching { onStatus("New runtime installed; old runtime backup remains at ${backup.name}") }
     }
 }
 
