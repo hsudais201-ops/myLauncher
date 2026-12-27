@@ -62,14 +62,20 @@ internal suspend fun extractRuntimeArchive(
                         throw IOException("Unsafe link in archive: ${entry.name}")
                     }
                     if (!parent.isDirectory && !parent.mkdirs()) throw IOException("Cannot create directory: ${parent.path}")
-                    if (target.exists() || target.isSymbolicLink) target.delete()
+                    target.delete()
                     Os.symlink(entry.linkName, target.path)
                 }
                 entry.isLink -> {
                     val source = File(destination, entry.linkName)
                     if (!inside(source)) throw IOException("Unsafe link in archive: ${entry.name}")
+                    if (!source.isFile) throw IOException("Hard-link target is not a regular file: ${entry.linkName}")
+                    val linkBytes = source.length()
+                    if (linkBytes > limits.maxEntryBytes || linkBytes > limits.maxTotalBytes - totalBytes) {
+                        throw IOException("Runtime archive hard link exceeds extraction limits: ${entry.name}")
+                    }
                     if (!parent.isDirectory && !parent.mkdirs()) throw IOException("Cannot create directory: ${parent.path}")
                     source.copyTo(target, overwrite = true)
+                    totalBytes += linkBytes
                 }
                 entry.isFile -> {
                     if (entry.size < 0L || entry.size > limits.maxEntryBytes) {
