@@ -17,6 +17,93 @@ import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 
 data class JavaRuntime(val name: String, val home: File, val majorVersion: Int, val arch: String)
 
+/** Resource limits for imported or downloaded Java runtime archives. */
+data class RuntimeArchiveLimits(
+    val maxEntries: Int = 100_000,
+    val maxEntryBytes: Long = 2L * 1024 * 1024 * 1024,
+    val maxTotalBytes: Long = 8L * 1024 * 1024 * 1024
+) {
+    init {
+        require(maxEntries > 0) { "maxEntries must be positive" }
+        require(maxEntryBytes > 0) { "maxEntryBytes must be positive" }
+        require(maxTotalBytes > 0) { "maxTotalBytes must be positive" }
+        require(maxEntryBytes <= maxTotalBytes) { "maxEntryBytes cannot exceed maxTotalBytes" }
+    }
+}
+
+/** Extract one XZ-compressed TAR while bounding expansion and rejecting paths escaping staging. */
+internal suspend fun extractRuntimeArchive(
+    input: InputStream,
+    destination: File,
+    limits: RuntimeArchiveLimits = RuntimeArchiveLimits()
+) {
+    val base = destination.canonicalPath + File.separator
+    fun inside(file: File): Boolean = (file.canonicalPath + File.separator).startsWith(base)
+    var entryCount = 0
+    var totalBytes = 0L
+    TarArchiveInputStream(XZCompressorInputStream(input.buffered())).use { tar ->
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            coroutineContext.ensureActive()
+            val entry = tar.nextEntry ?: break
+            entryCount++
+            if (entryCount > limits.maxEntries) {
+                throw IOException("Runtime archive exceeds ${limits.maxEntries} entries")
+            }
+            val target = File(destination, entry.name)
+            if (!inside(target)) throw IOException("Unsafe path in archive: ${entry.name}")
+            val parent = target.parentFile ?: throw IOException("Invalid archive path: ${entry.name}")
+            when {
+                entry.isDirectory -> {
+                    if (!target.isDirectory && !target.mkdirs()) throw IOException("Cannot create directory: ${entry.name}")
+                }
+                entry.isSymbolicLink -> {
+                    if (entry.linkName.startsWith("/") || !inside(File(parent, entry.linkName))) {
+                        throw IOException("Unsafe link in archive: ${entry.name}")
+                    }
+                    if (!parent.isDirectory && !parent.mkdirs()) throw IOException("Cannot create directory: ${parent.path}")
+                    if (target.exists() || target.isSymbolicLink) target.delete()
+                    Os.symlink(entry.linkName, target.path)
+                }
+                entry.isLink -> {
+                    val source = File(destination, entry.linkName)
+                    if (!inside(source)) throw IOException("Unsafe link in archive: ${entry.name}")
+                    if (!parent.isDirectory && !parent.mkdirs()) throw IOException("Cannot create directory: ${parent.path}")
+                    source.copyTo(target, overwrite = true)
+                }
+                entry.isFile -> {
+                    if (entry.size < 0L || entry.size > limits.maxEntryBytes) {
+                        throw IOException("Runtime archive entry is too large: ${entry.name} (${entry.size} bytes)")
+                    }
+                    if (entry.size > limits.maxTotalBytes - totalBytes) {
+                        throw IOException("Runtime archive exceeds ${limits.maxTotalBytes} extracted bytes")
+                    }
+                    if (!parent.isDirectory && !parent.mkdirs()) throw IOException("Cannot create directory: ${parent.path}")
+                    var entryBytes = 0L
+                    target.outputStream().use { output ->
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val count = tar.read(buffer)
+                            if (count < 0) break
+                            if (count == 0) continue
+                            val amount = count.toLong()
+                            if (amount > limits.maxEntryBytes - entryBytes ||
+                                amount > limits.maxTotalBytes - totalBytes
+                            ) {
+                                throw IOException("Runtime archive exceeded extraction limits while reading: ${entry.name}")
+                            }
+                            output.write(buffer, 0, count)
+                            entryBytes += amount
+                            totalBytes += amount
+                        }
+                    }
+                    if (entryBytes != entry.size) throw IOException("Truncated runtime archive entry: ${entry.name}")
+                }
+            }
+        }
+    }
+}
+
 /**
  * The chosen runtime if set, otherwise the best match. Java 8 versions need exactly 8;
  * newer ones take the lowest runtime that is new enough.
@@ -26,23 +113,16 @@ fun pickRuntime(runtimes: List<JavaRuntime>, required: Int, chosen: String): Jav
         ?: runtimes.filter { if (required <= 8) it.majorVersion == 8 else it.majorVersion >= required }
             .minByOrNull { it.majorVersion }
 
-/**
- * Replaces every `x.jar.pack` under [home] with `x.jar`, using the unpack200 program [unpacker].
- * Java 8 runtimes ship some of their jars packed like this.
- */
+/** Replaces every x.jar.pack under home with x.jar, using the unpack200 program. */
 internal fun unpackPacks(home: File, unpacker: File?, onStatus: (String) -> Unit) {
     val packs = home.walk().filter { it.isFile && it.name.endsWith(".pack") }.toList()
     if (packs.isEmpty()) return
-    if (unpacker == null || !unpacker.isFile) {
-        throw IOException("This runtime has packed jars and this build has no unpack200")
-    }
+    if (unpacker == null || !unpacker.isFile) throw IOException("This runtime has packed jars and this build has no unpack200")
     packs.forEachIndexed { index, pack ->
         onStatus("Unpacking ${index + 1}/${packs.size}")
         val jar = File(pack.path.removeSuffix(".pack"))
         val process = ProcessBuilder(unpacker.path, "--log-file=-", pack.path, jar.path)
-            .redirectErrorStream(true)
-            .start()
-        // Read before waiting, so a full pipe cannot stall the program.
+            .redirectErrorStream(true).start()
         val output = process.inputStream.bufferedReader().use { it.readText() }
         if (process.waitFor() != 0 || !jar.isFile) {
             throw IOException("Cannot unpack ${pack.name}: ${output.trim().takeLast(200)}")
@@ -51,9 +131,13 @@ internal fun unpackPacks(home: File, unpacker: File?, onStatus: (String) -> Unit
     }
 }
 
-/** Installs and lists Java runtimes under [root]. Runtimes must be Android (bionic) builds. */
-class RuntimeManager(private val root: File, private val cacheDir: File, private val unpacker: File? = null) {
-
+/** Installs and lists Java runtimes under root. Runtimes must be Android (bionic) builds. */
+class RuntimeManager(
+    private val root: File,
+    private val cacheDir: File,
+    private val unpacker: File? = null,
+    private val archiveLimits: RuntimeArchiveLimits = RuntimeArchiveLimits()
+) {
     fun list(): List<JavaRuntime> = root.listFiles().orEmpty()
         .filter { it.isDirectory && !it.name.startsWith(".") }
         .mapNotNull { runCatching { inspect(it) }.getOrNull() }
@@ -95,23 +179,14 @@ class RuntimeManager(private val root: File, private val cacheDir: File, private
                             }
                         }
                     }
-                } finally {
-                    connection.disconnect()
-                }
+                } finally { connection.disconnect() }
                 val actual = digest.digest().joinToString("") { "%02x".format(it) }
-                if (!actual.equals(sha256.trim(), ignoreCase = true)) {
-                    throw IOException("SHA-256 mismatch, got $actual")
-                }
+                if (!actual.equals(sha256.trim(), ignoreCase = true)) throw IOException("SHA-256 mismatch, got $actual")
                 install(name, listOf({ temp.inputStream() }), onStatus)
-            } finally {
-                temp.delete()
-            }
+            } finally { temp.delete() }
         }
 
-    /**
-     * Extracts one or more .tar.xz archives into a single runtime (some builds are
-     * split into a "universal" and a per-architecture archive).
-     */
+    /** Extract one or more .tar.xz archives into a single runtime. */
     suspend fun install(name: String, archives: List<() -> InputStream>, onStatus: (String) -> Unit): JavaRuntime =
         withContext(Dispatchers.IO) {
             require(name.matches(Regex("[A-Za-z0-9_-]+"))) { "Name: letters, digits, - and _ only" }
@@ -122,9 +197,8 @@ class RuntimeManager(private val root: File, private val cacheDir: File, private
             try {
                 archives.forEachIndexed { index, source ->
                     onStatus("Extracting archive ${index + 1}/${archives.size}")
-                    source().use { extract(it, staging) }
+                    source().use { extractRuntimeArchive(it, staging, archiveLimits) }
                 }
-                // Accept archives that wrap everything in one top-level folder.
                 val home = findHome(staging) ?: throw IOException("No 'release' file: not a Java runtime")
                 unpackPacks(home, unpacker, onStatus)
                 val info = inspect(home)
@@ -132,50 +206,12 @@ class RuntimeManager(private val root: File, private val cacheDir: File, private
                 target.deleteRecursively()
                 if (!home.renameTo(target)) throw IOException("Cannot move runtime into place")
                 info.copy(name = name, home = target)
-            } finally {
-                staging.deleteRecursively()
-            }
+            } finally { staging.deleteRecursively() }
         }
 
     private fun findHome(staging: File): File? {
         if (File(staging, "release").isFile) return staging
         return staging.listFiles().orEmpty().singleOrNull { File(it, "release").isFile }
-    }
-
-    private suspend fun extract(input: InputStream, destination: File) {
-        val base = destination.canonicalPath + File.separator
-        fun inside(file: File): Boolean = (file.canonicalPath + File.separator).startsWith(base)
-
-        TarArchiveInputStream(XZCompressorInputStream(input.buffered())).use { tar ->
-            while (true) {
-                coroutineContext.ensureActive()
-                val entry = tar.nextEntry ?: break
-                val target = File(destination, entry.name)
-                if (!inside(target)) throw IOException("Unsafe path in archive: ${entry.name}")
-                val parent = target.parentFile!!
-                when {
-                    entry.isDirectory -> target.mkdirs()
-                    entry.isSymbolicLink -> {
-                        if (entry.linkName.startsWith("/") || !inside(File(parent, entry.linkName))) {
-                            throw IOException("Unsafe link in archive: ${entry.name}")
-                        }
-                        parent.mkdirs()
-                        target.delete()
-                        Os.symlink(entry.linkName, target.path)
-                    }
-                    entry.isLink -> {
-                        val source = File(destination, entry.linkName)
-                        if (!inside(source)) throw IOException("Unsafe link in archive: ${entry.name}")
-                        parent.mkdirs()
-                        source.copyTo(target, overwrite = true)
-                    }
-                    entry.isFile -> {
-                        parent.mkdirs()
-                        target.outputStream().use { tar.copyTo(it) }
-                    }
-                }
-            }
-        }
     }
 
     private fun inspect(home: File): JavaRuntime {
