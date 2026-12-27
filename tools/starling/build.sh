@@ -9,5 +9,7 @@ cd "$dir"
 bash tools/ci/rustup_install.sh --profile minimal --component rust-src --target aarch64-linux-android
 ANDROID_NDK_HOME=$ndk python3 packaging/android/build_apk.py --library-only
 lib=target/android/libsunrise_android.so
-"$ndk"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf -h "$lib" | grep -q AArch64
+# Read whole before matching: grep -q on a pipe makes llvm-readelf fail under pipefail.
+header=$("$ndk"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf -h "$lib")
+[[ $header == *AArch64* ]] || { echo "$lib is not arm64"; exit 1; }
 ls -l "$lib"
