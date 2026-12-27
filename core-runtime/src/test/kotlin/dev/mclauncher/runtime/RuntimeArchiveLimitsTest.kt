@@ -93,5 +93,8 @@ class RuntimeArchiveLimitsTest {
         assertThrows(IllegalArgumentException::class.java) {
             RuntimeArchiveLimits(maxEntryBytes = 10, maxTotalBytes = 9)
         }
+        assertThrows(IllegalArgumentException::class.java) {
+            RuntimeArchiveLimits(maxXzMemoryKiB = 0)
+        }
     }
 }
