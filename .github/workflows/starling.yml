@@ -1,0 +1,25 @@
+# Compiles the Rust edition's engine. Builds no APK and uploads nothing.
+name: Rust Edition engine
+on:
+  push:
+    branches: [rust-edition]
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install the Android build tools and NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+      - name: Fetch Starling
+        run: bash tools/starling/fetch.sh "$RUNNER_TEMP/starling"
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --version 3.5.4 --locked
+      - name: Build the engine (arm64)
+        run: bash tools/starling/build.sh "$RUNNER_TEMP/starling"
