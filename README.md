@@ -9,12 +9,12 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | JVM bootstrap in `:game` process (M1) | Written; native loader tested on desktop Java 21 |
 | Version list, verified resumable downloads, mirror, instances (M2) | Compiles; not run |
 | Launch command builder, preview only (M3) | Compiles; not run |
-| Offline and Microsoft accounts (M4) | Compiles; not run. Needs your own Azure client ID |
+| Offline and Microsoft accounts (M4). A signed-in Microsoft account can start the game without internet | Compiles; not run. Needs your own Azure client ID |
 | Fabric and Quilt install | Compiles; not run |
 | Modrinth mod search and install, `.mrpack` import | Compiles; not run |
 | Log export | Compiles; not run |
 | Log viewer (search, problems only, copy), crash hints, token redaction | Compiles; unit tests; screen not run |
-| Content manager (mods on/off, resource packs, shaders, world import) | Compiles; not run |
+| Content manager (mods on/off, resource packs, shaders, world import); asks before deleting | Compiles; not run |
 | Modrinth mod updates, CurseForge search and install (your API key) | Compiles; not run |
 | Automatic Java selection with per-instance override | Compiles; not run |
 | Third-party login servers (authlib-injector) | Compiles; not run. Ely.by and LittleSkin addresses unverified |
@@ -39,7 +39,7 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | OptiFine | Not started |
 | 3D skin preview (tap the face on the Accounts tab) | Compiles; model unit-tested; not run on a device |
 | Update check (a button in Settings; releases must be tagged `mclauncher-vX.Y.Z`, none exist yet) | Compiles; version comparison unit-tested |
-| Urdu translation (main screens only; messages, dialogs and the Java tools are still English) | Compiles; needs a check by a native speaker |
+| Urdu translation (screens, dialogs, most messages, game-screen buttons; download progress and some labels are still English) | Compiles; needs a check by a native speaker |
 | Other translations, multiplayer | Not started |
 
 ## Test the new features (after it compiles)
