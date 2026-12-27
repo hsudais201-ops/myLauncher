@@ -135,4 +135,5 @@
     <string name="skin_changed">Skin changed</string>
     <string name="enable">Enable</string>
     <string name="disable">Disable</string>
+    <string name="started_offline">Game started without internet, using your saved account. Online servers will refuse it.</string>
 </resources>

@@ -22,6 +22,7 @@ import dev.mclauncher.runtime.pickRuntime
 import android.provider.OpenableColumns
 import org.json.JSONObject
 import dev.mclauncher.auth.offlineAccount
+import dev.mclauncher.auth.savedIfUnreachable
 import dev.mclauncher.auth.fetchSkin
 import dev.mclauncher.auth.uploadSkin
 import dev.mclauncher.input.ControlLayout
@@ -181,13 +182,17 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Replaces the running task's success message when there is something to add. */
+    private var successNote: String? = null
+
     private fun task(success: String = text(R.string.done), block: suspend () -> Unit) {
         if (state.value.busy) return
         state.update { it.copy(busy = true, message = text(R.string.working)) }
+        successNote = null
         job = viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { block() }
-                status(success)
+                status(successNote ?: success)
             } catch (e: CancellationException) {
                 status(text(R.string.cancelled))
                 throw e
@@ -290,13 +295,18 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val version: ResolvedVersion,
         val command: LaunchCommand,
         val runtime: JavaRuntime?,
+        /** No network: the saved Microsoft sign-in was used without renewing it. */
+        val offline: Boolean,
     )
 
     /** Signs in again if needed and builds the launch command. */
     private suspend fun prepare(instance: Instance, lwjglJar: File?): Prepared {
         var account = accounts.list().firstOrNull() ?: throw IOException(text(R.string.add_account_first))
+        var offline = false
         if (account.microsoft) {
-            account = MicrosoftAuth(state.value.clientId).refresh(account)
+            val renewed = savedIfUnreachable(account) { MicrosoftAuth(state.value.clientId).refresh(account) }
+            account = renewed.first
+            offline = renewed.second
             accounts.select(account)
         } else if (account.server.isNotEmpty()) {
             account = YggdrasilAuth(account.server).refresh(account)
@@ -321,7 +331,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             extra += "-javaagent:${jar.path}=${account.server}"
         }
         command = command.copy(jvmArgs = extra + command.jvmArgs)
-        return Prepared(account, version, command, pickRuntime(runtimes.list(), version.javaMajor, instance.runtime))
+        return Prepared(account, version, command, pickRuntime(runtimes.list(), version.javaMajor, instance.runtime), offline)
     }
 
     /** Shows the exact command. */
@@ -358,6 +368,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             prepared.command.gameArgs, instances.gameDir(instance.name), prepared.version.glLibrary(instance.renderer))
         val intent = MinecraftActivity.intent(app, start).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         withContext(Dispatchers.Main) { app.startActivity(intent) }
+        if (prepared.offline) successNote = text(R.string.started_offline)
     }
 
     private fun gamePid(): Int? {

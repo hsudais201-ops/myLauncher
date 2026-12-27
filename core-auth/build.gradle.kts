@@ -17,4 +17,5 @@ android {
 dependencies {
     implementation(libs.coroutines.android)
     api(project(":core-download"))
+    testImplementation(libs.junit)
 }
