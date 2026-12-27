@@ -144,4 +144,10 @@
     <string name="no_capes">This account owns no capes.</string>
     <string name="skin_saved_offline">Saved on this device</string>
     <string name="offline_skin_note">Skin (64x64) and cape (64x32) are PNG files. Only you see them, in your own games.</string>
+    <string name="custom_renderer">Custom</string>
+    <string name="custom_renderer_warning">A custom renderer is a program that can read your saved accounts. Only use files you trust. It must be an arm64 .so that runs on OpenGL ES, like GL4ES.</string>
+    <string name="choose_renderer_file">Choose .so file</string>
+    <string name="renderer_imported">Renderer imported</string>
+    <string name="no_custom_renderer">No custom renderer file yet. Choose one in the instance\'s Edit dialog</string>
+    <string name="not_arm64_library">This is not an arm64 .so library</string>
 </resources>

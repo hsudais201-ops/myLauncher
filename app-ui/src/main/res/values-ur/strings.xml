@@ -143,4 +143,10 @@
     <string name="no_capes">اس اکاؤنٹ کے پاس کوئی کیپ نہیں۔</string>
     <string name="skin_saved_offline">اس ڈیوائس پر محفوظ ہو گیا</string>
     <string name="offline_skin_note">اسکن (64x64) اور کیپ (64x32) PNG فائلیں ہیں۔ یہ صرف آپ کو اپنی گیم میں نظر آتی ہیں۔</string>
+    <string name="custom_renderer">اپنی مرضی کا</string>
+    <string name="custom_renderer_warning">اپنی مرضی کا رینڈرر ایک پروگرام ہے جو آپ کے محفوظ اکاؤنٹس پڑھ سکتا ہے۔ صرف قابلِ اعتماد فائل استعمال کریں۔ یہ arm64 .so ہونی چاہیے جو GL4ES کی طرح OpenGL ES پر چلے۔</string>
+    <string name="choose_renderer_file">‏.so فائل منتخب کریں</string>
+    <string name="renderer_imported">رینڈرر امپورٹ ہو گیا</string>
+    <string name="no_custom_renderer">ابھی کوئی رینڈرر فائل نہیں۔ انسٹینس کے Edit ڈائیلاگ میں منتخب کریں</string>
+    <string name="not_arm64_library">یہ arm64 .so لائبریری نہیں ہے</string>
 </resources>

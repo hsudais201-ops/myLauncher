@@ -93,6 +93,9 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
     var runtime by remember { mutableStateOf(instance.runtime) }
     var renderer by remember { mutableStateOf(instance.renderer) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val rendererPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) vm.importRenderer(it)
+    }
     if (confirmDelete) {
         ConfirmDelete(instance.name, { confirmDelete = false }) { vm.delete(instance); close() }
     }
@@ -122,10 +125,18 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
                             Renderer.AUTO -> stringResource(R.string.automatic)
                             Renderer.GL4ES -> "GL4ES"
                             Renderer.MOBILEGLUES -> "MobileGlues"
+                            Renderer.CUSTOM -> stringResource(R.string.custom_renderer)
                         })
                     })
                 }
                 Text(stringResource(R.string.renderer_note), style = MaterialTheme.typography.bodySmall)
+                if (renderer == Renderer.CUSTOM) {
+                    Text(stringResource(R.string.custom_renderer_warning), color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall)
+                    TextButton({ rendererPicker.launch(arrayOf("*/*")) }) {
+                        Text(stringResource(R.string.choose_renderer_file))
+                    }
+                }
                 Row {
                     TextButton({ vm.duplicate(instance, "$name copy"); close() }) { Text(stringResource(R.string.duplicate)) }
                     TextButton({ confirmDelete = true }) { Text(stringResource(R.string.delete)) }

@@ -55,6 +55,7 @@ import dev.mclauncher.versions.LaunchArguments
 import dev.mclauncher.versions.LaunchCommand
 import dev.mclauncher.versions.ResolvedVersion
 import dev.mclauncher.versions.glLibrary
+import dev.mclauncher.versions.isArm64Library
 import dev.mclauncher.versions.isPlayable
 import dev.mclauncher.versions.RemoteVersion
 import dev.mclauncher.versions.Session
@@ -370,7 +371,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             "-Dorg.lwjgl.freetype.libname=$nativeDir/libfreetype.so",
             "-Dorg.lwjgl.system.allocator=system",
         )
-        extra += "-Dorg.lwjgl.opengl.libname=$nativeDir/${version.glLibrary(instance.renderer)}"
+        val glLibrary = if (instance.renderer == Renderer.CUSTOM) {
+            if (!customRenderer.isFile) throw IOException(text(R.string.no_custom_renderer))
+            customRenderer.path
+        } else {
+            "$nativeDir/${version.glLibrary(instance.renderer)}"
+        }
+        extra += "-Dorg.lwjgl.opengl.libname=$glLibrary"
         if (account.server.isNotEmpty()) {
             val jar = ensureAuthlibInjector(downloader, authlibJar)
             extra += "-javaagent:${jar.path}=${account.server}"
@@ -411,7 +418,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (!files.clientJar(prepared.version.jarId).isFile) throw IOException(text(R.string.files_missing))
         val (classpath, jvmArgs) = prepared.command.splitClasspath()
         val start = GameStart(runtime.home, jvmArgs, classpath, prepared.command.mainClass,
-            prepared.command.gameArgs, instances.gameDir(instance.name), prepared.version.glLibrary(instance.renderer),
+            prepared.command.gameArgs, instances.gameDir(instance.name),
+            if (instance.renderer == Renderer.CUSTOM) customRenderer.path
+            else prepared.version.glLibrary(instance.renderer),
             prepared.skin)
         val intent = MinecraftActivity.intent(app, start).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         withContext(Dispatchers.Main) { app.startActivity(intent) }
@@ -599,6 +608,26 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         else YggdrasilAuth(account.server).refresh(account)
         uploadSkin(fresh, png, slim)
         skinChanged(account)
+    }
+
+    private val customRenderer get() = File(getApplication<Application>().filesDir, "renderer/custom.so")
+
+    /** Native code that runs with the app's own access, so the screen warns before choosing it. */
+    fun importRenderer(uri: Uri) = task(text(R.string.renderer_imported)) {
+        val input = getApplication<Application>().contentResolver.openInputStream(uri)
+            ?: throw IOException(text(R.string.cannot_open_file))
+        val temp = File(getApplication<Application>().cacheDir, "renderer.so")
+        try {
+            input.use { source -> temp.outputStream().use { source.copyTo(it) } }
+            val header = temp.inputStream().use { stream -> ByteArray(20).also { stream.read(it) } }
+            if (!isArm64Library(header)) throw IOException(text(R.string.not_arm64_library))
+            customRenderer.parentFile?.mkdirs()
+            customRenderer.delete()
+            temp.copyTo(customRenderer)
+            customRenderer.setReadOnly()
+        } finally {
+            temp.delete()
+        }
     }
 
     private val authlibJar get() = File(getApplication<Application>().filesDir, "authlib.jar")

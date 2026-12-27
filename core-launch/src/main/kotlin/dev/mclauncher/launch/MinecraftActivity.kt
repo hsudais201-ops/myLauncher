@@ -41,7 +41,10 @@ class GameStart(
     val mainClass: String,
     val gameArgs: List<String>,
     val gameDir: File,
-    /** File name of the desktop OpenGL library to use, among the app's native libraries. */
+    /**
+     * The desktop OpenGL library to use: a file name among the app's native libraries, or the
+     * full path of an imported one.
+     */
     val glLibrary: String,
     /** Set for an offline account that has its own skin or cape. */
     val skin: OfflineSkin? = null,
@@ -297,7 +300,8 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         val skin = intent.getStringArrayExtra(EXTRA_SKIN) // name, UUID, skin folder, authlib-injector
 
         // Read by our native code, GL4ES and MobileGlues. See glfwInit for why the library is named here.
-        Os.setenv("MCL_GL_LIBRARY", "${applicationInfo.nativeLibraryDir}/$glLibrary", true)
+        val glPath = if (glLibrary.startsWith("/")) glLibrary else "${applicationInfo.nativeLibraryDir}/$glLibrary"
+        Os.setenv("MCL_GL_LIBRARY", glPath, true)
         Os.setenv("MG_DIR_PATH", "${filesDir.absolutePath}/mobileglues", true)
         Os.setenv("LIBGL_ES", "2", true)
         Os.setenv("LIBGL_GL", "21", true)
