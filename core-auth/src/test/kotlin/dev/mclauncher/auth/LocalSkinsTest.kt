@@ -41,6 +41,11 @@ class LocalSkinsTest {
         }
     }
 
+    @Test fun refusesHugeFiles() {
+        assertArrayEquals(png(64, 64), readPicture(png(64, 64).inputStream()))
+        assertThrows(java.io.IOException::class.java) { readPicture(ByteArray(2 shl 20).inputStream()) }
+    }
+
     @Test fun servesASignedProfileWithBothTextures() {
         LocalSkinServer("Steve", uuid, png(64, 64), png(64, 32), slim = true).use { server ->
             val meta = JSONObject(URL(server.url).readText())

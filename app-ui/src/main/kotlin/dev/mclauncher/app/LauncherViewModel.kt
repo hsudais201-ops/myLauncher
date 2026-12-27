@@ -26,6 +26,7 @@ import dev.mclauncher.auth.offlineAccount
 import dev.mclauncher.auth.Cape
 import dev.mclauncher.auth.SkinStore
 import dev.mclauncher.auth.ownedCapes
+import dev.mclauncher.auth.readPicture
 import dev.mclauncher.auth.wearCape
 import dev.mclauncher.launch.OfflineSkin
 import dev.mclauncher.auth.savedIfUnreachable
@@ -603,7 +604,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun changeSkin(account: Account, uri: Uri, slim: Boolean) = task(text(R.string.skin_changed)) {
         val input = getApplication<Application>().contentResolver.openInputStream(uri)
             ?: throw IOException(text(R.string.cannot_open_file))
-        val png = input.use { it.readBytes() }
+        val png = input.use(::readPicture)
         val fresh = if (account.microsoft) MicrosoftAuth(state.value.clientId).refresh(account)
         else YggdrasilAuth(account.server).refresh(account)
         uploadSkin(fresh, png, slim)
@@ -645,7 +646,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         task(text(R.string.skin_saved_offline)) {
             val input = getApplication<Application>().contentResolver.openInputStream(uri)
                 ?: throw IOException(text(R.string.cannot_open_file))
-            val png = input.use { it.readBytes() }
+            val png = input.use(::readPicture)
             // The game shows the picture through this, so fetch it while there is a connection.
             ensureAuthlibInjector(downloader, authlibJar)
             if (cape) skins.setCape(account.uuid, png) else skins.setSkin(account.uuid, png, slim)

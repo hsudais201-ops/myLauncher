@@ -2,7 +2,9 @@ package dev.mclauncher.auth
 
 import dev.mclauncher.download.Http
 import dev.mclauncher.download.objects
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +63,21 @@ suspend fun uploadSkin(account: Account, png: ByteArray, slim: Boolean) = withCo
         }
     } finally {
         connection.disconnect()
+    }
+}
+
+/** Far more than any 64x64 picture needs. */
+private const val MAX_PICTURE_BYTES = 1 shl 20
+
+/** Reads a chosen skin or cape, giving up early if the file is clearly something else. */
+fun readPicture(input: InputStream): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (true) {
+        val n = input.read(buffer)
+        if (n < 0) return out.toByteArray()
+        if (out.size() + n > MAX_PICTURE_BYTES) throw IOException("That file is too large for a skin or cape")
+        out.write(buffer, 0, n)
     }
 }
 
