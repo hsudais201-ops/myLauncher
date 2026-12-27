@@ -1,0 +1,97 @@
+package dev.mclauncher.runtime
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry
+import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
+import org.apache.commons.compress.compressors.xz.XZCompressorOutputStream
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class RuntimeArchiveLimitsTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private fun archive(vararg files: Pair<String, ByteArray>): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        TarArchiveOutputStream(XZCompressorOutputStream(bytes)).use { tar ->
+            files.forEach { (name, contents) ->
+                val entry = TarArchiveEntry(name)
+                entry.size = contents.size.toLong()
+                tar.putArchiveEntry(entry)
+                tar.write(contents)
+                tar.closeArchiveEntry()
+            }
+            tar.finish()
+        }
+        return bytes.toByteArray()
+    }
+
+    private fun extract(bytes: ByteArray, destination: File, limits: RuntimeArchiveLimits) =
+        runBlocking {
+            extractRuntimeArchive(ByteArrayInputStream(bytes), destination, limits)
+        }
+
+    @Test
+    fun extractsWithinConfiguredLimits() {
+        val destination = folder.newFolder("runtime")
+        extract(
+            archive("bin/java" to "launcher".toByteArray(), "release" to "JAVA_VERSION=\"21\"".toByteArray()),
+            destination,
+            RuntimeArchiveLimits(maxEntries = 2, maxEntryBytes = 32, maxTotalBytes = 64)
+        )
+        assertEquals("launcher", File(destination, "bin/java").readText())
+    }
+
+    @Test
+    fun rejectsTooManyEntries() {
+        val destination = folder.newFolder("too-many")
+        val bytes = archive("one" to byteArrayOf(1), "two" to byteArrayOf(2))
+        assertThrows(IOException::class.java) {
+            extract(bytes, destination, RuntimeArchiveLimits(maxEntries = 1, maxEntryBytes = 8, maxTotalBytes = 16))
+        }
+    }
+
+    @Test
+    fun rejectsAnOversizedSingleFileBeforeWritingIt() {
+        val destination = folder.newFolder("large-file")
+        val bytes = archive("large" to ByteArray(9) { 1 })
+        assertThrows(IOException::class.java) {
+            extract(bytes, destination, RuntimeArchiveLimits(maxEntries = 4, maxEntryBytes = 8, maxTotalBytes = 16))
+        }
+        assertEquals(false, File(destination, "large").exists())
+    }
+
+    @Test
+    fun rejectsTotalExpandedSizeAcrossEntries() {
+        val destination = folder.newFolder("total")
+        val bytes = archive("one" to ByteArray(3), "two" to ByteArray(3))
+        assertThrows(IOException::class.java) {
+            extract(bytes, destination, RuntimeArchiveLimits(maxEntries = 4, maxEntryBytes = 4, maxTotalBytes = 5))
+        }
+    }
+
+    @Test
+    fun rejectsTraversalOutsideStagingDirectory() {
+        val destination = folder.newFolder("safe")
+        val bytes = archive("../escaped" to byteArrayOf(1))
+        assertThrows(IOException::class.java) {
+            extract(bytes, destination, RuntimeArchiveLimits(maxEntries = 4, maxEntryBytes = 8, maxTotalBytes = 16))
+        }
+        assertEquals(false, File(folder.root, "escaped").exists())
+    }
+
+    @Test
+    fun validatesLimitConfiguration() {
+        assertThrows(IllegalArgumentException::class.java) { RuntimeArchiveLimits(maxEntries = 0) }
+        assertThrows(IllegalArgumentException::class.java) {
+            RuntimeArchiveLimits(maxEntryBytes = 10, maxTotalBytes = 9)
+        }
+    }
+}
