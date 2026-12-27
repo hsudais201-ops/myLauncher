@@ -127,6 +127,38 @@ class RuntimeArchiveLimitsTest {
     }
 
     @Test
+    fun replacesPreviousRuntimeOnlyAfterStagedDirectoryIsReady() {
+        val root = folder.newFolder("replace")
+        val target = File(root, "jre-21").apply {
+            mkdirs()
+            File(this, "marker").writeText("old")
+        }
+        val staged = File(root, ".staging-jre-21").apply {
+            mkdirs()
+            File(this, "marker").writeText("new")
+        }
+
+        replaceRuntimeDirectory(staged, target) {}
+
+        assertEquals("new", File(target, "marker").readText())
+        assertEquals(listOf("jre-21"), root.listFiles().orEmpty().map { it.name })
+    }
+
+    @Test
+    fun doesNotTouchPreviousRuntimeWhenStagedDirectoryIsMissing() {
+        val root = folder.newFolder("missing-stage")
+        val target = File(root, "jre-21").apply {
+            mkdirs()
+            File(this, "marker").writeText("old")
+        }
+
+        assertThrows(IOException::class.java) {
+            replaceRuntimeDirectory(File(root, "missing"), target) {}
+        }
+        assertEquals("old", File(target, "marker").readText())
+    }
+
+    @Test
     fun validatesLimitConfiguration() {
         assertThrows(IllegalArgumentException::class.java) { RuntimeArchiveLimits(maxEntries = 0) }
         assertThrows(IllegalArgumentException::class.java) {
