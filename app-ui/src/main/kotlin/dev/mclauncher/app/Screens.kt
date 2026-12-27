@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.mclauncher.auth.Account
+import dev.mclauncher.auth.Cape
 import dev.mclauncher.download.Mirror
 import dev.mclauncher.mods.ContentType
 import dev.mclauncher.mods.Loader
@@ -284,7 +285,7 @@ fun AccountsScreen(state: LauncherState, vm: LauncherViewModel) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Row(horizontalArrangement = pad) {
-                        SkinHead(account, vm)
+                        SkinHead(account, state.skinVersion, vm)
                         Text(account.name, style = MaterialTheme.typography.titleMedium)
                     }
                     Text((if (account.microsoft) "Microsoft" else account.server.ifEmpty { stringResource(R.string.offline) }) + if (index == 0) " (${stringResource(R.string.selected)})" else "")
@@ -292,7 +293,7 @@ fun AccountsScreen(state: LauncherState, vm: LauncherViewModel) {
                         TextButton({ vm.selectAccount(account) }) { Text(stringResource(R.string.select)) }
                         TextButton({ vm.removeAccount(account) }) { Text(stringResource(R.string.remove)) }
                     }
-                    if (account.microsoft || account.server.isNotEmpty()) SkinButtons(account, state, vm)
+                    SkinButtons(account, state, vm)
                 }
             }
         }
@@ -324,22 +325,65 @@ fun AccountsScreen(state: LauncherState, vm: LauncherViewModel) {
 
 @Composable
 private fun SkinButtons(account: Account, state: LauncherState, vm: LauncherViewModel) {
+    val offline = !account.microsoft && account.server.isEmpty()
     var slim by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-        if (it != null) vm.changeSkin(account, it, slim)
+    val skinPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) {
+            if (offline) vm.setOfflinePicture(account, it, cape = false, slim = slim)
+            else vm.changeSkin(account, it, slim)
+        }
     }
-    Row(horizontalArrangement = pad) {
+    val capePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) vm.setOfflinePicture(account, it, cape = true, slim = slim)
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = pad) {
         FilterChip(slim, { slim = !slim }, { Text(stringResource(R.string.slim_arms)) })
-        TextButton({ picker.launch(arrayOf("image/png")) }, enabled = !state.busy) { Text(stringResource(R.string.change_skin)) }
+        TextButton({ skinPicker.launch(arrayOf("image/png")) }, enabled = !state.busy) {
+            Text(stringResource(R.string.change_skin))
+        }
+        if (offline) {
+            TextButton({ capePicker.launch(arrayOf("image/png")) }, enabled = !state.busy) {
+                Text(stringResource(R.string.add_cape))
+            }
+            TextButton({ vm.clearOfflinePictures(account) }, enabled = !state.busy) {
+                Text(stringResource(R.string.reset))
+            }
+        } else if (account.microsoft) {
+            TextButton({ vm.loadCapes(account) }, enabled = !state.busy) {
+                Text(stringResource(R.string.choose_cape))
+            }
+        }
     }
+    if (offline) Text(stringResource(R.string.offline_skin_note), style = MaterialTheme.typography.bodySmall)
+    if (state.capeAccount?.uuid == account.uuid && account.microsoft) CapeDialog(state.capes, vm)
+}
+
+@Composable
+private fun CapeDialog(capes: List<Cape>, vm: LauncherViewModel) {
+    AlertDialog(
+        onDismissRequest = vm::closeCapes,
+        title = { Text(stringResource(R.string.choose_cape)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (capes.isEmpty()) Text(stringResource(R.string.no_capes))
+                capes.forEach { cape ->
+                    FilterChip(cape.active, { vm.chooseCape(cape.id) }, { Text(cape.name) })
+                }
+                if (capes.any { it.active }) {
+                    TextButton({ vm.chooseCape(null) }) { Text(stringResource(R.string.hide_cape)) }
+                }
+            }
+        },
+        confirmButton = { TextButton(vm::closeCapes) { Text(stringResource(R.string.close)) } },
+    )
 }
 
 /** The 8x8 face from the skin, with the hat layer on top. Tap it for the whole player in 3D. */
 @Composable
-private fun SkinHead(account: Account, vm: LauncherViewModel) {
-    var full by remember(account.uuid, account.server) { mutableStateOf<Bitmap?>(null) }
+private fun SkinHead(account: Account, version: Int, vm: LauncherViewModel) {
+    var full by remember(account.uuid, account.server, version) { mutableStateOf<Bitmap?>(null) }
     var preview by remember { mutableStateOf(false) }
-    val head by produceState<ImageBitmap?>(null, account.uuid, account.server) {
+    val head by produceState<ImageBitmap?>(null, account.uuid, account.server, version) {
         value = vm.skin(account)?.let { bytes ->
             val skin = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@let null
             if (skin.width < 64 || skin.height < 32) return@let null

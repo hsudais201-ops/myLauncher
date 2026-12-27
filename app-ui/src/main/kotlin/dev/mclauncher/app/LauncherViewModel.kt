@@ -23,6 +23,11 @@ import dev.mclauncher.runtime.pickRuntime
 import android.provider.OpenableColumns
 import org.json.JSONObject
 import dev.mclauncher.auth.offlineAccount
+import dev.mclauncher.auth.Cape
+import dev.mclauncher.auth.SkinStore
+import dev.mclauncher.auth.ownedCapes
+import dev.mclauncher.auth.wearCape
+import dev.mclauncher.launch.OfflineSkin
 import dev.mclauncher.auth.savedIfUnreachable
 import dev.mclauncher.auth.fetchSkin
 import dev.mclauncher.auth.uploadSkin
@@ -85,6 +90,9 @@ data class LauncherState(
     val runtimes: List<String> = emptyList(),
     val gameRunning: Boolean = false, // Play was refused because Java is still running
     val newRelease: String = "", // tag of a newer launcher release, once one was found
+    val skinVersion: Int = 0, // bumped so that pictures reload
+    val capeAccount: Account? = null, // set while choosing one of this account's capes
+    val capes: List<Cape> = emptyList(),
 )
 
 class LauncherViewModel(app: Application) : AndroidViewModel(app) {
@@ -327,7 +335,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val runtime: JavaRuntime?,
         /** No network: the saved Microsoft sign-in was used without renewing it. */
         val offline: Boolean,
+        val skin: OfflineSkin?,
     )
+
+    private fun offlineSkin(account: Account): OfflineSkin? {
+        if (!isOffline(account) || !skins.hasAny(account.uuid) || !authlibJar.isFile) return null
+        val store = File(getApplication<Application>().filesDir, "skins")
+        return OfflineSkin(account.name, account.uuid, store, authlibJar)
+    }
 
     /** Signs in again if needed and builds the launch command. */
     private suspend fun prepare(instance: Instance, lwjglJar: File?): Prepared {
@@ -357,11 +372,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         )
         extra += "-Dorg.lwjgl.opengl.libname=$nativeDir/${version.glLibrary(instance.renderer)}"
         if (account.server.isNotEmpty()) {
-            val jar = ensureAuthlibInjector(downloader, File(getApplication<Application>().filesDir, "authlib.jar"))
+            val jar = ensureAuthlibInjector(downloader, authlibJar)
             extra += "-javaagent:${jar.path}=${account.server}"
         }
         command = command.copy(jvmArgs = extra + command.jvmArgs)
-        return Prepared(account, version, command, pickRuntime(runtimes.list(), version.javaMajor, instance.runtime), offline)
+        return Prepared(account, version, command, pickRuntime(runtimes.list(), version.javaMajor, instance.runtime), offline,
+            offlineSkin(account))
     }
 
     /** Shows the exact command. */
@@ -395,7 +411,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (!files.clientJar(prepared.version.jarId).isFile) throw IOException(text(R.string.files_missing))
         val (classpath, jvmArgs) = prepared.command.splitClasspath()
         val start = GameStart(runtime.home, jvmArgs, classpath, prepared.command.mainClass,
-            prepared.command.gameArgs, instances.gameDir(instance.name), prepared.version.glLibrary(instance.renderer))
+            prepared.command.gameArgs, instances.gameDir(instance.name), prepared.version.glLibrary(instance.renderer),
+            prepared.skin)
         val intent = MinecraftActivity.intent(app, start).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         withContext(Dispatchers.Main) { app.startActivity(intent) }
         if (prepared.offline) successNote = text(R.string.started_offline)
@@ -422,7 +439,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectAccount(account: Account) = task { accounts.select(account) }
-    fun removeAccount(account: Account) = task { accounts.remove(account) }
+    fun removeAccount(account: Account) = task {
+        accounts.remove(account)
+        if (isOffline(account)) skins.clear(account.uuid)
+    }
 
     fun signIn() = task {
         val auth = MicrosoftAuth(state.value.clientId)
@@ -578,8 +598,50 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val fresh = if (account.microsoft) MicrosoftAuth(state.value.clientId).refresh(account)
         else YggdrasilAuth(account.server).refresh(account)
         uploadSkin(fresh, png, slim)
-        skinCache.remove(account.server + account.uuid)
+        skinChanged(account)
     }
+
+    private val authlibJar get() = File(getApplication<Application>().filesDir, "authlib.jar")
+    private val skins get() = SkinStore(File(getApplication<Application>().filesDir, "skins"))
+
+    private fun isOffline(account: Account) = !account.microsoft && account.server.isEmpty()
+
+    private fun skinChanged(account: Account) {
+        skinCache.remove(account.server + account.uuid)
+        state.update { it.copy(skinVersion = it.skinVersion + 1) }
+    }
+
+    /** Offline accounts keep these on the device; [cape] picks which of the two is being set. */
+    fun setOfflinePicture(account: Account, uri: Uri, cape: Boolean, slim: Boolean) =
+        task(text(R.string.skin_saved_offline)) {
+            val input = getApplication<Application>().contentResolver.openInputStream(uri)
+                ?: throw IOException(text(R.string.cannot_open_file))
+            val png = input.use { it.readBytes() }
+            // The game shows the picture through this, so fetch it while there is a connection.
+            ensureAuthlibInjector(downloader, authlibJar)
+            if (cape) skins.setCape(account.uuid, png) else skins.setSkin(account.uuid, png, slim)
+            skinChanged(account)
+        }
+
+    fun clearOfflinePictures(account: Account) = task {
+        skins.clear(account.uuid)
+        skinChanged(account)
+    }
+
+    fun loadCapes(account: Account) = task {
+        val fresh = MicrosoftAuth(state.value.clientId).refresh(account)
+        accounts.select(fresh)
+        val capes = ownedCapes(fresh)
+        state.update { it.copy(capes = capes, capeAccount = fresh) }
+    }
+
+    fun chooseCape(capeId: String?) = task(text(R.string.skin_changed)) {
+        val account = state.value.capeAccount ?: return@task
+        wearCape(account, capeId)
+        state.update { it.copy(capeAccount = null) }
+    }
+
+    fun closeCapes() = state.update { it.copy(capeAccount = null) }
 
     fun setTheme(theme: String) {
         prefs.edit().putString("theme", theme).apply()
@@ -589,6 +651,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val skinCache = mutableMapOf<String, ByteArray?>()
 
     suspend fun skin(account: Account): ByteArray? = withContext(Dispatchers.IO) {
+        if (isOffline(account)) return@withContext skins.skin(account.uuid)?.readBytes()
         val key = account.server + account.uuid
         if (key !in skinCache) {
             val bytes = runCatching { fetchSkin(account) }.getOrNull() ?: return@withContext null

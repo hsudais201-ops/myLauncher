@@ -18,4 +18,5 @@ dependencies {
     implementation(libs.coroutines.android)
     api(project(":core-download"))
     testImplementation(libs.junit)
+    testImplementation(libs.json) // real org.json instead of the Android stubs
 }

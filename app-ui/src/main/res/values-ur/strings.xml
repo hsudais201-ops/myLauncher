@@ -137,4 +137,10 @@
     <string name="started_offline">گیم انٹرنیٹ کے بغیر آپ کے محفوظ اکاؤنٹ سے شروع ہوئی۔ آن لائن سرور اسے قبول نہیں کریں گے۔</string>
     <string name="install_optifine">OptiFine انسٹال کریں</string>
     <string name="optifine_note">OptiFine: اس کی jar فائل optifine.net سے ڈاؤن لوڈ کریں، پھر یہاں منتخب کریں۔ انسٹینس اوپر والا نام استعمال کرے گا۔</string>
+    <string name="add_cape">کیپ شامل کریں</string>
+    <string name="choose_cape">کیپ منتخب کریں</string>
+    <string name="hide_cape">کیپ چھپائیں</string>
+    <string name="no_capes">اس اکاؤنٹ کے پاس کوئی کیپ نہیں۔</string>
+    <string name="skin_saved_offline">اس ڈیوائس پر محفوظ ہو گیا</string>
+    <string name="offline_skin_note">اسکن (64x64) اور کیپ (64x32) PNG فائلیں ہیں۔ یہ صرف آپ کو اپنی گیم میں نظر آتی ہیں۔</string>
 </resources>

@@ -22,6 +22,8 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.mclauncher.auth.LocalSkinServer
+import dev.mclauncher.auth.SkinStore
 import dev.mclauncher.bridge.GameInput
 import dev.mclauncher.bridge.NativeJvm
 import dev.mclauncher.input.ControlButton
@@ -41,7 +43,11 @@ class GameStart(
     val gameDir: File,
     /** File name of the desktop OpenGL library to use, among the app's native libraries. */
     val glLibrary: String,
+    /** Set for an offline account that has its own skin or cape. */
+    val skin: OfflineSkin? = null,
 )
+
+class OfflineSkin(val name: String, val uuid: String, val store: File, val authlibInjector: File)
 
 /** The game screen: the surface Minecraft draws on, with the touch controls on top. */
 class MinecraftActivity : Activity(), SurfaceHolder.Callback {
@@ -288,6 +294,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         val files = LaunchFiles(this)
 
         val glLibrary = intent.getStringExtra(EXTRA_GL_LIBRARY) ?: return finish()
+        val skin = intent.getStringArrayExtra(EXTRA_SKIN) // name, UUID, skin folder, authlib-injector
 
         // Read by our native code, GL4ES and MobileGlues. See glfwInit for why the library is named here.
         Os.setenv("MCL_GL_LIBRARY", "${applicationInfo.nativeLibraryDir}/$glLibrary", true)
@@ -306,7 +313,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
                     "-Duser.home=${filesDir.absolutePath}",
                     "-Duser.dir=${gameDir.absolutePath}",
                     "-XX:ErrorFile=${files.dir.absolutePath}/hs_err_pid%p.log",
-                ) + jvmArgs
+                ) + skinArgs(skin, files) + jvmArgs
                 NativeJvm.run(javaHome.absolutePath, args, classpath, mainClass, gameArgs,
                     files.log.absolutePath, files.status.absolutePath)
             } catch (t: Throwable) {
@@ -318,6 +325,24 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
                 finish()
                 Process.killProcess(Process.myPid()) // a JVM cannot be created twice in one process
             }
+        }
+    }
+
+    /**
+     * Serves the offline skin from this process, which lives exactly as long as the game. A skin
+     * that cannot be served must not stop the game.
+     */
+    private fun skinArgs(skin: Array<String>?, files: LaunchFiles): Array<String> {
+        if (skin == null) return emptyArray()
+        return try {
+            val (name, uuid, folder, agent) = skin
+            val store = SkinStore(File(folder))
+            val server = LocalSkinServer(name, uuid, store.skin(uuid)?.readBytes(),
+                store.cape(uuid)?.readBytes(), store.slim(uuid))
+            arrayOf("-javaagent:$agent=${server.url}")
+        } catch (e: Exception) {
+            files.log.appendText("offline skin not shown: $e\n")
+            emptyArray()
         }
     }
 
@@ -335,6 +360,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         private const val EXTRA_MAIN_CLASS = "mainClass"
         private const val EXTRA_GAME_ARGS = "gameArgs"
         private const val EXTRA_GL_LIBRARY = "glLibrary"
+        private const val EXTRA_SKIN = "skin"
         private var started = false
 
         fun intent(context: Context, start: GameStart): Intent = Intent(context, MinecraftActivity::class.java)
@@ -345,5 +371,8 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             .putExtra(EXTRA_MAIN_CLASS, start.mainClass)
             .putExtra(EXTRA_GAME_ARGS, start.gameArgs.toTypedArray())
             .putExtra(EXTRA_GL_LIBRARY, start.glLibrary)
+            .putExtra(EXTRA_SKIN, start.skin?.let {
+                arrayOf(it.name, it.uuid, it.store.path, it.authlibInjector.path)
+            })
     }
 }

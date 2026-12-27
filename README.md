@@ -21,6 +21,7 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Settings backup and restore | Compiles; not run |
 | Touch control layout editor (drag, size, opacity, sticky, import/export) | Compiles; layout format unit-tested |
 | File manager per instance, skin change | Compiles; not run |
+| Offline skin and cape (seen only by you); cape choice for Microsoft accounts | Local skin server unit-tested; **never seen in a running game** |
 | Rendering bridge (M5): GLFW layer on EGL/OpenGL ES, up to Minecraft 26.2 | Desktop test passes; arm64 build in CI; **not run on a device** |
 | Rendering bridge (M5): LWJGL 3.3.3 natives (core, OpenGL, OpenGL ES, stb, tinyfd) and FreeType | Desktop test passes with real LWJGL; arm64 build in CI; **not run on a device** |
 | Rendering bridge (M5): GL4ES for OpenGL 2.1 (Minecraft 1.13 to 1.16.5) | Desktop test passes through LWJGL; arm64 build in CI; **not run on a device** |

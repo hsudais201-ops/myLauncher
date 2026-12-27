@@ -64,13 +64,50 @@ suspend fun uploadSkin(account: Account, png: ByteArray, slim: Boolean) = withCo
     }
 }
 
-/** Checks the PNG signature and the size stored in the header. */
-fun isSkin(png: ByteArray): Boolean {
-    if (png.size < 24) return false
+/** A skin is 64x64, or 64x32 in the old layout. */
+fun isSkin(png: ByteArray) = pngSize(png).let { it == (64 to 64) || it == (64 to 32) }
+
+fun isCape(png: ByteArray) = pngSize(png) == (64 to 32)
+
+/** Checks the PNG signature and reads the size stored in the header. */
+private fun pngSize(png: ByteArray): Pair<Int, Int>? {
+    if (png.size < 24) return null
     val signature = byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10)
-    if (!png.copyOfRange(0, 8).contentEquals(signature)) return false
+    if (!png.copyOfRange(0, 8).contentEquals(signature)) return null
     val header = ByteBuffer.wrap(png, 16, 8)
-    val width = header.int
-    val height = header.int
-    return width == 64 && (height == 64 || height == 32)
+    return header.int to header.int
+}
+
+/** A cape the Microsoft account already owns. Capes cannot be uploaded. */
+data class Cape(val id: String, val name: String, val active: Boolean)
+
+private const val PROFILE = "https://api.minecraftservices.com/minecraft/profile"
+
+suspend fun ownedCapes(account: Account): List<Cape> {
+    val response = Http.request(PROFILE, bearer = account.accessToken)
+    if (response.code != 200) throw IOException("Cannot read the profile (HTTP ${response.code})")
+    return JSONObject(response.body).optJSONArray("capes")?.objects().orEmpty().map {
+        Cape(it.getString("id"), it.optString("alias", it.getString("id")), it.optString("state") == "ACTIVE")
+    }
+}
+
+/** Shows the cape with [capeId], or hides the current one if null. */
+suspend fun wearCape(account: Account, capeId: String?) = withContext(Dispatchers.IO) {
+    val connection = Http.open("$PROFILE/capes/active")
+    try {
+        connection.setRequestProperty("Authorization", "Bearer ${account.accessToken}")
+        if (capeId == null) {
+            connection.requestMethod = "DELETE"
+        } else {
+            connection.requestMethod = "PUT"
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.outputStream.use { it.write(JSONObject().put("capeId", capeId).toString().toByteArray()) }
+        }
+        if (connection.responseCode !in 200..299) {
+            throw IOException("Cape change failed (HTTP ${connection.responseCode})")
+        }
+    } finally {
+        connection.disconnect()
+    }
 }
