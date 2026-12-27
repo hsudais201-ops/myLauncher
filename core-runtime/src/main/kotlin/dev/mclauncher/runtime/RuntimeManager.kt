@@ -176,6 +176,41 @@ internal fun unpackPacks(home: File, unpacker: File?, onStatus: (String) -> Unit
     }
 }
 
+/**
+ * Replaces an installed runtime without deleting the previous one until the staged
+ * replacement has successfully moved into place. Both directories live under the
+ * same app-private root, so rename provides the commit point.
+ */
+internal fun replaceRuntimeDirectory(
+    stagedHome: File,
+    target: File,
+    onStatus: (String) -> Unit
+) {
+    if (!stagedHome.isDirectory) throw IOException("Staged runtime directory is missing: $stagedHome")
+    val parent = target.parentFile ?: throw IOException("Runtime target has no parent: $target")
+    if (!parent.isDirectory && !parent.mkdirs()) throw IOException("Cannot create runtime root: $parent")
+
+    var backup = File(parent, ".${target.name}.backup-${System.nanoTime()}")
+    while (backup.exists()) backup = File(parent, ".${target.name}.backup-${System.nanoTime()}")
+    val hadPrevious = target.exists()
+    if (hadPrevious && !target.renameTo(backup)) {
+        throw IOException("Cannot move previous runtime out of the way: $target")
+    }
+
+    try {
+        if (!stagedHome.renameTo(target)) throw IOException("Cannot move staged runtime into place: $target")
+    } catch (failure: Throwable) {
+        if (hadPrevious && !backup.renameTo(target)) {
+            failure.addSuppressed(IOException("Could not restore previous runtime from $backup"))
+        }
+        throw failure
+    }
+
+    if (hadPrevious && !backup.deleteRecursively()) {
+        onStatus("New runtime installed; old runtime backup remains at ${backup.name}")
+    }
+}
+
 /** Installs and lists Java runtimes under root. Runtimes must be Android (bionic) builds. */
 class RuntimeManager(
     private val root: File,
@@ -252,8 +287,7 @@ class RuntimeManager(
                 unpackPacks(home, unpacker, onStatus)
                 val info = inspect(home)
                 val target = File(root, name)
-                target.deleteRecursively()
-                if (!home.renameTo(target)) throw IOException("Cannot move runtime into place")
+                replaceRuntimeDirectory(home, target, onStatus)
                 info.copy(name = name, home = target)
             } finally { staging.deleteRecursively() }
         }
