@@ -42,6 +42,15 @@ LD_LIBRARY_PATH="$work/mg" MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless MG_DI
   timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
   -Dorg.lwjgl.opengl.libname="$work/natives/libmobileglues.so" -Dorg.lwjgl.system.allocator=system Gl32Test
 
+# NG-GL4ES against the same two tests. Like MobileGlues it wants the GLES library under Android's name.
+for test in GlTest Gl32Test; do
+  echo "NG-GL4ES: $test"
+  LD_LIBRARY_PATH="$work/mg" MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless LIBGL_ES=3 LIBGL_NOBANNER=1 \
+    MCL_GL_LIBRARY="$work/natives/libng_gl4es.so" \
+    timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
+    -Dorg.lwjgl.opengl.libname="$work/natives/libng_gl4es.so" -Dorg.lwjgl.system.allocator=system $test
+done
+
 # Sound, with OpenAL Soft's silent driver: there is no sound card here.
 ALSOFT_DRIVERS=null timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
   -Dorg.lwjgl.openal.libname="$work/natives/libopenal.so" -Dorg.lwjgl.system.allocator=system AlTest

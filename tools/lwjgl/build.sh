@@ -124,3 +124,19 @@ fi
   >"$work/freetype.log" 2>&1 || { tail -30 "$work/freetype.log"; exit 1; }
 cp -L "$work/freetype/libfreetype.so" "$out/libfreetype.so"
 echo "built libfreetype.so"
+
+# NG-GL4ES (Krypton Wrapper): chosen per instance, never picked automatically.
+ng_args=(-DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5)
+if [ "$target" = android ]; then
+  ng_args+=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static
+    -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384)
+else
+  # GCC rejects its source. Its desktop build also needs the X11 headers.
+  ng_args+=(-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++)
+fi
+{ cmake -S "$src/nggl4es" -B "$work/nggl4es" "${ng_args[@]}" &&
+  cmake --build "$work/nggl4es" -j"$(nproc)" --target ng_gl4es; } \
+  >"$work/nggl4es.log" 2>&1 || { grep -m20 -i error "$work/nggl4es.log"; tail -15 "$work/nggl4es.log"; exit 1; }
+cp "$(find "$work/nggl4es" "$src/nggl4es" -name 'libng_gl4es.so' | head -1)" "$out/libng_gl4es.so"
+echo "built libng_gl4es.so"

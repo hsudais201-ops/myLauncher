@@ -66,3 +66,14 @@ if [ ! -d "$dir/freetype" ]; then
   git -C "$dir/freetype" -c advice.detachedHead=false checkout -q FETCH_HEAD
 fi
 [ "$(git -C "$dir/freetype" rev-parse HEAD)" = "$ft_commit" ] || { echo "unexpected FreeType commit"; exit 1; }
+# NG-GL4ES, also called Krypton Wrapper (MIT, with some code from the LGPL MobileGlues): an
+# optional second translator of desktop OpenGL. Its submodule commits are fixed by this commit.
+ng_commit=6e153a1622a8d9ef903f7975aafbef2453571bab
+if [ ! -d "$dir/nggl4es" ]; then
+  git init -q "$dir/nggl4es"
+  git -C "$dir/nggl4es" remote add origin https://github.com/BZLZHH/NG-GL4ES
+  git -C "$dir/nggl4es" fetch -q --depth 1 origin "$ng_commit"
+  git -C "$dir/nggl4es" -c advice.detachedHead=false checkout -q FETCH_HEAD
+fi
+[ "$(git -C "$dir/nggl4es" rev-parse HEAD)" = "$ng_commit" ] || { echo "unexpected NG-GL4ES commit"; exit 1; }
+git -C "$dir/nggl4es" submodule update -q --init --depth 1 3rdparty/glslang 3rdparty/SPIRV-Cross
