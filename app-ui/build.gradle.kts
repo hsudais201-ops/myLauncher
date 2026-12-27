@@ -34,6 +34,8 @@ dependencies {
     implementation(project(":input"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
+    // Pin the AndroidX native path library to its current stable 16 KB-compatible release.
+    implementation("androidx.graphics:graphics-path:1.1.0")
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.lifecycle.runtime.compose)
