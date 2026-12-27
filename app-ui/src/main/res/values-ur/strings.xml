@@ -149,4 +149,6 @@
     <string name="renderer_imported">رینڈرر امپورٹ ہو گیا</string>
     <string name="no_custom_renderer">ابھی کوئی رینڈرر فائل نہیں۔ انسٹینس کے Edit ڈائیلاگ میں منتخب کریں</string>
     <string name="not_arm64_library">یہ arm64 .so لائبریری نہیں ہے</string>
+    <string name="open_rust_edition">Rust ایڈیشن حاصل کریں (Starling)</string>
+    <string name="rust_edition_note">ایک الگ، غیر سرکاری ایپ کا ڈاؤن لوڈ صفحہ کھلتا ہے۔ اس کے لیے آپ کے پاس Minecraft: Java Edition ہونا ضروری ہے۔ یہ لانچر اس ایپ کی جانچ یا کنٹرول نہیں کرتا۔</string>
 </resources>

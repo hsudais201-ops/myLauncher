@@ -36,6 +36,9 @@ import java.io.File
 
 private val pad = Arrangement.spacedBy(8.dp)
 
+/** A separate, unofficial Android app for the Rust rewrite of the game. Only linked to. */
+private const val STARLING_RELEASES = "https://github.com/JuanLuci/starling/releases"
+
 @Composable
 fun InstancesScreen(state: LauncherState, vm: LauncherViewModel, openTab: (Int) -> Unit) {
     // Runtimes are added on another tab, by another view model.
@@ -160,6 +163,7 @@ fun InstallScreen(state: LauncherState, vm: LauncherViewModel) {
     var loaderName by rememberSaveable { mutableStateOf("") }
     var snapshots by rememberSaveable { mutableStateOf(false) }
     var old by rememberSaveable { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
     val optiFinePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         if (it != null) vm.installOptiFine(it, name.trim())
     }
@@ -192,6 +196,10 @@ fun InstallScreen(state: LauncherState, vm: LauncherViewModel) {
                     Text(stringResource(R.string.install_optifine))
                 }
                 Text(stringResource(R.string.optifine_note), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton({ uriHandler.openUri(STARLING_RELEASES) }) {
+                    Text(stringResource(R.string.open_rust_edition))
+                }
+                Text(stringResource(R.string.rust_edition_note), style = MaterialTheme.typography.bodySmall)
                 if (shown.isNotEmpty()) Text(stringResource(R.string.tap_version))
             }
         }

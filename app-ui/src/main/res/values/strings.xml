@@ -150,4 +150,6 @@
     <string name="renderer_imported">Renderer imported</string>
     <string name="no_custom_renderer">No custom renderer file yet. Choose one in the instance\'s Edit dialog</string>
     <string name="not_arm64_library">This is not an arm64 .so library</string>
+    <string name="open_rust_edition">Get Rust Edition (Starling)</string>
+    <string name="rust_edition_note">Opens the download page of a separate, unofficial app. You need to own Minecraft: Java Edition. This launcher does not check or control that app.</string>
 </resources>
