@@ -33,28 +33,36 @@ data class RuntimeArchiveLimits(
     }
 }
 
+/** Shared across split archives so limits apply to the whole runtime installation. */
+internal class RuntimeArchiveBudget {
+    var entries: Int = 0
+    var expandedBytes: Long = 0L
+}
+
 /** Extract one XZ-compressed TAR while bounding expansion and rejecting paths escaping staging. */
 internal suspend fun extractRuntimeArchive(
     input: InputStream,
     destination: File,
-    limits: RuntimeArchiveLimits = RuntimeArchiveLimits()
+    limits: RuntimeArchiveLimits = RuntimeArchiveLimits(),
+    budget: RuntimeArchiveBudget = RuntimeArchiveBudget()
 ) {
     val base = destination.canonicalPath + File.separator
     fun inside(file: File): Boolean = (file.canonicalPath + File.separator).startsWith(base)
-    var entryCount = 0
-    var totalBytes = 0L
     TarArchiveInputStream(XZCompressorInputStream(input.buffered(), true, limits.maxXzMemoryKiB)).use { tar ->
         val buffer = ByteArray(64 * 1024)
         while (true) {
             coroutineContext.ensureActive()
             val entry = tar.nextEntry ?: break
-            entryCount++
-            if (entryCount > limits.maxEntries) {
+            budget.entries++
+            if (budget.entries > limits.maxEntries) {
                 throw IOException("Runtime archive exceeds ${limits.maxEntries} entries")
             }
             val target = File(destination, entry.name)
             if (!inside(target)) throw IOException("Unsafe path in archive: ${entry.name}")
             val parent = target.parentFile ?: throw IOException("Invalid archive path: ${entry.name}")
+            if (!entry.isFile && entry.size != 0L) {
+                throw IOException("Non-file archive entry contains data: ${entry.name}")
+            }
             when {
                 entry.isDirectory -> {
                     if (!target.isDirectory && !target.mkdirs()) throw IOException("Cannot create directory: ${entry.name}")
@@ -72,18 +80,18 @@ internal suspend fun extractRuntimeArchive(
                     if (!inside(source)) throw IOException("Unsafe link in archive: ${entry.name}")
                     if (!source.isFile) throw IOException("Hard-link target is not a regular file: ${entry.linkName}")
                     val linkBytes = source.length()
-                    if (linkBytes > limits.maxEntryBytes || linkBytes > limits.maxTotalBytes - totalBytes) {
+                    if (linkBytes > limits.maxEntryBytes || linkBytes > limits.maxTotalBytes - budget.expandedBytes) {
                         throw IOException("Runtime archive hard link exceeds extraction limits: ${entry.name}")
                     }
                     if (!parent.isDirectory && !parent.mkdirs()) throw IOException("Cannot create directory: ${parent.path}")
                     source.copyTo(target, overwrite = true)
-                    totalBytes += linkBytes
+                    budget.expandedBytes += linkBytes
                 }
                 entry.isFile -> {
                     if (entry.size < 0L || entry.size > limits.maxEntryBytes) {
                         throw IOException("Runtime archive entry is too large: ${entry.name} (${entry.size} bytes)")
                     }
-                    if (entry.size > limits.maxTotalBytes - totalBytes) {
+                    if (entry.size > limits.maxTotalBytes - budget.expandedBytes) {
                         throw IOException("Runtime archive exceeds ${limits.maxTotalBytes} extracted bytes")
                     }
                     if (!parent.isDirectory && !parent.mkdirs()) throw IOException("Cannot create directory: ${parent.path}")
@@ -96,17 +104,18 @@ internal suspend fun extractRuntimeArchive(
                             if (count == 0) continue
                             val amount = count.toLong()
                             if (amount > limits.maxEntryBytes - entryBytes ||
-                                amount > limits.maxTotalBytes - totalBytes
+                                amount > limits.maxTotalBytes - budget.expandedBytes
                             ) {
                                 throw IOException("Runtime archive exceeded extraction limits while reading: ${entry.name}")
                             }
                             output.write(buffer, 0, count)
                             entryBytes += amount
-                            totalBytes += amount
+                            budget.expandedBytes += amount
                         }
                     }
                     if (entryBytes != entry.size) throw IOException("Truncated runtime archive entry: ${entry.name}")
                 }
+                else -> throw IOException("Unsupported runtime archive entry type: ${entry.name}")
             }
         }
     }
@@ -203,9 +212,10 @@ class RuntimeManager(
             staging.deleteRecursively()
             if (!staging.mkdirs()) throw IOException("Cannot create $staging")
             try {
+                val extractionBudget = RuntimeArchiveBudget()
                 archives.forEachIndexed { index, source ->
                     onStatus("Extracting archive ${index + 1}/${archives.size}")
-                    source().use { extractRuntimeArchive(it, staging, archiveLimits) }
+                    source().use { extractRuntimeArchive(it, staging, archiveLimits, extractionBudget) }
                 }
                 val home = findHome(staging) ?: throw IOException("No 'release' file: not a Java runtime")
                 unpackPacks(home, unpacker, onStatus)
