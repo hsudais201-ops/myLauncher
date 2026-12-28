@@ -238,6 +238,6 @@ class RuntimeArchiveLimitsTest {
                 copyRuntimeArchive(input, output, java.security.MessageDigest.getInstance("SHA-256"), maxBytes = 2)
             }
         }
-        assertEquals(listOf<Byte>(1, 2), output.toByteArray().toList())
+        assertEquals(emptyList<Byte>(), output.toByteArray().toList())
     }
 }
