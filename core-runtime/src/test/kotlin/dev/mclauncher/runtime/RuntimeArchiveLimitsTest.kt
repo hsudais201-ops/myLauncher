@@ -184,6 +184,35 @@ class RuntimeArchiveLimitsTest {
         assertEquals(listOf("jre-21"), root.listFiles().orEmpty().map { it.name })
     }
 
+
+    @Test
+    fun restoresPreviousRuntimeWhenPromotionOfStagedRuntimeFails() {
+        val root = folder.newFolder("rollback")
+        val target = File(root, "jre-21").apply {
+            mkdirs()
+            File(this, "marker").writeText("old")
+        }
+        val staged = File(root, ".staging-jre-21").apply {
+            mkdirs()
+            File(this, "marker").writeText("new")
+        }
+        var calls = 0
+
+        assertThrows(IOException::class.java) {
+            replaceRuntimeDirectory(staged, target, {}, rename = { from, to ->
+                calls++
+                when (calls) {
+                    2 -> false // Simulate failure promoting staging after the old runtime was backed up.
+                    else -> from.renameTo(to)
+                }
+            })
+        }
+
+        assertEquals("old", File(target, "marker").readText())
+        assertEquals("new", File(staged, "marker").readText())
+        assertEquals(listOf("jre-21", ".staging-jre-21"), root.listFiles().orEmpty().map { it.name }.sorted())
+    }
+
     @Test
     fun doesNotTouchPreviousRuntimeWhenStagedDirectoryIsMissing() {
         val root = folder.newFolder("missing-stage")
