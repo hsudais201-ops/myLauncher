@@ -42,7 +42,7 @@ class RuntimeArchiveLimitsTest {
     fun extractsWithinConfiguredLimits() {
         val destination = folder.newFolder("runtime")
         extract(
-            archive("bin/java" to "launcher".toByteArray(), "release" to "JAVA_VERSION=\\\"21\\\"".toByteArray()),
+            archive("bin/java" to "launcher".toByteArray(), "release" to "JAVA_VERSION=\"21\"".toByteArray()),
             destination,
             RuntimeArchiveLimits(maxEntries = 2, maxEntryBytes = 32, maxTotalBytes = 64)
         )
