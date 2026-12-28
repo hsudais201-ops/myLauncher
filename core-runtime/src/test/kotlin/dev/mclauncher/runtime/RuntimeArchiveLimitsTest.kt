@@ -207,7 +207,7 @@ class RuntimeArchiveLimitsTest {
             File(this, "marker").writeText("new")
         }
 
-        replaceRuntimeDirectory(staged, target) {}
+        replaceRuntimeDirectory(staged, target, onStatus = {})
 
         assertEquals("new", File(target, "marker").readText())
         assertEquals(listOf("jre-21"), root.listFiles().orEmpty().map { it.name })
@@ -251,7 +251,7 @@ class RuntimeArchiveLimitsTest {
         }
 
         assertThrows(IOException::class.java) {
-            replaceRuntimeDirectory(File(root, "missing"), target) {}
+            replaceRuntimeDirectory(File(root, "missing"), target, onStatus = {})
         }
         assertEquals("old", File(target, "marker").readText())
     }
