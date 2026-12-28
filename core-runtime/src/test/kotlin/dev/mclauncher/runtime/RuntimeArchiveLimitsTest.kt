@@ -42,7 +42,7 @@ class RuntimeArchiveLimitsTest {
     fun extractsWithinConfiguredLimits() {
         val destination = folder.newFolder("runtime")
         extract(
-            archive("bin/java" to "launcher".toByteArray(), "release" to "JAVA_VERSION=\"21\"".toByteArray()),
+            archive("bin/java" to "launcher".toByteArray(), "release" to "JAVA_VERSION=\\"21\\"".toByteArray()),
             destination,
             RuntimeArchiveLimits(maxEntries = 2, maxEntryBytes = 32, maxTotalBytes = 64)
         )
@@ -56,6 +56,7 @@ class RuntimeArchiveLimitsTest {
         assertThrows(IOException::class.java) {
             extract(bytes, destination, RuntimeArchiveLimits(maxEntries = 1, maxEntryBytes = 8, maxTotalBytes = 16))
         }
+        assertEquals(false, File(destination, "two").exists())
     }
 
     @Test
@@ -87,30 +88,36 @@ class RuntimeArchiveLimitsTest {
         assertEquals(false, File(folder.root, "escaped").exists())
     }
 
-
     @Test
     fun enforcesTotalLimitAcrossSplitArchives() {
         val destination = folder.newFolder("split")
         val limits = RuntimeArchiveLimits(maxEntries = 4, maxEntryBytes = 4, maxTotalBytes = 5)
         val budget = RuntimeArchiveBudget()
         runBlocking {
-            extractRuntimeArchive(
-                ByteArrayInputStream(archive("first" to ByteArray(3))),
-                destination,
-                limits,
-                budget
-            )
+            extractRuntimeArchive(ByteArrayInputStream(archive("first" to ByteArray(3))), destination, limits, budget)
         }
         assertThrows(IOException::class.java) {
             runBlocking {
-                extractRuntimeArchive(
-                    ByteArrayInputStream(archive("second" to ByteArray(3))),
-                    destination,
-                    limits,
-                    budget
-                )
+                extractRuntimeArchive(ByteArrayInputStream(archive("second" to ByteArray(3))), destination, limits, budget)
             }
         }
+    }
+
+    @Test
+    fun enforcesEntryCountAcrossSplitArchives() {
+        val destination = folder.newFolder("split-entry-count")
+        val limits = RuntimeArchiveLimits(maxEntries = 1, maxEntryBytes = 8, maxTotalBytes = 16)
+        val budget = RuntimeArchiveBudget()
+        runBlocking {
+            extractRuntimeArchive(ByteArrayInputStream(archive("first" to byteArrayOf(1))), destination, limits, budget)
+        }
+
+        assertThrows(IOException::class.java) {
+            runBlocking {
+                extractRuntimeArchive(ByteArrayInputStream(archive("second" to byteArrayOf(2))), destination, limits, budget)
+            }
+        }
+        assertEquals(false, File(destination, "second").exists())
     }
 
     @Test
@@ -164,11 +171,7 @@ class RuntimeArchiveLimitsTest {
         assertThrows(IllegalArgumentException::class.java) {
             RuntimeArchiveLimits(maxEntryBytes = 10, maxTotalBytes = 9)
         }
-        assertThrows(IllegalArgumentException::class.java) {
-            RuntimeArchiveLimits(maxXzMemoryKiB = 0)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            RuntimeArchiveLimits(maxCompressedBytes = 0)
-        }
+        assertThrows(IllegalArgumentException::class.java) { RuntimeArchiveLimits(maxXzMemoryKiB = 0) }
+        assertThrows(IllegalArgumentException::class.java) { RuntimeArchiveLimits(maxCompressedBytes = 0) }
     }
 }
