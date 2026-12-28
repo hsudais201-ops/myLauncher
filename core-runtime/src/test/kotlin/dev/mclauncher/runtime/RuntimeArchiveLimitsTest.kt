@@ -121,6 +121,35 @@ class RuntimeArchiveLimitsTest {
         assertEquals(false, File(folder.root, "flame-runtime-escape").exists())
     }
 
+
+    @Test
+    fun rejectsArchiveFileWrittenThroughPreexistingSymlinkOutsideStaging() {
+        val destination = folder.newFolder("symlink-pivot")
+        val outside = folder.newFolder("symlink-outside")
+        java.nio.file.Files.createSymbolicLink(
+            File(destination, "pivot").toPath(),
+            outside.toPath()
+        )
+        val bytes = archive("pivot/escaped" to byteArrayOf(1, 2, 3))
+
+        assertThrows(IOException::class.java) {
+            extract(bytes, destination, RuntimeArchiveLimits(maxEntries = 4, maxEntryBytes = 8, maxTotalBytes = 16))
+        }
+        assertEquals(false, File(outside, "escaped").exists())
+    }
+
+    @Test
+    fun rejectsRelativeSymbolicLinkThatEscapesStagingDirectory() {
+        val destination = folder.newFolder("relative-symlink")
+        val bytes = linkArchive("escape", "../../outside", TarConstants.LF_SYMLINK)
+
+        assertThrows(IOException::class.java) {
+            extract(bytes, destination, RuntimeArchiveLimits(maxEntries = 4, maxEntryBytes = 8, maxTotalBytes = 16))
+        }
+        assertEquals(false, File(destination, "escape").exists())
+        assertEquals(false, File(folder.root, "outside").exists())
+    }
+
     @Test
     fun enforcesTotalLimitAcrossSplitArchives() {
         val destination = folder.newFolder("split")
