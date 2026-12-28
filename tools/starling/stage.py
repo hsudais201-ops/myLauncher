@@ -3,7 +3,7 @@
 No APK is made. Usage: stage.py <Starling checkout from fetch.sh> <output directory>
 
 The changes made to Starling's sources are all here, so they are public with the launcher:
-its self-updater is turned off, its telemetry and pings are turned off, Microsoft sign-in uses
+its self-updater and shared-folder offer are turned off, its telemetry and pings are turned off, Microsoft sign-in uses
 the app ID entered in the launcher (none if empty), and its icon is left out.
 """
 
@@ -30,6 +30,21 @@ work = out / "work"
 libs = out / "jniLibs" / b.ABI
 work.mkdir(parents=True)
 libs.mkdir(parents=True)
+
+# The launcher does not ask for access to all files, so the game's offers to move its folder to
+# shared storage would lead nowhere: they are not made.
+setup = starling / "crates/sunrise-client-gameplay/src/game/starling"
+replace(setup / "setup/mod.rs",
+        "if !private || setup.folder_later || declined().exists() {",
+        'if !private || setup.folder_later || declined().exists() || cfg!(target_os = "android") {')
+replace(setup / "files_offer.rs",
+        "if private && !declined().exists() {",
+        'if private && !declined().exists() && cfg!(not(target_os = "android")) {')
+replace(setup / "files_offer.rs", "        offer.asked = true;\n", """        offer.asked = true;
+        if cfg!(target_os = "android") {
+            offer.stage = None;
+        }
+""")
 
 sdk = b.sdk_dir()
 ndk = sdk / "ndk" / b.NDK
