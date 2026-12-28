@@ -1,5 +1,5 @@
-# Compiles the launcher with the Rust edition built in. Builds no APK and uploads nothing.
-name: Rust Edition engine
+# Builds a test APK of the launcher with the Rust edition built in, signed with a throwaway key.
+name: Rust Edition test APK
 on:
   push:
     branches: [rust-edition]
@@ -31,13 +31,26 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Compile the launcher with it
-        run: >
-          bash ./gradlew --no-daemon -PstarlingDir="$RUNNER_TEMP/staged"
-          :app-ui:processDebugResources :app-ui:compileDebugKotlin :app-ui:compileDebugJavaWithJavac
-          :rust-edition:compileDebugJavaWithJavac :app-ui:mergeDebugAssets :app-ui:mergeDebugNativeLibs
-      - name: Check the engine and its helpers are packaged
+      - name: Build the Java edition's LWJGL, renderers and sound
         run: |
-          for lib in libsunrise_android.so libstarling_java.so libstarling_javac.so; do
-            find app-ui/build/intermediates/merged_native_libs -name "$lib" | grep . || { echo "$lib missing"; exit 1; }
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          bash tools/lwjgl/fetch.sh "$RUNNER_TEMP/lwjgl"
+          bash tools/lwjgl/build.sh android "$RUNNER_TEMP/lwjgl" app-ui/src/main/jniLibs/arm64-v8a
+          bash tools/lwjgl/jar.sh "$RUNNER_TEMP/lwjgl" app-ui/src/main/assets/lwjgl.jar
+      - name: Build the APK
+        run: bash ./gradlew --no-daemon -PstarlingDir="$RUNNER_TEMP/staged" :app-ui:assembleDebug
+      - name: Check what is inside
+        run: |
+          apk=app-ui/build/outputs/apk/debug/app-ui-debug.apk
+          list=$(unzip -l "$apk")
+          for entry in libsunrise_android.so libstarling_java.so libstarling_javac.so libmcjvm.so liblwjgl.so assets/lwjgl.jar assets/prepare-kit.zip assets/starling-licenses/LICENSE; do
+            [[ $list == *"$entry"* ]] || { echo "$entry missing"; exit 1; }
           done
+          ls -l "$apk"
+          cp "$apk" "$RUNNER_TEMP/mclauncher-rust-test.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mclauncher-rust-test-apk
+          path: ${{ runner.temp }}/mclauncher-rust-test.apk
+          retention-days: 14
+          if-no-files-found: error
