@@ -222,7 +222,8 @@ internal fun unpackPacks(home: File, unpacker: File?, onStatus: (String) -> Unit
 internal fun replaceRuntimeDirectory(
     stagedHome: File,
     target: File,
-    onStatus: (String) -> Unit
+    onStatus: (String) -> Unit,
+    rename: (File, File) -> Boolean = { from, to -> from.renameTo(to) }
 ) {
     if (!stagedHome.isDirectory) throw IOException("Staged runtime directory is missing: $stagedHome")
     val parent = target.parentFile ?: throw IOException("Runtime target has no parent: $target")
@@ -231,14 +232,14 @@ internal fun replaceRuntimeDirectory(
     var backup = File(parent, ".${target.name}.backup-${System.nanoTime()}")
     while (backup.exists()) backup = File(parent, ".${target.name}.backup-${System.nanoTime()}")
     val hadPrevious = target.exists()
-    if (hadPrevious && !target.renameTo(backup)) {
+    if (hadPrevious && !rename(target, backup)) {
         throw IOException("Cannot move previous runtime out of the way: $target")
     }
 
     try {
-        if (!stagedHome.renameTo(target)) throw IOException("Cannot move staged runtime into place: $target")
+        if (!rename(stagedHome, target)) throw IOException("Cannot move staged runtime into place: $target")
     } catch (failure: Throwable) {
-        if (hadPrevious && !backup.renameTo(target)) {
+        if (hadPrevious && !rename(backup, target)) {
             failure.addSuppressed(IOException("Could not restore previous runtime from $backup"))
         }
         throw failure
