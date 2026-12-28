@@ -150,8 +150,7 @@
     <string name="renderer_imported">Renderer imported</string>
     <string name="no_custom_renderer">No custom renderer file yet. Choose one in the instance\'s Edit dialog</string>
     <string name="not_arm64_library">This is not an arm64 .so library</string>
-    <string name="play_rust_edition">Play Rust Edition (Starling)</string>
-    <string name="rust_edition_installed_note">Starts the separate, unofficial Starling app installed on this device. It has its own sign-in and files. This launcher does not check or control it.</string>
-    <string name="open_rust_edition">Get Rust Edition (Starling)</string>
-    <string name="rust_edition_note">Opens the download page of a separate, unofficial app. You need to own Minecraft: Java Edition. This launcher does not check or control that app.</string>
+    <string name="play_rust_edition">Play Rust Edition</string>
+    <string name="rust_edition_note">Based on Starling, an unofficial project; not approved by Mojang or Microsoft. You need to own Minecraft: Java Edition.</string>
+    <string name="rust_edition_source">Starling source and licence</string>
 </resources>

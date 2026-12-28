@@ -17,7 +17,13 @@ android {
     }
     buildFeatures { compose = true }
     // Java and LWJGL load libraries by path, so they must be real files on the device.
-    packaging { jniLibs { useLegacyPackaging = true } }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            // The Rust edition brings the C++ runtime too.
+            pickFirsts += "**/libc++_shared.so"
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -32,6 +38,7 @@ dependencies {
     implementation(project(":core-auth"))
     implementation(project(":mods"))
     implementation(project(":input"))
+    if (findProject(":rust-edition") != null) implementation(project(":rust-edition"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)

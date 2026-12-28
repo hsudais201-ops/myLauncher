@@ -1,4 +1,4 @@
-# Compiles the Rust edition's engine. Builds no APK and uploads nothing.
+# Compiles the launcher with the Rust edition built in. Builds no APK and uploads nothing.
 name: Rust Edition engine
 on:
   push:
@@ -17,9 +17,27 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
             "build-tools;35.0.0" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
       - name: Fetch Starling
         run: bash tools/starling/fetch.sh "$RUNNER_TEMP/starling"
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --version 3.5.4 --locked
-      - name: Build the engine (arm64)
-        run: bash tools/starling/build.sh "$RUNNER_TEMP/starling"
+      - name: Build Starling's parts (arm64)
+        run: bash tools/starling/build.sh "$RUNNER_TEMP/starling" "$RUNNER_TEMP/staged"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Compile the launcher with it
+        run: >
+          bash ./gradlew --no-daemon -PstarlingDir="$RUNNER_TEMP/staged"
+          :app-ui:processDebugResources :app-ui:compileDebugKotlin :app-ui:compileDebugJavaWithJavac
+          :rust-edition:compileDebugJavaWithJavac :app-ui:mergeDebugAssets :app-ui:mergeDebugNativeLibs
+      - name: Check the engine and its helpers are packaged
+        run: |
+          for lib in libsunrise_android.so libstarling_java.so libstarling_javac.so; do
+            find app-ui/build/intermediates/merged_native_libs -name "$lib" | grep . || { echo "$lib missing"; exit 1; }
+          done

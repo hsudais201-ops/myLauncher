@@ -5,7 +5,10 @@ so players do not install a second app. Starling is an unofficial port of Minecr
 in Rust, forked from [Horizon](https://github.com/ludovic111/horizon). It is not an official
 Minecraft product.
 
-State: only the engine's native library is compiled, in CI. It is not part of the launcher yet.
+Build it in with `tools/starling/fetch.sh`, then `tools/starling/build.sh`, then Gradle with
+`-PstarlingDir=<output directory>`. The changes made to Starling are listed in `stage.py`.
+
+State: compiled in CI; never run on a phone.
 
 ## Licence conditions
 
