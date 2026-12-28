@@ -61,6 +61,44 @@ private class CompressedLimitInputStream(input: InputStream, private val limit: 
     }
 }
 
+/** Copies an executable runtime archive with a hard byte cap and makes progress on zero-length reads. */
+internal suspend fun copyRuntimeArchive(
+    input: InputStream,
+    output: java.io.OutputStream,
+    digest: MessageDigest,
+    maxBytes: Long,
+    onProgress: (Long) -> Unit = {}
+): Long {
+    require(maxBytes > 0L) { "maxBytes must be positive" }
+    val buffer = ByteArray(64 * 1024)
+    var total = 0L
+    var reported = 0L
+    while (true) {
+        coroutineContext.ensureActive()
+        val count = input.read(buffer)
+        if (count < 0) break
+        if (count == 0) {
+            val value = input.read()
+            if (value < 0) break
+            if (total == maxBytes) throw IOException("Runtime archive exceeds $maxBytes compressed bytes")
+            output.write(value)
+            digest.update(value.toByte())
+            total++
+        } else {
+            val amount = count.toLong()
+            if (amount > maxBytes - total) throw IOException("Runtime archive exceeds $maxBytes compressed bytes")
+            output.write(buffer, 0, count)
+            digest.update(buffer, 0, count)
+            total += amount
+        }
+        if (total - reported >= 1L shl 20) {
+            reported = total
+            onProgress(total)
+        }
+    }
+    return total
+}
+
 /** Shared across split archives so limits apply to the whole runtime installation. */
 internal class RuntimeArchiveBudget {
     var entries: Int = 0
@@ -242,23 +280,8 @@ class RuntimeManager(
                     if (connection.responseCode != 200) throw IOException("HTTP ${connection.responseCode}")
                     connection.inputStream.use { input ->
                         temp.outputStream().use { output ->
-                            val buffer = ByteArray(64 * 1024)
-                            var total = 0L
-                            var reported = 0L
-                            while (true) {
-                                coroutineContext.ensureActive()
-                                val n = input.read(buffer)
-                                if (n < 0) break
-                                if (n.toLong() > archiveLimits.maxCompressedBytes - total) {
-                                    throw IOException("Runtime archive exceeds ${archiveLimits.maxCompressedBytes} compressed bytes")
-                                }
-                                output.write(buffer, 0, n)
-                                digest.update(buffer, 0, n)
-                                total += n
-                                if (total - reported >= 1 shl 20) {
-                                    reported = total
-                                    onStatus("Downloaded ${total shr 20} MB")
-                                }
+                            copyRuntimeArchive(input, output, digest, archiveLimits.maxCompressedBytes) { total ->
+                                onStatus("Downloaded ${total shr 20} MB")
                             }
                         }
                     }
