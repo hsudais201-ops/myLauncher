@@ -207,4 +207,37 @@ class RuntimeArchiveLimitsTest {
         assertThrows(IllegalArgumentException::class.java) { RuntimeArchiveLimits(maxXzMemoryKiB = 0) }
         assertThrows(IllegalArgumentException::class.java) { RuntimeArchiveLimits(maxCompressedBytes = 0) }
     }
+
+    @Test
+    fun downloadCopyMakesProgressWhenBulkReadReturnsZero() {
+        val bytes = "android-runtime".toByteArray()
+        val input = object : java.io.InputStream() {
+            private var index = 0
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int = 0
+            override fun read(): Int = if (index < bytes.size) bytes[index++].toInt() and 0xff else -1
+        }
+        val output = ByteArrayOutputStream()
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val copied = runBlocking {
+            copyRuntimeArchive(input, output, digest, maxBytes = 64)
+        }
+        assertEquals(bytes.size.toLong(), copied)
+        assertEquals(bytes.toList(), output.toByteArray().toList())
+        assertEquals(
+            java.security.MessageDigest.getInstance("SHA-256").digest(bytes).toList(),
+            digest.digest().toList()
+        )
+    }
+
+    @Test
+    fun downloadCopyRejectsBytesBeyondCompressedLimit() {
+        val input = ByteArrayInputStream(byteArrayOf(1, 2, 3))
+        val output = ByteArrayOutputStream()
+        assertThrows(IOException::class.java) {
+            runBlocking {
+                copyRuntimeArchive(input, output, java.security.MessageDigest.getInstance("SHA-256"), maxBytes = 2)
+            }
+        }
+        assertEquals(listOf<Byte>(1, 2), output.toByteArray().toList())
+    }
 }
