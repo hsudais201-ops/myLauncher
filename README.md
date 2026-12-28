@@ -1,6 +1,6 @@
-# MC Launcher
+# Flame Launcher
 
-**Minecraft has never been started with it on a phone.** A first launch path for 1.13 and newer (not yet the versions that need Java 25) is
+**Flame Launcher by MFLegend. Minecraft has never been started with it on a phone.** A first launch path for 1.13 and newer (not yet the versions that need Java 25) is
 written and its parts are tested on desktop, but expect it to fail at first.
 
 ## Status
