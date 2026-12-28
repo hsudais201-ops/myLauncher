@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
+import org.apache.commons.compress.archivers.tar.TarConstants
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream
 import org.apache.commons.compress.compressors.xz.XZCompressorOutputStream
 import kotlinx.coroutines.runBlocking
@@ -28,6 +29,18 @@ class RuntimeArchiveLimitsTest {
                 tar.write(contents)
                 tar.closeArchiveEntry()
             }
+            tar.finish()
+        }
+        return bytes.toByteArray()
+    }
+
+    private fun linkArchive(name: String, linkName: String, linkFlag: Byte): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        TarArchiveOutputStream(XZCompressorOutputStream(bytes)).use { tar ->
+            val entry = TarArchiveEntry(name, linkFlag)
+            entry.linkName = linkName
+            tar.putArchiveEntry(entry)
+            tar.closeArchiveEntry()
             tar.finish()
         }
         return bytes.toByteArray()
@@ -86,6 +99,26 @@ class RuntimeArchiveLimitsTest {
             extract(bytes, destination, RuntimeArchiveLimits(maxEntries = 4, maxEntryBytes = 8, maxTotalBytes = 16))
         }
         assertEquals(false, File(folder.root, "escaped").exists())
+    }
+
+    @Test
+    fun rejectsAbsoluteSymbolicLinkBeforeCreatingIt() {
+        val destination = folder.newFolder("absolute-symlink")
+        val bytes = linkArchive("escape", "/tmp/flame-runtime-escape", TarConstants.LF_SYMLINK)
+        assertThrows(IOException::class.java) {
+            extract(bytes, destination, RuntimeArchiveLimits(maxEntries = 4, maxEntryBytes = 8, maxTotalBytes = 16))
+        }
+        assertEquals(false, File(destination, "escape").exists())
+    }
+
+    @Test
+    fun rejectsHardLinkOutsideStagingDirectory() {
+        val destination = folder.newFolder("outside-hardlink")
+        val bytes = linkArchive("escape", "../flame-runtime-escape", TarConstants.LF_LINK)
+        assertThrows(IOException::class.java) {
+            extract(bytes, destination, RuntimeArchiveLimits(maxEntries = 4, maxEntryBytes = 8, maxTotalBytes = 16))
+        }
+        assertEquals(false, File(folder.root, "flame-runtime-escape").exists())
     }
 
     @Test
