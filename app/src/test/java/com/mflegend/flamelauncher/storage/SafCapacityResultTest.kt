@@ -1,5 +1,6 @@
 package com.mflegend.flamelauncher.storage
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,6 +13,18 @@ class SafCapacityResultTest {
                 SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT
             ),
             SafStorageCapacityReader().read(
+                "content://com.example.documents/tree/primary%3ADocuments"
+            )
+        )
+    }
+
+    @Test
+    fun androidAdapterKeepsStandardTreeGrantCapacityUnknown() = runBlocking {
+        assertEquals(
+            SafCapacityResult.Unknown(
+                SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT
+            ),
+            AndroidSafStorageCapacityReader().read(
                 "content://com.example.documents/tree/primary%3ADocuments"
             )
         )
