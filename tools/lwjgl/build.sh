@@ -116,17 +116,19 @@ echo "built libmobileglues.so"
 # LTW: the other libGL for Minecraft 1.17 and newer. -Bsymbolic-functions keeps its own EGL calls
 # from being taken over by the system's EGL, which it wraps.
 ltw_flags=-Wl,-Bsymbolic-functions
+# LTW's EGL wrappers name Wayland types that the headers leave undeclared, which Clang rejects.
 ltw_args=(-DCMAKE_BUILD_TYPE=Release)
+c_flags="-include $here/ltw-wayland-types.h"
 if [ "$target" = android ]; then
   ltw_args+=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static)
   ltw_flags+=,-z,max-page-size=16384
 else
   # Clang, as on Android: GCC puts the code after LTW's top-level asm into its data section.
-  # The included header fixes a type mismatch that only the desktop's EGL headers cause.
-  ltw_args+=(-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS="-I$here/host-include -include $here/host-include/wayland-types.h")
+  ltw_args+=(-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++)
+  c_flags+=" -I$here/host-include"
 fi
-{ cmake -S "$src/ltw/ltw/src/main/tinywrapper" -B "$work/ltw" "${ltw_args[@]}" -DCMAKE_SHARED_LINKER_FLAGS="$ltw_flags" &&
+{ cmake -S "$src/ltw/ltw/src/main/tinywrapper" -B "$work/ltw" "${ltw_args[@]}" -DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG $c_flags" -DCMAKE_SHARED_LINKER_FLAGS="$ltw_flags" &&
   cmake --build "$work/ltw" -j"$(nproc)" --target ltw; } \
   >"$work/ltw.log" 2>&1 || { grep -m20 -i error "$work/ltw.log"; tail -15 "$work/ltw.log"; exit 1; }
 cp "$work/ltw/libltw.so" "$out/libltw.so"
