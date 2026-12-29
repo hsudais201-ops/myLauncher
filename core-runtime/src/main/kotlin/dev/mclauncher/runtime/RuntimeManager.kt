@@ -57,8 +57,17 @@ private class CompressedLimitInputStream(input: InputStream, private val limit: 
         if (count == limit) return read().let { if (it < 0) -1 else throw IOException("Runtime archive exceeds $limit compressed bytes") }
         val allowed = minOf(length.toLong(), limit - count).toInt()
         val read = super.read(buffer, offset, allowed)
-        if (read > 0) count += read
-        return read
+        if (read > 0) {
+            count += read
+            return read
+        }
+        if (read < 0) return -1
+        // Some providers legally make no progress on a bulk read. Fall back to one byte.
+        val value = super.read()
+        if (value < 0) return -1
+        buffer[offset] = value.toByte()
+        count++
+        return 1
     }
 }
 
@@ -98,6 +107,20 @@ internal suspend fun copyRuntimeArchive(
         }
     }
     return total
+}
+
+/**
+ * Reads at least one byte when data is available, even if a non-conforming provider
+ * returns zero from a non-empty bulk read.
+ */
+internal fun readArchiveProgress(input: InputStream, buffer: ByteArray): Int {
+    require(buffer.isNotEmpty()) { "Read buffer must not be empty" }
+    val count = input.read(buffer)
+    if (count != 0) return count
+    val value = input.read()
+    if (value < 0) return -1
+    buffer[0] = value.toByte()
+    return 1
 }
 
 /** Shared across split archives so limits apply to the whole runtime installation. */
@@ -166,9 +189,8 @@ internal suspend fun extractRuntimeArchive(
                     target.outputStream().use { output ->
                         while (true) {
                             coroutineContext.ensureActive()
-                            val count = tar.read(buffer)
+                            val count = readArchiveProgress(tar, buffer)
                             if (count < 0) break
-                            if (count == 0) continue
                             val amount = count.toLong()
                             if (amount > limits.maxEntryBytes - entryBytes ||
                                 amount > limits.maxTotalBytes - budget.expandedBytes
