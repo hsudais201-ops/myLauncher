@@ -39,11 +39,11 @@ fun hasPersistedWriteGrant(
 /**
  * Runs the SAF scan and storage estimate as one preflight operation.
  *
- * The persisted grant is checked before provider access. Tree enumeration,
- * document reads, and optional provider-root capacity queries run on IO.
- * Capacity is accepted only when the selected tree can be tied to exactly one
- * provider root; unavailable or ambiguous capacity remains unknown and must
- * pass through the explicit user-confirmation gate.
+ * The persisted grant is checked before provider access. Tree enumeration
+ * and document reads run on IO. A standard tree grant does not authorize a
+ * direct query of the provider's protected roots endpoint, so generic Android
+ * SAF capacity remains unknown and must pass through the explicit
+ * user-confirmation gate.
  *
  * Cancellation is propagated, and provider failures never return a partial
  * reusable set or a falsely sufficient capacity result.
