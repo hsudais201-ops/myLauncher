@@ -19,7 +19,6 @@ import dev.mclauncher.mods.CurseForge
 import dev.mclauncher.mods.updateMods
 import dev.mclauncher.runtime.RuntimeManager
 import dev.mclauncher.runtime.JavaRuntime
-import dev.mclauncher.runtime.JavaRuntime
 import dev.mclauncher.runtime.managedFor
 import dev.mclauncher.runtime.pickRuntime
 import android.provider.OpenableColumns
