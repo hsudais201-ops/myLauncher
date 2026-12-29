@@ -239,7 +239,7 @@ class RuntimeArchiveLimitsTest {
 
         assertEquals("old", File(target, "marker").readText())
         assertEquals("new", File(staged, "marker").readText())
-        assertEquals(listOf("jre-21", ".staging-jre-21"), root.listFiles().orEmpty().map { it.name }.sorted())
+        assertEquals(listOf(".staging-jre-21", "jre-21"), root.listFiles().orEmpty().map { it.name }.sorted())
     }
 
     @Test
