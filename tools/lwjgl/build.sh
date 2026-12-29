@@ -123,8 +123,8 @@ if [ "$target" = android ]; then
   ltw_flags+=,-z,max-page-size=16384
 else
   # Clang, as on Android: GCC puts the code after LTW's top-level asm into its data section.
-  # The flag silences a mismatch that only the desktop's Wayland headers cause.
-  ltw_args+=(-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS="-I$here/host-include -Wno-incompatible-function-pointer-types")
+  # The included header fixes a type mismatch that only the desktop's EGL headers cause.
+  ltw_args+=(-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS="-I$here/host-include -include $here/host-include/wayland-types.h")
 fi
 { cmake -S "$src/ltw/ltw/src/main/tinywrapper" -B "$work/ltw" "${ltw_args[@]}" -DCMAKE_SHARED_LINKER_FLAGS="$ltw_flags" &&
   cmake --build "$work/ltw" -j"$(nproc)" --target ltw; } \
