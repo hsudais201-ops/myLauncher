@@ -196,6 +196,23 @@ class RuntimeArchiveLimitsTest {
     }
 
     @Test
+    fun acceptsCompressedArchiveExactlyAtLimit() {
+        val destination = folder.newFolder("compressed-exact-limit")
+        val bytes = archive("file" to byteArrayOf(1, 2, 3))
+        extract(
+            bytes,
+            destination,
+            RuntimeArchiveLimits(
+                maxEntries = 1,
+                maxEntryBytes = 8,
+                maxTotalBytes = 16,
+                maxCompressedBytes = bytes.size.toLong()
+            )
+        )
+        assertEquals(listOf<Byte>(1, 2, 3), File(destination, "file").readBytes().toList())
+    }
+
+    @Test
     fun replacesPreviousRuntimeOnlyAfterStagedDirectoryIsReady() {
         val root = folder.newFolder("replace")
         val target = File(root, "jre-21").apply {
