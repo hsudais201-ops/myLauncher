@@ -267,6 +267,24 @@ class RuntimeArchiveLimitsTest {
     }
 
     @Test
+    fun archiveExtractionReadMakesProgressWhenBulkReadReturnsZero() {
+        val bytes = byteArrayOf(4, 8, 15, 16, 23, 42)
+        val input = object : java.io.InputStream() {
+            private var index = 0
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int = 0
+            override fun read(): Int = if (index < bytes.size) bytes[index++].toInt() and 0xff else -1
+        }
+        val buffer = ByteArray(64)
+        val output = ByteArrayOutputStream()
+        while (true) {
+            val count = readArchiveProgress(input, buffer)
+            if (count < 0) break
+            output.write(buffer, 0, count)
+        }
+        assertEquals(bytes.toList(), output.toByteArray().toList())
+    }
+
+    @Test
     fun downloadCopyMakesProgressWhenBulkReadReturnsZero() {
         val bytes = "android-runtime".toByteArray()
         val input = object : java.io.InputStream() {
