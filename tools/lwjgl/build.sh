@@ -122,7 +122,8 @@ if [ "$target" = android ]; then
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static)
   ltw_flags+=,-z,max-page-size=16384
 else
-  ltw_args+=(-DCMAKE_C_FLAGS=-I"$here/host-include")
+  # Clang, as on Android: GCC puts the code after LTW's top-level asm into its data section.
+  ltw_args+=(-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_FLAGS=-I"$here/host-include")
 fi
 { cmake -S "$src/ltw/ltw/src/main/tinywrapper" -B "$work/ltw" "${ltw_args[@]}" -DCMAKE_SHARED_LINKER_FLAGS="$ltw_flags" &&
   cmake --build "$work/ltw" -j"$(nproc)" --target ltw; } \
