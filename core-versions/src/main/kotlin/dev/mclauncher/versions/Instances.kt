@@ -7,7 +7,7 @@ import org.json.JSONObject
 
 /** The library that translates the game's desktop OpenGL. [id] is what is saved. */
 enum class Renderer(val id: String) {
-    AUTO(""), GL4ES("gl4es"), MOBILEGLUES("mobileglues"),
+    AUTO(""), GL4ES("gl4es"), MOBILEGLUES("mobileglues"), LTW("ltw"),
     /** A library the player imported. */
     CUSTOM("custom");
 

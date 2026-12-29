@@ -120,6 +120,8 @@ class VersionsTest {
         assertEquals("libmobileglues.so", newer.glLibrary)
         assertEquals("libmobileglues.so", old.glLibrary(Renderer.MOBILEGLUES))
         assertEquals("libmobileglues.so", newer.glLibrary(Renderer.GL4ES))
+        assertEquals("libltw.so", newer.glLibrary(Renderer.LTW))
+        assertEquals("libgl4es.so", old.glLibrary(Renderer.LTW))
         assertEquals(Renderer.AUTO, Renderer.of("unknown"))
         assertTrue(version("freetype", 21, "lwjgl", "lwjgl-freetype").isPlayable)
         assertFalse(version("sdl", 21, "lwjgl", "lwjgl-sdl").isPlayable)

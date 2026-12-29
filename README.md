@@ -34,7 +34,7 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Minecraft 1.12.2 and older (LWJGL 2) | **Not started** |
 | Minecraft 26.3+ (uses SDL3 instead of GLFW) | **Not started** |
 | Physical keyboard and mouse into the GLFW layer | Compiles; not tried on a device |
-| Renderer choice per instance (GL4ES, MobileGlues, or an imported OpenGL ES-based `.so`); no Zink or ANGLE | Compiles; MobileGlues on 1.16.5 and older is untried |
+| Renderer choice per instance (GL4ES, MobileGlues, [LTW](https://github.com/MojoLauncher/LTW) (LGPL-3.0, 1.17+), or an imported OpenGL ES-based `.so`); no Zink or ANGLE | Compiles; MobileGlues on 1.16.5 and older is untried |
 | CurseForge modpack import, skin heads, theme setting, Run a JAR file | Compiles; not run |
 | Forge and NeoForge install (runs the official installer), mod search for both | Compiles; unit tests; installer never run on a device |
 | Rust Edition: Starling built into the launcher, started from the Install tab (`tools/starling/`) | Compiles in CI; never run on a phone |

@@ -127,6 +127,7 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
                             Renderer.AUTO -> stringResource(R.string.automatic)
                             Renderer.GL4ES -> "GL4ES"
                             Renderer.MOBILEGLUES -> "MobileGlues"
+                            Renderer.LTW -> "LTW"
                             Renderer.CUSTOM -> stringResource(R.string.custom_renderer)
                         })
                     })

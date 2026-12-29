@@ -29,6 +29,58 @@
 
 #define HOST extern "C" __attribute__((visibility("default")))
 
+// The EGL functions in use: the system's, or those of a renderer that wraps EGL (LTW).
+#define MCL_EGL_FUNCTIONS(X) \
+    X(eglBindAPI) X(eglChooseConfig) X(eglCreateContext) X(eglCreatePbufferSurface) \
+    X(eglCreateWindowSurface) X(eglDestroyContext) X(eglDestroySurface) X(eglGetDisplay) \
+    X(eglGetProcAddress) X(eglInitialize) X(eglMakeCurrent) X(eglSwapBuffers) \
+    X(eglSwapInterval) X(eglTerminate)
+
+namespace {
+struct Egl {
+#define MCL_FIELD(name) decltype(&::name) name = &::name;
+    MCL_EGL_FUNCTIONS(MCL_FIELD)
+#undef MCL_FIELD
+} gEgl;
+bool gWrappedEgl = false;
+
+// LTW gives desktop OpenGL only to programs that get their EGL functions from it.
+bool wrapsEgl(const char* library) {
+    const char* slash = std::strrchr(library, '/');
+    return std::strcmp(slash ? slash + 1 : library, "libltw.so") == 0;
+}
+
+bool useEglFrom(const char* library) {
+    void* handle = dlopen(library, RTLD_NOW | RTLD_LOCAL);
+    if (!handle) return false;
+    Egl egl;
+#define MCL_LOAD(name)                                               \
+    egl.name = reinterpret_cast<decltype(&::name)>(dlsym(handle, #name)); \
+    if (!egl.name) return false;
+    MCL_EGL_FUNCTIONS(MCL_LOAD)
+#undef MCL_LOAD
+    gEgl = egl;
+    gWrappedEgl = true;
+    return true;
+}
+}  // namespace
+
+// Every call below goes through the table.
+#define eglBindAPI gEgl.eglBindAPI
+#define eglChooseConfig gEgl.eglChooseConfig
+#define eglCreateContext gEgl.eglCreateContext
+#define eglCreatePbufferSurface gEgl.eglCreatePbufferSurface
+#define eglCreateWindowSurface gEgl.eglCreateWindowSurface
+#define eglDestroyContext gEgl.eglDestroyContext
+#define eglDestroySurface gEgl.eglDestroySurface
+#define eglGetDisplay gEgl.eglGetDisplay
+#define eglGetProcAddress gEgl.eglGetProcAddress
+#define eglInitialize gEgl.eglInitialize
+#define eglMakeCurrent gEgl.eglMakeCurrent
+#define eglSwapBuffers gEgl.eglSwapBuffers
+#define eglSwapInterval gEgl.eglSwapInterval
+#define eglTerminate gEgl.eglTerminate
+
 struct GLFWmonitor {
     void* user = nullptr;
 };
@@ -327,7 +379,14 @@ GLFWAPI int glfwInit(void) {
     // GL4ES probes the hardware when it is loaded: it unbinds the current context and
     // terminates the EGL display. So load it first, before we initialize EGL.
     if (const char* library = std::getenv("MCL_GL_LIBRARY")) {
-        if (!dlopen(library, RTLD_NOW | RTLD_GLOBAL)) fail(GLFW_PLATFORM_ERROR, dlerror());
+        if (wrapsEgl(library)) {
+            if (!useEglFrom(library)) {
+                fail(GLFW_PLATFORM_ERROR, "Cannot use the renderer's EGL functions");
+                return GLFW_FALSE;
+            }
+        } else if (!dlopen(library, RTLD_NOW | RTLD_GLOBAL)) {
+            fail(GLFW_PLATFORM_ERROR, dlerror());
+        }
     }
     gDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (gDisplay == EGL_NO_DISPLAY || !eglInitialize(gDisplay, nullptr, nullptr)) {
@@ -474,7 +533,11 @@ GLFWAPI GLFWwindow* glfwCreateWindow(int, int, const char* title, GLFWmonitor*, 
         fail(GLFW_FORMAT_UNAVAILABLE, "No suitable EGL config");
         return nullptr;
     }
-    const EGLint version[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
+    const EGLint es3[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
+    // LTW is asked for desktop OpenGL 3.2 core, and makes the ES context itself.
+    const EGLint core32[] = {EGL_CONTEXT_MAJOR_VERSION, 3, EGL_CONTEXT_MINOR_VERSION, 2,
+                             EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT, EGL_NONE};
+    const EGLint* version = gWrappedEgl ? core32 : es3;
     auto* window = new GLFWwindow();
     window->context = eglCreateContext(gDisplay, gConfig, EGL_NO_CONTEXT, version);
     if (window->context == EGL_NO_CONTEXT) {

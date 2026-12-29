@@ -64,9 +64,15 @@ val ResolvedVersion.isPlayable: Boolean
 val ResolvedVersion.glLibrary: String
     get() = glLibrary(Renderer.AUTO)
 
-/** GL4ES stops at OpenGL 2.1, so choosing it has no effect on versions that need more. */
-fun ResolvedVersion.glLibrary(renderer: Renderer): String =
-    if (javaMajor <= 8 && renderer != Renderer.MOBILEGLUES) "libgl4es.so" else "libmobileglues.so"
+/**
+ * GL4ES stops at OpenGL 2.1, so choosing it has no effect on versions that need more. LTW has only
+ * the OpenGL 3.2 core profile, so choosing it has no effect on the older ones.
+ */
+fun ResolvedVersion.glLibrary(renderer: Renderer): String = when {
+    javaMajor <= 8 && renderer != Renderer.MOBILEGLUES -> "libgl4es.so"
+    javaMajor > 8 && renderer == Renderer.LTW -> "libltw.so"
+    else -> "libmobileglues.so"
+}
 
 object LaunchArguments {
     fun build(

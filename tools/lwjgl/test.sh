@@ -42,6 +42,11 @@ LD_LIBRARY_PATH="$work/mg" MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless MG_DI
   timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
   -Dorg.lwjgl.opengl.libname="$work/natives/libmobileglues.so" -Dorg.lwjgl.system.allocator=system Gl32Test
 
+# The same calls, translated by LTW.
+MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless LIBGL_EGL=libEGL.so.1 MCL_GL_LIBRARY="$work/natives/libltw.so" \
+  timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
+  -Dorg.lwjgl.opengl.libname="$work/natives/libltw.so" -Dorg.lwjgl.system.allocator=system Gl32Test
+
 # Sound, with OpenAL Soft's silent driver: there is no sound card here.
 ALSOFT_DRIVERS=null timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
   -Dorg.lwjgl.openal.libname="$work/natives/libopenal.so" -Dorg.lwjgl.system.allocator=system AlTest

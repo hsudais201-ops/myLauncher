@@ -112,6 +112,21 @@ fi
 cp "$work/mobileglues/libmobileglues.so" "$out/libmobileglues.so"
 echo "built libmobileglues.so"
 
+# LTW: the other libGL for Minecraft 1.17 and newer. -Bsymbolic-functions keeps its own EGL calls
+# from being taken over by the system's EGL, which it wraps.
+ltw_flags=-Wl,-Bsymbolic-functions
+ltw_args=(-DCMAKE_BUILD_TYPE=Release)
+if [ "$target" = android ]; then
+  ltw_args+=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static)
+  ltw_flags+=,-z,max-page-size=16384
+fi
+{ cmake -S "$src/ltw/ltw/src/main/tinywrapper" -B "$work/ltw" "${ltw_args[@]}" -DCMAKE_SHARED_LINKER_FLAGS="$ltw_flags" &&
+  cmake --build "$work/ltw" -j"$(nproc)" --target ltw; } \
+  >"$work/ltw.log" 2>&1 || { grep -m20 -i error "$work/ltw.log"; tail -15 "$work/ltw.log"; exit 1; }
+cp "$work/ltw/libltw.so" "$out/libltw.so"
+echo "built libltw.so"
+
 # FreeType: LWJGL's bindings call it directly, so there is no liblwjgl_freetype.
 ft_args=(-DBUILD_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=Release -DFT_DISABLE_ZLIB=ON -DFT_DISABLE_BZIP2=ON
   -DFT_DISABLE_PNG=ON -DFT_DISABLE_HARFBUZZ=ON -DFT_DISABLE_BROTLI=ON)

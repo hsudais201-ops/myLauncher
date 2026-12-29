@@ -58,6 +58,15 @@ fi
 [ "$(git -C "$dir/mobileglues" rev-parse HEAD)" = "$mg_commit" ] || { echo "unexpected MobileGlues commit"; exit 1; }
 git -C "$dir/mobileglues" submodule update -q --init --depth 1 MobileGlues-cpp/3rdparty/glslang \
   MobileGlues-cpp/3rdparty/SPIRV-Cross MobileGlues-cpp/3rdparty/xxhash MobileGlues-cpp/include/ska
+# LTW (LGPL-3.0), the Large Thin Wrapper: another translator of OpenGL 3.2 core to OpenGL ES 3,
+# selectable for Minecraft 1.17+. Built as its own shared library from unmodified sources.
+ltw_commit=ec0e899247bf79e93159c9e63e01cad2a54449d4
+if [ ! -d "$dir/ltw" ]; then
+  git init -q "$dir/ltw"
+  git -C "$dir/ltw" fetch -q --depth 1 https://github.com/MojoLauncher/LTW "$ltw_commit"
+  git -C "$dir/ltw" -c advice.detachedHead=false checkout -q FETCH_HEAD
+fi
+[ "$(git -C "$dir/ltw" rev-parse HEAD)" = "$ltw_commit" ] || { echo "unexpected LTW commit"; exit 1; }
 # FreeType (FreeType License) renders the fonts of newer versions. This is VER-2-13-3.
 ft_commit=42608f77f20749dd6ddc9e0536788eaad70ea4b5
 if [ ! -d "$dir/freetype" ]; then

@@ -43,7 +43,7 @@ jobs:
         run: |
           apk=app-ui/build/outputs/apk/debug/app-ui-debug.apk
           list=$(unzip -l "$apk")
-          for entry in libsunrise_android.so libstarling_java.so libstarling_javac.so libmcjvm.so liblwjgl.so assets/lwjgl.jar assets/prepare-kit.zip assets/starling-licenses/LICENSE; do
+          for entry in libsunrise_android.so libstarling_java.so libstarling_javac.so libmcjvm.so liblwjgl.so libltw.so assets/lwjgl.jar assets/prepare-kit.zip assets/starling-licenses/LICENSE; do
             [[ $list == *"$entry"* ]] || { echo "$entry missing"; exit 1; }
           done
           ls -l "$apk"
