@@ -7,6 +7,7 @@ import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
 import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
@@ -250,6 +251,21 @@ internal fun replaceRuntimeDirectory(
     }
 }
 
+/** Parse an executable runtime download URL without accepting ambiguous HTTPS authorities. */
+internal fun parseRuntimeDownloadUrl(value: String): URL {
+    val uri = try {
+        URI(value)
+    } catch (failure: java.net.URISyntaxException) {
+        throw IllegalArgumentException("Runtime URL is malformed", failure)
+    }
+    require(uri.scheme.equals("https", ignoreCase = true)) { "Only https URLs are allowed" }
+    require(!uri.host.isNullOrBlank()) { "Runtime URL must include a valid host" }
+    require(uri.rawUserInfo == null) { "Runtime URL must not contain user information" }
+    require(uri.port == -1 || uri.port in 1..65535) { "Runtime URL has an invalid port" }
+    require(uri.rawFragment == null) { "Runtime URL must not contain a fragment" }
+    return uri.toURL()
+}
+
 /** Installs and lists Java runtimes under root. Runtimes must be Android (bionic) builds. */
 class RuntimeManager(
     private val root: File,
@@ -269,11 +285,12 @@ class RuntimeManager(
     /** HTTPS only, and the SHA-256 is mandatory: these files are executed. */
     suspend fun download(name: String, url: String, sha256: String, onStatus: (String) -> Unit) =
         withContext(Dispatchers.IO) {
-            require(url.startsWith("https://")) { "Only https URLs are allowed" }
+            val downloadUrl = parseRuntimeDownloadUrl(url)
             require(sha256.trim().matches(Regex("[0-9a-fA-F]{64}"))) { "SHA-256 must be 64 hex characters" }
             val temp = File.createTempFile("jre", ".tar.xz", cacheDir)
             try {
-                val connection = URL(url).openConnection() as HttpURLConnection
+                val connection = downloadUrl.openConnection() as HttpURLConnection
+                connection.instanceFollowRedirects = false
                 connection.connectTimeout = 15_000
                 connection.readTimeout = 30_000
                 val digest = MessageDigest.getInstance("SHA-256")
