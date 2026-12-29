@@ -4,6 +4,7 @@
 # For android, ANDROID_NDK_HOME must point at an NDK.
 set -euo pipefail
 target=${1:?host or android}
+here=$(cd "$(dirname "$0")" && pwd)
 src=$(cd "${2:?source dir}" && pwd)
 mkdir -p "${3:?output dir}"
 out=$(cd "$3" && pwd)
@@ -120,6 +121,8 @@ if [ "$target" = android ]; then
   ltw_args+=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
     -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static)
   ltw_flags+=,-z,max-page-size=16384
+else
+  ltw_args+=(-DCMAKE_C_FLAGS=-I"$here/host-include")
 fi
 { cmake -S "$src/ltw/ltw/src/main/tinywrapper" -B "$work/ltw" "${ltw_args[@]}" -DCMAKE_SHARED_LINKER_FLAGS="$ltw_flags" &&
   cmake --build "$work/ltw" -j"$(nproc)" --target ltw; } \
