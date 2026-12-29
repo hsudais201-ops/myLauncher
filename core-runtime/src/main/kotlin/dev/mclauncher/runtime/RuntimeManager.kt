@@ -68,45 +68,67 @@ class RuntimeManager(private val root: File, private val cacheDir: File, private
         withContext(Dispatchers.IO) {
             require(url.startsWith("https://")) { "Only https URLs are allowed" }
             require(sha256.trim().matches(Regex("[0-9a-fA-F]{64}"))) { "SHA-256 must be 64 hex characters" }
-            val temp = File.createTempFile("jre", ".tar.xz", cacheDir)
+            val temp = fetch(url, sha256.trim(), onStatus)
             try {
-                val connection = URL(url).openConnection() as HttpURLConnection
-                connection.connectTimeout = 15_000
-                connection.readTimeout = 30_000
-                val digest = MessageDigest.getInstance("SHA-256")
-                try {
-                    if (connection.responseCode != 200) throw IOException("HTTP ${connection.responseCode}")
-                    connection.inputStream.use { input ->
-                        temp.outputStream().use { output ->
-                            val buffer = ByteArray(64 * 1024)
-                            var total = 0L
-                            var reported = 0L
-                            while (true) {
-                                coroutineContext.ensureActive()
-                                val n = input.read(buffer)
-                                if (n < 0) break
-                                output.write(buffer, 0, n)
-                                digest.update(buffer, 0, n)
-                                total += n
-                                if (total - reported >= 1 shl 20) {
-                                    reported = total
-                                    onStatus("Downloaded ${total shr 20} MB")
-                                }
-                            }
-                        }
-                    }
-                } finally {
-                    connection.disconnect()
-                }
-                val actual = digest.digest().joinToString("") { "%02x".format(it) }
-                if (!actual.equals(sha256.trim(), ignoreCase = true)) {
-                    throw IOException("SHA-256 mismatch, got $actual")
-                }
                 install(name, listOf({ temp.inputStream() }), onStatus)
             } finally {
                 temp.delete()
             }
         }
+
+    /** Downloads and installs one of the launcher's own runtimes. */
+    suspend fun download(runtime: ManagedRuntime, onStatus: (String) -> Unit): JavaRuntime =
+        withContext(Dispatchers.IO) {
+            val files = mutableListOf<File>()
+            try {
+                runtime.parts.forEach { files += fetch(it.url, it.sha256, onStatus) }
+                install(runtime.name, files.map { file -> { file.inputStream() } }, onStatus)
+            } finally {
+                files.forEach { it.delete() }
+            }
+        }
+
+    /** A temporary file with the verified content of [url]. The caller deletes it. */
+    private suspend fun fetch(url: String, sha256: String, onStatus: (String) -> Unit): File {
+        val temp = File.createTempFile("jre", ".tar.xz", cacheDir)
+        var verified = false
+        try {
+            val connection = URL(url).openConnection() as HttpURLConnection
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 30_000
+            val digest = MessageDigest.getInstance("SHA-256")
+            try {
+                if (connection.responseCode != 200) throw IOException("HTTP ${connection.responseCode}")
+                connection.inputStream.use { input ->
+                    temp.outputStream().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var total = 0L
+                        var reported = 0L
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            output.write(buffer, 0, n)
+                            digest.update(buffer, 0, n)
+                            total += n
+                            if (total - reported >= 1 shl 20) {
+                                reported = total
+                                onStatus("Java: ${total shr 20} MB")
+                            }
+                        }
+                    }
+                }
+            } finally {
+                connection.disconnect()
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            if (!actual.equals(sha256, ignoreCase = true)) throw IOException("SHA-256 mismatch, got $actual")
+            verified = true
+            return temp
+        } finally {
+            if (!verified) temp.delete()
+        }
+    }
 
     /**
      * Extracts one or more .tar.xz archives into a single runtime (some builds are

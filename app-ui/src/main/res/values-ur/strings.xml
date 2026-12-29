@@ -42,11 +42,10 @@
     <string name="cancel">منسوخ کریں</string>
     <string name="setup_account">اکاؤنٹ شامل کریں</string>
     <string name="setup_version">Minecraft کا کوئی ورژن انسٹال کریں</string>
-    <string name="setup_java">Java رن ٹائم شامل کریں</string>
     <string name="getting_started">شروعات</string>
     <string name="done">مکمل</string>
     <string name="open">کھولیں</string>
-    <string name="java_note">Java رن ٹائم ساتھ شامل نہیں۔ آپ کو Android والا رن ٹائم خود شامل کرنا ہوگا۔</string>
+    <string name="java_note">پہلی بار Play دبانے پر Java خود ڈاؤن لوڈ ہو جاتا ہے۔</string>
     <string name="stop_game">چلتی گیم بند کریں (غیر محفوظ پیش رفت ضائع ہو جائے گی)</string>
     <string name="add">شامل کریں</string>
     <string name="import_file_short">امپورٹ کریں</string>
@@ -107,6 +106,7 @@
     <string name="cancelled">منسوخ کر دیا گیا</string>
     <string name="error_message">خرابی: %1$s</string>
     <string name="working">کام جاری ہے...</string>
+    <string name="downloading_java">Java %1$d ڈاؤن لوڈ ہو رہا ہے…</string>
     <string name="add_java_first">پہلے Settings ٹیب میں Java %1$d رن ٹائم شامل کریں</string>
     <string name="downloading_installer">%1$s انسٹالر ڈاؤن لوڈ ہو رہا ہے</string>
     <string name="installer_wrong_version">یہ انسٹالر Minecraft %1$s کے لیے ہے، %2$s کے لیے نہیں</string>

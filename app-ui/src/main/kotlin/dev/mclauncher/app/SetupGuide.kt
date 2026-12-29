@@ -21,7 +21,6 @@ fun SetupGuide(state: LauncherState, openTab: (Int) -> Unit) {
     val steps = listOf(
         Step(stringResource(R.string.setup_account), state.accounts.isNotEmpty(), Tab.ACCOUNTS),
         Step(stringResource(R.string.setup_version), state.instances.isNotEmpty(), Tab.INSTALL),
-        Step(stringResource(R.string.setup_java), state.runtimes.isNotEmpty(), Tab.SETTINGS),
     )
     if (steps.all { it.done }) return
     Card(Modifier.fillMaxWidth()) {

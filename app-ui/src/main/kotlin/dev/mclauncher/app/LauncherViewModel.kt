@@ -19,6 +19,8 @@ import dev.mclauncher.mods.CurseForge
 import dev.mclauncher.mods.updateMods
 import dev.mclauncher.runtime.RuntimeManager
 import dev.mclauncher.runtime.JavaRuntime
+import dev.mclauncher.runtime.JavaRuntime
+import dev.mclauncher.runtime.managedFor
 import dev.mclauncher.runtime.pickRuntime
 import android.provider.OpenableColumns
 import org.json.JSONObject
@@ -244,8 +246,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             val info = OptiFine.read(jar)
             val vanilla = repository.install(info.minecraft, ::status)
             if (!vanilla.isPlayable) throw IOException(text(R.string.version_not_playable))
-            val runtime = pickRuntime(runtimes.list(), vanilla.javaMajor, "")
-                ?: throw IOException(text(R.string.add_java_first, vanilla.javaMajor))
+            val runtime = javaFor(vanilla.javaMajor)
             val patched = File(files.libraries, info.libraryPath)
             patched.parentFile?.mkdirs()
             patched.delete()
@@ -266,8 +267,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (!loader.needsInstaller) return loader.installProfile(files, minecraft, loaderVersion)
         // The installer patches the vanilla client, so that has to be in place first.
         val vanilla = repository.install(minecraft, ::status)
-        val runtime = pickRuntime(runtimes.list(), vanilla.javaMajor, "")
-            ?: throw IOException(text(R.string.add_java_first, vanilla.javaMajor))
+        val runtime = javaFor(vanilla.javaMajor)
         status(text(R.string.downloading_installer, loader.id))
         val jar = File(getApplication<Application>().cacheDir, "${loader.id}-installer.jar")
         try {
@@ -388,10 +388,31 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             offlineSkin(account))
     }
 
+    /**
+     * The runtime for a version that needs Java [required]: the one [chosen] for the instance, else
+     * an installed one of the matching version, else it is downloaded now. Versions the launcher has
+     * no download for use any installed runtime that is new enough.
+     */
+    private suspend fun javaFor(required: Int, chosen: String = ""): JavaRuntime {
+        val installed = runtimes.list()
+        installed.firstOrNull { it.name == chosen }?.let { return it }
+        val managed = managedFor(required)
+        installed.firstOrNull { it.majorVersion == managed?.major }?.let { return it }
+        val fallback = pickRuntime(installed, required, "")
+        if (managed == null) return fallback ?: throw IOException(text(R.string.add_java_first, required))
+        status(text(R.string.downloading_java, managed.major))
+        return try {
+            runtimes.download(managed, ::status)
+        } catch (e: IOException) {
+            // Offline: a newer runtime that is already there may still run it.
+            fallback ?: throw e
+        }
+    }
+
     /** Shows the exact command. */
     fun preview(instance: Instance) = task {
         val prepared = prepare(instance, null)
-        val java = prepared.runtime?.let { "${it.name} (Java ${it.majorVersion})" } ?: "none installed, see the Settings tab"
+        val java = prepared.runtime?.let { "${it.name} (Java ${it.majorVersion})" } ?: "downloaded when you press Play"
         val text = "Needs Java ${prepared.version.javaMajor}. Runtime: $java\n\n" +
             prepared.command.redacted(prepared.account.accessToken)
         state.update { it.copy(preview = text) }
@@ -414,8 +435,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             throw IOException(text(R.string.no_lwjgl))
         }
         val prepared = prepare(instance, jar)
-        val runtime = prepared.runtime
-            ?: throw IOException(text(R.string.add_java_first, prepared.version.javaMajor))
+        val runtime = javaFor(prepared.version.javaMajor, instance.runtime)
         if (!files.clientJar(prepared.version.jarId).isFile) throw IOException(text(R.string.files_missing))
         val (classpath, jvmArgs) = prepared.command.splitClasspath()
         val start = GameStart(runtime.home, jvmArgs, classpath, prepared.command.mainClass,

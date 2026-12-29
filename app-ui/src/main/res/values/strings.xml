@@ -43,11 +43,10 @@
     <string name="cancel">Cancel</string>
     <string name="setup_account">Add an account</string>
     <string name="setup_version">Install a Minecraft version</string>
-    <string name="setup_java">Add a Java runtime</string>
     <string name="getting_started">Getting started</string>
     <string name="done">Done</string>
     <string name="open">Open</string>
-    <string name="java_note">Java runtimes are not included. They must be Android builds, added by you.</string>
+    <string name="java_note">Java downloads by itself the first time you press Play.</string>
     <string name="stop_game">Stop the running game (unsaved progress is lost)</string>
     <string name="add">Add</string>
     <string name="import_file_short">Import</string>
@@ -108,6 +107,7 @@
     <string name="cancelled">Cancelled</string>
     <string name="error_message">Error: %1$s</string>
     <string name="working">Working...</string>
+    <string name="downloading_java">Downloading Java %1$d…</string>
     <string name="add_java_first">Add a Java %1$d runtime in the Settings tab first</string>
     <string name="downloading_installer">Downloading the %1$s installer</string>
     <string name="installer_wrong_version">This installer is for Minecraft %1$s, not %2$s</string>

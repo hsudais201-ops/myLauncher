@@ -89,13 +89,13 @@ The code compiles in CI, but nothing has run on a phone yet.
 ## You need
 - Android Studio with SDK 35, NDK 27.0.12077973, CMake 3.22.1, JDK 17 or newer
 - An arm64 phone with USB debugging
-- A Java runtime **built for Android** (bionic) as `.tar.xz`. Desktop Linux JDKs will not work.
-  One source of build scripts is PojavLauncherTeam/android-openjdk-build-multiarch (GitHub).
-  Its page names no download location or license, so check both before relying on it.
-  Start with Java 17 or 21. Java 8 builds with `.pack` files are unpacked on import, which needs the `tools/lwjgl` build steps.
+- Nothing for Java: pressing Play downloads Java 8, 17 or 21 to match the Minecraft version (about
+  14 to 24 MB, checked against fixed SHA-256 sums; OpenJDK builds by the FoldCraftLauncher team).
+  Not tried on a device. You can still add your own runtime **built for Android** (bionic) as
+  `.tar.xz`. Desktop Linux JDKs will not work.
+  Java 8 builds with `.pack` files need the `tools/lwjgl` build steps.
 
-The Play tab shows a short getting-started list until there is an account, an instance and a Java
-runtime (compiles; not tried on a device).
+The Play tab shows a short getting-started list until there is an account and an instance (compiles; not tried on a device).
 
 Versions up to 1.16.5 are started with Mojang's logging configuration, which closes the Log4Shell\nhole (a chat message could run code on your device).\n\n## Build and install
 The LWJGL libraries are built from source first (Linux, with `ANDROID_NDK_HOME` set):
