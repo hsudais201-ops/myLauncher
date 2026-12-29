@@ -37,7 +37,6 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Renderer choice per instance (GL4ES, MobileGlues, or an imported OpenGL ES-based `.so`); no Zink or ANGLE | Compiles; MobileGlues on 1.16.5 and older is untried |
 | CurseForge modpack import, skin heads, theme setting, Run a JAR file | Compiles; not run |
 | Forge and NeoForge install (runs the official installer), mod search for both | Compiles; unit tests; installer never run on a device |
-| Rust Edition: a button on the Install tab starts Starling, a separate unofficial app, or opens its download page if it is not installed | Starts the other app; not built in; untested |
 | OptiFine (you supply its jar; Install tab) | Compiles; jar reading unit-tested with a stand-in; **never run with a real OptiFine jar** |
 | 3D skin preview (tap the face on the Accounts tab) | Compiles; model unit-tested; not run on a device |
 | Update check (a button in Settings; releases must be tagged `mclauncher-vX.Y.Z`, none exist yet) | Compiles; version comparison unit-tested |
