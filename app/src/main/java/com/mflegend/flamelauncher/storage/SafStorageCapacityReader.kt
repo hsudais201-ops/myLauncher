@@ -2,15 +2,9 @@ package com.mflegend.flamelauncher.storage
 
 import java.net.URI
 import java.net.URISyntaxException
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
 
-/**
- * A normal ACTION_OPEN_DOCUMENT_TREE grant does not expose a provider's
- * protected roots metadata through a portable, permission-safe capacity API.
- *
- * Until a provider-specific capacity API is available, report capacity as
- * unknown. The install decision gate must require explicit user confirmation
- * rather than assuming that an unreadable value means sufficient space.
- */
 sealed interface SafCapacityResult {
     data class Known(val availableBytes: Long) : SafCapacityResult
     data class Unknown(val reason: Reason) : SafCapacityResult
@@ -23,12 +17,32 @@ sealed interface SafCapacityResult {
     }
 }
 
-class SafStorageCapacityReader {
-    /**
-     * Accepts the URI as text so validation is deterministic in local JVM tests;
-     * Android framework Uri methods are stubs in the ordinary unit-test runtime.
-     * This reader intentionally performs no provider I/O.
-     */
+/** Optional capacity and relationship metadata exposed by a SAF root. */
+data class SafRootMetadata(
+    val documentId: String,
+    val availableBytes: Long?,
+    val supportsChildChecks: Boolean
+)
+
+/** Provider boundary kept separate from URI validation and capacity policy. */
+interface SafRootMetadataSource {
+    fun queryRoots(authority: String): List<SafRootMetadata>
+
+    fun isChildDocument(
+        treeUri: String,
+        authority: String,
+        rootDocumentId: String,
+        selectedDocumentId: String
+    ): Boolean
+}
+
+/**
+ * Reads capacity only from the unique SAF root that owns the selected tree.
+ * Missing, ambiguous, invalid, or inaccessible values remain explicitly unknown.
+ */
+class SafStorageCapacityReader(
+    private val rootMetadataSource: SafRootMetadataSource? = null
+) {
     fun read(treeUri: String): SafCapacityResult {
         val parsed = try {
             URI(treeUri)
@@ -36,15 +50,58 @@ class SafStorageCapacityReader {
             return providerError()
         }
 
+        val authority = parsed.rawAuthority
+        val rawDocumentId = parsed.rawPath.orEmpty()
+            .takeIf { it.startsWith("/tree/") }
+            ?.removePrefix("/tree/")
+            ?.takeIf { it.isNotBlank() }
+
         if (!parsed.scheme.equals("content", ignoreCase = true) ||
-            parsed.rawAuthority.isNullOrBlank()
+            authority.isNullOrBlank() ||
+            rawDocumentId == null ||
+            rawDocumentId.contains('/')
         ) {
             return providerError()
         }
 
-        return SafCapacityResult.Unknown(
-            SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT
-        )
+        val selectedDocumentId = try {
+            URLDecoder.decode(
+                rawDocumentId.replace("+", "%2B"),
+                StandardCharsets.UTF_8.name()
+            )
+        } catch (_: IllegalArgumentException) {
+            return providerError()
+        }
+
+        val source = rootMetadataSource
+            ?: return SafCapacityResult.Unknown(
+                SafCapacityResult.Reason.CAPACITY_NOT_EXPOSED_BY_TREE_GRANT
+            )
+
+        return try {
+            val matchingRoots = source.queryRoots(authority).filter { root ->
+                root.documentId == selectedDocumentId ||
+                    (root.supportsChildChecks && source.isChildDocument(
+                        treeUri = treeUri,
+                        authority = authority,
+                        rootDocumentId = root.documentId,
+                        selectedDocumentId = selectedDocumentId
+                    ))
+            }
+
+            if (matchingRoots.size != 1) {
+                return SafCapacityResult.Unknown(SafCapacityResult.Reason.VALUE_UNAVAILABLE)
+            }
+
+            when (val availableBytes = matchingRoots.single().availableBytes) {
+                null -> SafCapacityResult.Unknown(SafCapacityResult.Reason.VALUE_UNAVAILABLE)
+                in Long.MIN_VALUE..-1L ->
+                    SafCapacityResult.Unknown(SafCapacityResult.Reason.INVALID_VALUE)
+                else -> SafCapacityResult.Known(availableBytes)
+            }
+        } catch (_: Exception) {
+            providerError()
+        }
     }
 
     private fun providerError() = SafCapacityResult.Unknown(
