@@ -1,6 +1,5 @@
 package dev.mclauncher.app
 
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -22,12 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.mclauncher.auth.Account
 import dev.mclauncher.auth.Cape
 import dev.mclauncher.download.Mirror
@@ -38,36 +35,6 @@ import dev.mclauncher.versions.Renderer
 import java.io.File
 
 private val pad = Arrangement.spacedBy(8.dp)
-
-/** A separate, unofficial Android app for the Rust rewrite of the game. Only linked to. */
-private const val STARLING_RELEASES = "https://github.com/JuanLuci/starling/releases"
-
-/** The app's ID differs between its builds. Keep in step with the manifest's queries. */
-private val STARLING_PACKAGES = listOf("io.github.juanluci.starling", "dev.horizon.android")
-
-/** Starts the Rust Edition app if it is installed, otherwise opens its download page. */
-@Composable
-private fun RustEditionButton() {
-    val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
-    // Looked up again on each resume, as the app may have been installed or removed meanwhile.
-    var start by remember { mutableStateOf<Intent?>(null) }
-    LifecycleResumeEffect(Unit) {
-        start = STARLING_PACKAGES.firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
-        onPauseOrDispose {}
-    }
-    val installed = start != null
-    OutlinedButton({
-        val intent = start
-        if (intent != null) context.startActivity(intent) else uriHandler.openUri(STARLING_RELEASES)
-    }) {
-        Text(stringResource(if (installed) R.string.play_rust_edition else R.string.open_rust_edition))
-    }
-    Text(
-        stringResource(if (installed) R.string.rust_edition_installed_note else R.string.rust_edition_note),
-        style = MaterialTheme.typography.bodySmall,
-    )
-}
 
 @Composable
 fun InstancesScreen(state: LauncherState, vm: LauncherViewModel, openTab: (Int) -> Unit) {
@@ -225,7 +192,6 @@ fun InstallScreen(state: LauncherState, vm: LauncherViewModel) {
                     Text(stringResource(R.string.install_optifine))
                 }
                 Text(stringResource(R.string.optifine_note), style = MaterialTheme.typography.bodySmall)
-                RustEditionButton()
                 if (shown.isNotEmpty()) Text(stringResource(R.string.tap_version))
             }
         }
