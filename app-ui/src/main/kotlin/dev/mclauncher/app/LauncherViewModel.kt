@@ -59,6 +59,7 @@ import dev.mclauncher.versions.ResolvedVersion
 import dev.mclauncher.versions.glLibrary
 import dev.mclauncher.versions.isArm64Library
 import dev.mclauncher.versions.isPlayable
+import dev.mclauncher.versions.preferOpenGl
 import dev.mclauncher.versions.RemoteVersion
 import dev.mclauncher.versions.Session
 import dev.mclauncher.versions.VersionRepository
@@ -442,6 +443,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             if (instance.renderer == Renderer.CUSTOM) customRenderer.path
             else prepared.version.glLibrary(instance.renderer),
             prepared.skin)
+        prepared.version.preferOpenGl(instances.gameDir(instance.name))
         val intent = MinecraftActivity.intent(app, start).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         withContext(Dispatchers.Main) { app.startActivity(intent) }
         if (prepared.offline) successNote = text(R.string.started_offline)

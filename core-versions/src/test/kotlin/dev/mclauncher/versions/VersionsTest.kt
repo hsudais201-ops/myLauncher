@@ -127,7 +127,16 @@ class VersionsTest {
         assertFalse(version("sdl", 21, "lwjgl", "lwjgl-sdl").isPlayable)
         assertTrue(version("java25", 25, "lwjgl").isPlayable)
         assertFalse(version("java26", 26, "lwjgl").isPlayable)
-        assertFalse(version("vulkan", 25, "lwjgl", "lwjgl-vulkan").isPlayable)
+        val vulkan = version("vulkan", 25, "lwjgl", "lwjgl-vulkan", "lwjgl-shaderc", "lwjgl-spvc", "lwjgl-vma")
+        assertTrue(vulkan.isPlayable)
+
+        val game = File(root, "game")
+        newer.preferOpenGl(game)
+        assertFalse(File(game, "options.txt").exists())
+        vulkan.preferOpenGl(game)
+        File(game, "options.txt").writeText("fov:0.5\npreferredGraphicsBackend:\"vulkan\"\n")
+        vulkan.preferOpenGl(game)
+        assertEquals("fov:0.5\npreferredGraphicsBackend:\"opengl\"\n", File(game, "options.txt").readText())
     }
 
     @Test fun keepsInstallerGeneratedLibraries() {

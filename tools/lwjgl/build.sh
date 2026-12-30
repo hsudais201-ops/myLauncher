@@ -146,3 +146,35 @@ fi
   >"$work/freetype.log" 2>&1 || { tail -30 "$work/freetype.log"; exit 1; }
 cp -L "$work/freetype/libfreetype.so" "$out/libfreetype.so"
 echo "built libfreetype.so"
+
+# The parts Minecraft 26.2 and newer add. VMA manages Vulkan memory; shaderc and SPIRV-Cross
+# translate shaders, and are used with OpenGL too.
+extra_args=(-DCMAKE_BUILD_TYPE=Release)
+if [ "$target" = android ]; then
+  extra_args+=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static
+    -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384)
+  cxx_static=(-static-libstdc++)
+else
+  cxx_static=()
+fi
+"$cxx" -std=c++17 -O2 -w -fPIC -shared -DNDEBUG -DLWJGL_LINUX "${jni[@]}" -I"$L/core/src/main/c" \
+  -I"$L/core/src/main/c/linux" -I"$L/vma/src/main/c" -I"$L/vulkan/src/main/c" "$L"/vma/src/generated/c/*.cpp \
+  "${cxx_static[@]}" "${link[@]}" -o "$out/liblwjgl_vma.so"
+echo "built liblwjgl_vma.so"
+
+{ cmake -S "$src/shaderc" -B "$work/shaderc" "${extra_args[@]}" -DSHADERC_SKIP_TESTS=ON -DSHADERC_SKIP_EXAMPLES=ON \
+    -DSHADERC_SKIP_COPYRIGHT_CHECK=ON -DSPIRV_SKIP_EXECUTABLES=ON \
+    -DSHADERC_GLSLANG_DIR="$src/glslang" -DSHADERC_SPIRV_TOOLS_DIR="$src/spirv-tools" \
+    -DSHADERC_SPIRV_HEADERS_DIR="$src/spirv-headers" &&
+  cmake --build "$work/shaderc" -j"$(nproc)" --target shaderc_shared; } \
+  >"$work/shaderc.log" 2>&1 || { grep -m20 -i error "$work/shaderc.log"; tail -15 "$work/shaderc.log"; exit 1; }
+cp -L "$work/shaderc/libshaderc/libshaderc_shared.so" "$out/libshaderc.so"
+echo "built libshaderc.so"
+
+{ cmake -S "$src/spirv-cross" -B "$work/spirv-cross" "${extra_args[@]}" -DSPIRV_CROSS_SHARED=ON \
+    -DSPIRV_CROSS_CLI=OFF -DSPIRV_CROSS_ENABLE_TESTS=OFF &&
+  cmake --build "$work/spirv-cross" -j"$(nproc)" --target spirv-cross-c-shared; } \
+  >"$work/spirv-cross.log" 2>&1 || { grep -m20 -i error "$work/spirv-cross.log"; tail -15 "$work/spirv-cross.log"; exit 1; }
+cp -L "$work/spirv-cross/libspirv-cross-c-shared.so" "$out/libspirv-cross.so"
+echo "built libspirv-cross.so"

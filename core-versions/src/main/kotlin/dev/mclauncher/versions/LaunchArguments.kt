@@ -46,8 +46,8 @@ private val pairedOptions = setOf(
 
 private val lwjgl3 = Regex("^org/lwjgl/lwjgl(-[a-z0-9]+)?/3\\.")
 
-// LWJGL modules the launcher has no Android build of.
-private val missingModules = Regex("^org/lwjgl/lwjgl-(sdl|shaderc|spvc|vma|vulkan)/")
+// LWJGL modules the launcher has no Android build of. SDL came with Minecraft 26.3.
+private val missingModules = Regex("^org/lwjgl/lwjgl-sdl/")
 
 /**
  * What the launcher can start today: versions on LWJGL 3 (1.13 and newer) that need no more than
@@ -56,6 +56,23 @@ private val missingModules = Regex("^org/lwjgl/lwjgl-(sdl|shaderc|spvc|vma|vulka
 val ResolvedVersion.isPlayable: Boolean
     get() = javaMajor <= 25 && libraries.any { lwjgl3.containsMatchIn(it.path) } &&
         libraries.none { missingModules.containsMatchIn(it.path) }
+
+/**
+ * Minecraft 26.2 and newer can draw with Vulkan, which the launcher's window layer does not offer.
+ * For those versions this sets the game's own graphics option in [gameDir] to OpenGL, leaving
+ * every other option as it was.
+ */
+fun ResolvedVersion.preferOpenGl(gameDir: File) {
+    if (libraries.none { it.path.startsWith("org/lwjgl/lwjgl-vulkan/") }) return
+    val options = File(gameDir, "options.txt")
+    val kept = if (options.isFile) {
+        options.readLines().filterNot { it.startsWith("preferredGraphicsBackend:") }
+    } else {
+        emptyList()
+    }
+    gameDir.mkdirs()
+    options.writeText((kept + "preferredGraphicsBackend:\"opengl\"").joinToString("\n", postfix = "\n"))
+}
 
 /**
  * The library that gives the game desktop OpenGL. Java 8 versions use OpenGL 2.1 and older, which

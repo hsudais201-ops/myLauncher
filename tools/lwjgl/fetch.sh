@@ -75,3 +75,18 @@ if [ ! -d "$dir/freetype" ]; then
   git -C "$dir/freetype" -c advice.detachedHead=false checkout -q FETCH_HEAD
 fi
 [ "$(git -C "$dir/freetype" rev-parse HEAD)" = "$ft_commit" ] || { echo "unexpected FreeType commit"; exit 1; }
+# Minecraft 26.2 and newer prepare their shaders with shaderc and SPIRV-Cross (both Apache-2.0).
+# shaderc is v2025.5; the other commits are the ones its DEPS file names.
+fetch_commit() {  # folder, repository, commit
+  if [ ! -d "$dir/$1" ]; then
+    git init -q "$dir/$1"
+    git -C "$dir/$1" fetch -q --depth 1 "https://github.com/$2" "$3"
+    git -C "$dir/$1" -c advice.detachedHead=false checkout -q FETCH_HEAD
+  fi
+  [ "$(git -C "$dir/$1" rev-parse HEAD)" = "$3" ] || { echo "unexpected $1 commit"; exit 1; }
+}
+fetch_commit shaderc google/shaderc c4b0af6c3664cd8b33ffddf452514e02a173b4d6
+fetch_commit glslang KhronosGroup/glslang 7a47e2531cb334982b2a2dd8513dca0a3de4373d
+fetch_commit spirv-headers KhronosGroup/SPIRV-Headers b824a462d4256d720bebb40e78b9eb8f78bbb305
+fetch_commit spirv-tools KhronosGroup/SPIRV-Tools 262bdab48146c937467f826699a40da0fdfc0f1a
+fetch_commit spirv-cross KhronosGroup/SPIRV-Cross a0fba56c34a6700f1724bf9b751da5b488a3775c

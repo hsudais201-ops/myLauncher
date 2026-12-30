@@ -24,6 +24,11 @@ MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless timeout 60 java -cp "$cp" \
   -Dorg.lwjgl.librarypath="$work/natives" -Dorg.lwjgl.opengles.libname=libGLESv2.so.2 -Dorg.lwjgl.egl.libname=libEGL.so.1 \
   -Dorg.lwjgl.system.allocator=system LwjglTest
 
+# shaderc, SPIRV-Cross and VMA, for Minecraft 26.2 and newer.
+MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
+  -Dorg.lwjgl.shaderc.libname="$work/natives/libshaderc.so" -Dorg.lwjgl.spvc.libname="$work/natives/libspirv-cross.so" \
+  -Dorg.lwjgl.system.allocator=system ShaderTest
+
 # Desktop OpenGL calls, translated by GL4ES.
 # Mesa's shader cache is off: with a cached program, GL4ES's glLinkProgram succeeds but leaves a
 # stray GL_INVALID_OPERATION behind (drawing is still correct). Unknown for Android drivers.
