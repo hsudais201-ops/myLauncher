@@ -1,6 +1,6 @@
 # MC Launcher
 
-**Minecraft has never been started with it on a phone.** A first launch path for 1.13 and newer (up to 26.2; 26.3 and newer use SDL3, which it lacks) is
+**Minecraft has never been started with it on a phone.** A first launch path for 1.13 and newer (including 26.3 and 26.4, which use SDL3) is
 written and its parts are tested on desktop, but expect it to fail at first.
 
 ## Status
@@ -22,17 +22,17 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Touch control layout editor (drag, size, opacity, sticky, import/export) | Compiles; layout format unit-tested |
 | File manager per instance, skin change | Compiles; not run |
 | Offline skin and cape (seen only by you); cape choice for Microsoft accounts | Local skin server unit-tested; **never seen in a running game** |
-| Rendering bridge (M5): GLFW layer on EGL/OpenGL ES, up to Minecraft 26.2 | Desktop test passes; arm64 build in CI; **not run on a device** |
-| Rendering bridge (M5): LWJGL 3.4.1 natives (core, OpenGL, OpenGL ES, stb, tinyfd, VMA), FreeType, shaderc and SPIRV-Cross | Desktop test passes with real LWJGL; arm64 build in CI; **not run on a device** |
+| Rendering bridge (M5): GLFW layer on EGL/OpenGL ES | Desktop test passes; arm64 build in CI; **not run on a device** |
+| Rendering bridge (M5): LWJGL 3.4.3 natives (core, OpenGL, OpenGL ES, stb, tinyfd, VMA), FreeType, shaderc and SPIRV-Cross | Desktop test passes with real LWJGL; arm64 build in CI; **not run on a device** |
 | Rendering bridge (M5): GL4ES for OpenGL 2.1 (Minecraft 1.13 to 1.16.5) | Desktop test passes through LWJGL; arm64 build in CI; **not run on a device** |
-| Rendering bridge (M5): MobileGlues for OpenGL 3.2+ (Minecraft 1.17 to 26.2) | Desktop test passes through LWJGL; arm64 build in CI; **not run on a device** |
+| Rendering bridge (M5): MobileGlues for OpenGL 3.2+ (Minecraft 1.17 and newer) | Desktop test passes through LWJGL; arm64 build in CI; **not run on a device** |
 | Rendering bridge (M5): LWJGL jar swapped in for the game's own; OpenAL Soft for sound | Desktop tests pass; **not run on a device** |
 | Game screen: Play button, touch controls from your layout, look, tap, hold | Compiles; gestures unit-tested; **not run on a device** |
 | On-screen keyboard in game | Compiles; never run on a phone |
 | Gamepad, with button remapping from the in-game Gamepad button | Compiles; never tried with a controller |
 | Gyroscope aiming | Compiles; never tried on a phone |
 | Minecraft 1.12.2 and older (LWJGL 2) | **Not started** |
-| Minecraft 26.3+ (uses SDL3 instead of GLFW) | **Not started** |
+| Minecraft 26.3+: SDL3 with the launcher's own video driver, on the GLFW layer (`tools/lwjgl/sdl/`) | Desktop test passes through LWJGL; arm64 build in CI; **not run on a device** |
 | Physical keyboard and mouse into the GLFW layer | Compiles; not tried on a device |
 | Renderer choice per instance (GL4ES, MobileGlues, [LTW](https://github.com/MojoLauncher/LTW) (LGPL-3.0, 1.17+), or an imported OpenGL ES-based `.so`); no Zink or ANGLE | Compiles; MobileGlues on 1.16.5 and older is untried |
 | CurseForge modpack import, skin heads, theme setting, Run a JAR file | Compiles; not run |

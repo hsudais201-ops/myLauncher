@@ -4,12 +4,21 @@ package sun.misc;
 
 public final class Unsafe {
     // Not compile-time constants, so that the values are read from the real class when running.
+    public static final int ARRAY_CHAR_BASE_OFFSET = Integer.parseInt("0");
     public static final int ARRAY_BYTE_BASE_OFFSET = Integer.parseInt("0");
     public static final int ARRAY_SHORT_BASE_OFFSET = Integer.parseInt("0");
     public static final int ARRAY_INT_BASE_OFFSET = Integer.parseInt("0");
     public static final int ARRAY_LONG_BASE_OFFSET = Integer.parseInt("0");
     public static final int ARRAY_FLOAT_BASE_OFFSET = Integer.parseInt("0");
     public static final int ARRAY_DOUBLE_BASE_OFFSET = Integer.parseInt("0");
+    public native boolean getBoolean(long address);
+    public native boolean getBoolean(Object target, long offset);
+    public native void putBoolean(long address, boolean value);
+    public native void putBoolean(Object target, long offset, boolean value);
+    public native char getChar(long address);
+    public native char getChar(Object target, long offset);
+    public native void putChar(long address, char value);
+    public native void putChar(Object target, long offset, char value);
     public native byte getByte(long address);
     public native byte getByte(Object target, long offset);
     public native void putByte(long address, byte value);

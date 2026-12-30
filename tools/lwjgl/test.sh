@@ -11,7 +11,7 @@ cpp=$root/native-bridge/src/main/cpp
 
 bash "$root/tools/lwjgl/build.sh" host "$src" "$work/natives"
 g++ -std=c++17 -fPIC -shared -I"$cpp/third_party" -I"$cpp" "$cpp/glfw/glfw.cpp" "$cpp/glfw/selftest.cpp" \
-  -o "$work/natives/libglfw.so" -lEGL -ldl -pthread
+  -o "$work/natives/libglfw.so" -Wl,-soname,libglfw.so -lEGL -ldl -pthread
 
 # The same jar the launcher ships, so the test covers it.
 bash "$root/tools/lwjgl/jar.sh" "$src" "$work/lwjgl.jar"
@@ -51,6 +51,12 @@ LD_LIBRARY_PATH="$work/mg" MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless MG_DI
 MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless LIBGL_EGL=libEGL.so.1 MCL_GL_LIBRARY="$work/natives/libltw.so" \
   timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
   -Dorg.lwjgl.opengl.libname="$work/natives/libltw.so" -Dorg.lwjgl.system.allocator=system Gl32Test
+
+# SDL3, for Minecraft 26.3 and newer, on the same GLFW layer. libSDL3.so looks for libglfw.so.
+LD_LIBRARY_PATH="$work/natives:$work/mg" MCL_HOST_SURFACE=64x32 EGL_PLATFORM=surfaceless MG_DIR_PATH="$work/mg" \
+  MCL_GL_LIBRARY="$work/natives/libmobileglues.so" timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \
+  -Dorg.lwjgl.glfw.libname="$work/natives/libglfw.so" -Dorg.lwjgl.sdl.libname="$work/natives/libSDL3.so" \
+  -Dorg.lwjgl.opengl.libname="$work/natives/libmobileglues.so" -Dorg.lwjgl.system.allocator=system SdlTest
 
 # Sound, with OpenAL Soft's silent driver: there is no sound card here.
 ALSOFT_DRIVERS=null timeout 60 java -cp "$cp" -Dorg.lwjgl.librarypath="$work/natives" \

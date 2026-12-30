@@ -2,8 +2,8 @@
 # Downloads the pinned LWJGL and libffi sources into $1. Nothing is stored in this repository.
 set -euo pipefail
 dir=${1:?usage: fetch.sh <dir>}
-lwjgl_tag=3.4.1
-lwjgl_commit=b800ccffab14396fc529ddb6c931b7c5c5226763
+lwjgl_tag=3.4.3
+lwjgl_commit=30fac9b95f99cda97312232be25ba55297bf9951
 ffi_version=3.5.2
 ffi_sha256=f3a3082a23b37c293a4fcd1053147b371f2ff91fa7ea1b2a52e335676bac82dc
 mkdir -p "$dir"
@@ -90,3 +90,7 @@ fetch_commit glslang KhronosGroup/glslang 7a47e2531cb334982b2a2dd8513dca0a3de437
 fetch_commit spirv-headers KhronosGroup/SPIRV-Headers b824a462d4256d720bebb40e78b9eb8f78bbb305
 fetch_commit spirv-tools KhronosGroup/SPIRV-Tools 262bdab48146c937467f826699a40da0fdfc0f1a
 fetch_commit spirv-cross KhronosGroup/SPIRV-Cross a0fba56c34a6700f1724bf9b751da5b488a3775c
+# SDL3 (zlib licence) is the window and input library of Minecraft 26.3 and newer. This is
+# release-3.4.22, with the launcher's video driver added by sdl/patch.py.
+fetch_commit sdl libsdl-org/SDL 4efb4a0d95e8187a77f2574d197e6843e483c5bf
+python3 -I "$(cd "$(dirname "$0")" && pwd)/sdl/patch.py" "$dir/sdl"

@@ -178,3 +178,30 @@ echo "built libshaderc.so"
   >"$work/spirv-cross.log" 2>&1 || { grep -m20 -i error "$work/spirv-cross.log"; tail -15 "$work/spirv-cross.log"; exit 1; }
 cp -L "$work/spirv-cross/libspirv-cross-c-shared.so" "$out/libspirv-cross.so"
 echo "built libspirv-cross.so"
+
+# SDL3 for Minecraft 26.3 and newer. Its video driver draws through the launcher's GLFW layer, so it
+# is linked against a libglfw.so. The one built here is only for linking: the launcher ships its own.
+cpp=$here/../../native-bridge/src/main/cpp
+mkdir -p "$work/glfw-link"
+glfw_libs=(-lEGL -ldl)
+[ "$target" = android ] && glfw_libs+=(-landroid)
+"$cxx" -std=c++17 -w -fPIC -shared -Wl,-soname,libglfw.so -I"$cpp/third_party" -I"$cpp" "$cpp/glfw/glfw.cpp" \
+  "${cxx_static[@]}" "${glfw_libs[@]}" -o "$work/glfw-link/libglfw.so"
+sdl_args=(-DCMAKE_BUILD_TYPE=Release -DCMAKE_SKIP_RPATH=ON -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST_LIBRARY=OFF
+  -DSDL_UNIX_CONSOLE_BUILD=ON -DMCL_GLFW_INCLUDE="$cpp/third_party" -DMCL_GLFW_LIBRARY="$work/glfw-link/libglfw.so")
+for off in X11 WAYLAND KMSDRM OFFSCREEN DUMMYVIDEO OPENGL OPENGLES VULKAN GPU RENDER_GPU HIDAPI CAMERA DBUS IBUS \
+  LIBUDEV ALSA PULSEAUDIO PIPEWIRE JACK SNDIO OSS TRAY; do
+  sdl_args+=(-DSDL_$off=OFF)
+done
+if [ "$target" = android ]; then
+  # Not the NDK's toolchain file: SDL has to see an ordinary Linux (see sdl/patch.py).
+  sysroot=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot
+  sdl_args+=(-DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 -DCMAKE_C_COMPILER="$CC"
+    -DCMAKE_AR="$AR" -DCMAKE_RANLIB="$RANLIB" -DCMAKE_C_FLAGS=-DMCL_SDL -DCMAKE_FIND_ROOT_PATH="$sysroot"
+    -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY
+    -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384)
+fi
+{ cmake -S "$src/sdl" -B "$work/sdl" "${sdl_args[@]}" && cmake --build "$work/sdl" -j"$(nproc)"; } \
+  >"$work/sdl.log" 2>&1 || { grep -m20 -i error "$work/sdl.log"; tail -15 "$work/sdl.log"; exit 1; }
+cp -L "$work/sdl/libSDL3.so" "$out/libSDL3.so"
+echo "built libSDL3.so"

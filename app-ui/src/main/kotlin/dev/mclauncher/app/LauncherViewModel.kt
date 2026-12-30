@@ -368,6 +368,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val extra = mutableListOf(
             "-Dorg.lwjgl.librarypath=$nativeDir",
             "-Dorg.lwjgl.glfw.libname=$nativeDir/libglfw.so",
+            "-Dorg.lwjgl.sdl.libname=$nativeDir/libSDL3.so",
             "-Dorg.lwjgl.openal.libname=$nativeDir/libopenal.so",
             "-Dorg.lwjgl.freetype.libname=$nativeDir/libfreetype.so",
             "-Dorg.lwjgl.system.allocator=system",

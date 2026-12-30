@@ -46,8 +46,13 @@ private val pairedOptions = setOf(
 
 private val lwjgl3 = Regex("^org/lwjgl/lwjgl(-[a-z0-9]+)?/3\\.")
 
-// LWJGL modules the launcher has no Android build of. SDL came with Minecraft 26.3.
-private val missingModules = Regex("^org/lwjgl/lwjgl-sdl/")
+// The LWJGL modules the launcher has Android builds of. A newer Minecraft that asks for another one
+// is refused here, rather than crashing while it starts.
+private val builtModules = setOf(
+    "egl", "freetype", "glfw", "jemalloc", "openal", "opengl", "opengles",
+    "sdl", "shaderc", "spvc", "stb", "tinyfd", "vma", "vulkan",
+)
+private val lwjglModule = Regex("^org/lwjgl/lwjgl-([a-z0-9]+)/")
 
 /**
  * What the launcher can start today: versions on LWJGL 3 (1.13 and newer) that need no more than
@@ -55,10 +60,10 @@ private val missingModules = Regex("^org/lwjgl/lwjgl-sdl/")
  */
 val ResolvedVersion.isPlayable: Boolean
     get() = javaMajor <= 25 && libraries.any { lwjgl3.containsMatchIn(it.path) } &&
-        libraries.none { missingModules.containsMatchIn(it.path) }
+        libraries.all { lib -> lwjglModule.find(lib.path)?.let { it.groupValues[1] in builtModules } ?: true }
 
 /**
- * Minecraft 26.2 and newer can draw with Vulkan, which the launcher's window layer does not offer.
+ * Minecraft 26.2 and newer can draw with Vulkan, which the launcher does not offer.
  * For those versions this sets the game's own graphics option in [gameDir] to OpenGL, leaving
  * every other option as it was.
  */
