@@ -45,8 +45,26 @@ class MinecraftInstallCoordinatorTest {
     }
 
     private val stages = listOf(
-        MinecraftInstallStage("libraries", listOf(InstallArtifact("library", 10L))),
-        MinecraftInstallStage("client", listOf(InstallArtifact("client", 20L)))
+        MinecraftInstallStage(
+            "libraries",
+            listOf(
+                InstallArtifact(
+                    "library", 10L,
+                    "libraries/example/library.jar",
+                    "https://repo.example.com/library.jar"
+                )
+            )
+        ),
+        MinecraftInstallStage(
+            "client",
+            listOf(
+                InstallArtifact(
+                    "client", 20L,
+                    "versions/1.21.4/1.21.4.jar",
+                    "https://piston-data.mojang.com/client.jar"
+                )
+            )
+        )
     )
 
     private fun ready(capacity: SafCapacityResult): SafInstallPreflightResult.Ready {
@@ -54,8 +72,16 @@ class MinecraftInstallCoordinatorTest {
             InstallPreflightRequest(
                 versionId = "1.21.4",
                 artifacts = listOf(
-                    InstallArtifact("library", 10L),
-                    InstallArtifact("client", 20L)
+                    InstallArtifact(
+                        "library", 10L,
+                        "libraries/example/library.jar",
+                        "https://repo.example.com/library.jar"
+                    ),
+                    InstallArtifact(
+                        "client", 20L,
+                        "versions/1.21.4/1.21.4.jar",
+                        "https://piston-data.mojang.com/client.jar"
+                    )
                 ),
                 verifiedReusableContentKeys = emptySet(),
                 capacity = capacity
@@ -151,6 +177,39 @@ class MinecraftInstallCoordinatorTest {
         ).install(
             listOf(MinecraftInstallStage("unexpected", listOf(InstallArtifact("other", 5L))))
         )
+
+        assertEquals(
+            MinecraftInstallResult.Blocked(
+                MinecraftInstallResult.BlockReason.INVALID_METADATA
+            ),
+            result
+        )
+        assertFalse(operations.workspaceCreated)
+    }
+
+    @Test
+    fun sameHashAndSizeAtWrongDestinationIsBlockedBeforeWorkspaceCreation() = runBlocking {
+        val operations = FakeOperations()
+        val wrongStages = listOf(
+            MinecraftInstallStage(
+                "libraries",
+                listOf(
+                    InstallArtifact(
+                        "library", 10L,
+                        "libraries/unexpected/other.jar",
+                        "https://repo.example.com/library.jar"
+                    )
+                )
+            ),
+            stages[1]
+        )
+
+        val result = MinecraftInstallCoordinator(
+            preflight = { ready(SafCapacityResult.Known(Long.MAX_VALUE)) },
+            confirmUnknownCapacity = { false },
+            operations = operations,
+            recheckCapacity = { SafCapacityResult.Known(Long.MAX_VALUE) }
+        ).install(wrongStages)
 
         assertEquals(
             MinecraftInstallResult.Blocked(

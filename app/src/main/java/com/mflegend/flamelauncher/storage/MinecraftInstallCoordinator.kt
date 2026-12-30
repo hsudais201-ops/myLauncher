@@ -107,14 +107,17 @@ class MinecraftInstallCoordinator(
         // The transfer stages must describe exactly the non-reusable artifacts
         // covered by this preflight. A caller cannot add unestimated downloads.
         val stagedArtifacts = stages.flatMap { it.artifacts }
-        val stagedSizes = stagedArtifacts.groupBy { it.contentKey }
-            .mapValues { (_, rows) -> rows.map { it.sizeBytes }.distinct() }
-        val plannedSizes = ready.plan.missingArtifacts.groupBy { it.contentKey }
-            .mapValues { (_, rows) -> rows.map { it.sizeBytes }.distinct() }
-        if (stagedSizes.values.any { it.size != 1 } ||
-            plannedSizes.values.any { it.size != 1 } ||
-            stagedSizes != plannedSizes
-        ) {
+        val plannedArtifacts = ready.plan.missingArtifacts
+        val artifactOrder = compareBy<InstallArtifact>(
+            { it.contentKey },
+            { it.sizeBytes },
+            { it.relativePath.orEmpty() },
+            { it.downloadUrl.orEmpty() }
+        )
+        // Compare the complete artifact records, not just content keys and sizes.
+        // A valid hash must never authorize writing that artifact to another path
+        // or downloading it from a different manifest URL.
+        if (stagedArtifacts.sortedWith(artifactOrder) != plannedArtifacts.sortedWith(artifactOrder)) {
             return MinecraftInstallResult.Blocked(
                 MinecraftInstallResult.BlockReason.INVALID_METADATA
             )
