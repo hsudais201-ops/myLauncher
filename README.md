@@ -1,6 +1,6 @@
 # MC Launcher
 
-**Minecraft has never been started with it on a phone.** A first launch path for 1.13 and newer (not yet the versions that need Java 25) is
+**Minecraft has never been started with it on a phone.** A first launch path for 1.13 and newer (up to 26.1.x; 26.2 and newer need Vulkan modules it lacks) is
 written and its parts are tested on desktop, but expect it to fail at first.
 
 ## Status
@@ -23,9 +23,9 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | File manager per instance, skin change | Compiles; not run |
 | Offline skin and cape (seen only by you); cape choice for Microsoft accounts | Local skin server unit-tested; **never seen in a running game** |
 | Rendering bridge (M5): GLFW layer on EGL/OpenGL ES, up to Minecraft 26.2 | Desktop test passes; arm64 build in CI; **not run on a device** |
-| Rendering bridge (M5): LWJGL 3.3.3 natives (core, OpenGL, OpenGL ES, stb, tinyfd) and FreeType | Desktop test passes with real LWJGL; arm64 build in CI; **not run on a device** |
+| Rendering bridge (M5): LWJGL 3.4.1 natives (core, OpenGL, OpenGL ES, stb, tinyfd) and FreeType | Desktop test passes with real LWJGL; arm64 build in CI; **not run on a device** |
 | Rendering bridge (M5): GL4ES for OpenGL 2.1 (Minecraft 1.13 to 1.16.5) | Desktop test passes through LWJGL; arm64 build in CI; **not run on a device** |
-| Rendering bridge (M5): MobileGlues for OpenGL 3.2+ (Minecraft 1.17 and newer, up to the last Java 21 version) | Desktop test passes through LWJGL; arm64 build in CI; **not run on a device** |
+| Rendering bridge (M5): MobileGlues for OpenGL 3.2+ (Minecraft 1.17 and newer, up to 26.1.x) | Desktop test passes through LWJGL; arm64 build in CI; **not run on a device** |
 | Rendering bridge (M5): LWJGL jar swapped in for the game's own; OpenAL Soft for sound | Desktop tests pass; **not run on a device** |
 | Game screen: Play button, touch controls from your layout, look, tap, hold | Compiles; gestures unit-tested; **not run on a device** |
 | On-screen keyboard in game | Compiles; never run on a phone |
@@ -89,8 +89,8 @@ The code compiles in CI, but nothing has run on a phone yet.
 ## You need
 - Android Studio with SDK 35, NDK 27.0.12077973, CMake 3.22.1, JDK 17 or newer
 - An arm64 phone with USB debugging
-- Nothing for Java: pressing Play downloads Java 8, 17 or 21 to match the Minecraft version (about
-  14 to 24 MB, checked against fixed SHA-256 sums; OpenJDK builds by the FoldCraftLauncher team).
+- Nothing for Java: pressing Play downloads Java 8, 17, 21 or 25 to match the Minecraft version (about
+  14 to 38 MB, checked against fixed SHA-256 sums; OpenJDK builds by the FoldCraftLauncher team).
   Not tried on a device. You can still add your own runtime **built for Android** (bionic) as
   `.tar.xz`. Desktop Linux JDKs will not work.
   Java 8 builds with `.pack` files need the `tools/lwjgl` build steps.

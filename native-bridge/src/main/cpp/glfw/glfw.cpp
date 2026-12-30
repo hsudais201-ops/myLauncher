@@ -841,3 +841,24 @@ HOST void* glfwGetInstanceProcAddress(void*, const char*) { return nullptr; }
 HOST int glfwGetPhysicalDevicePresentationSupport(void*, void*, uint32_t) { return GLFW_FALSE; }
 HOST int glfwCreateWindowSurface(void*, GLFWwindow*, const void*, void*) { return -7; }  // VK_ERROR_EXTENSION_NOT_PRESENT
 }
+
+// ---- On-screen text composition (IME): the functions Minecraft 26's GLFW adds. The launcher
+// sends finished text only, so there is never a composition to report. ---------------------
+
+extern "C" {
+HOST void* glfwSetPreeditCallback(GLFWwindow*, void*) { return nullptr; }
+HOST void* glfwSetIMEStatusCallback(GLFWwindow*, void*) { return nullptr; }
+HOST void* glfwSetPreeditCandidateCallback(GLFWwindow*, void*) { return nullptr; }
+HOST void glfwSetPreeditCursorRectangle(GLFWwindow*, int, int, int, int) {}
+HOST void glfwGetPreeditCursorRectangle(GLFWwindow*, int* x, int* y, int* w, int* h) {
+    if (x) *x = 0;
+    if (y) *y = 0;
+    if (w) *w = 0;
+    if (h) *h = 0;
+}
+HOST void glfwResetPreeditText(GLFWwindow*) {}
+HOST unsigned int* glfwGetPreeditCandidate(GLFWwindow*, int, int* textCount) {
+    if (textCount) *textCount = 0;
+    return nullptr;
+}
+}

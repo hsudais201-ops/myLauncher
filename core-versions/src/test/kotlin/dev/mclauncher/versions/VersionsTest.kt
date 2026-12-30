@@ -125,7 +125,9 @@ class VersionsTest {
         assertEquals(Renderer.AUTO, Renderer.of("unknown"))
         assertTrue(version("freetype", 21, "lwjgl", "lwjgl-freetype").isPlayable)
         assertFalse(version("sdl", 21, "lwjgl", "lwjgl-sdl").isPlayable)
-        assertFalse(version("java25", 25, "lwjgl").isPlayable)
+        assertTrue(version("java25", 25, "lwjgl").isPlayable)
+        assertFalse(version("java26", 26, "lwjgl").isPlayable)
+        assertFalse(version("vulkan", 25, "lwjgl", "lwjgl-vulkan").isPlayable)
     }
 
     @Test fun keepsInstallerGeneratedLibraries() {

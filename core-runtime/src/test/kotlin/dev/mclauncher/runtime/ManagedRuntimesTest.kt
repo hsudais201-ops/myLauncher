@@ -7,8 +7,8 @@ import org.junit.Test
 
 class ManagedRuntimesTest {
     @Test fun followsTheVersionsNeed() {
-        assertEquals(listOf(8, 17, 17, 21, 21), listOf(8, 16, 17, 18, 21).map { managedFor(it)?.major })
-        assertNull(managedFor(25))
+        assertEquals(listOf(8, 17, 17, 21, 21, 25, 25), listOf(8, 16, 17, 18, 21, 22, 25).map { managedFor(it)?.major })
+        assertNull(managedFor(26))
     }
 
     @Test fun everyFileIsPinned() {

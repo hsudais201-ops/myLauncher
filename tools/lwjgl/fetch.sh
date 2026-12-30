@@ -2,10 +2,10 @@
 # Downloads the pinned LWJGL and libffi sources into $1. Nothing is stored in this repository.
 set -euo pipefail
 dir=${1:?usage: fetch.sh <dir>}
-lwjgl_tag=3.3.3
-lwjgl_commit=f0ec1437a6149dae00eaa27c47268e5e4efb129f
-ffi_version=3.4.6
-ffi_sha256=b0dea9df23c863a7a50e825440f3ebffabd65df1497108e5d437747843895a4e
+lwjgl_tag=3.4.1
+lwjgl_commit=b800ccffab14396fc529ddb6c931b7c5c5226763
+ffi_version=3.5.2
+ffi_sha256=f3a3082a23b37c293a4fcd1053147b371f2ff91fa7ea1b2a52e335676bac82dc
 mkdir -p "$dir"
 if [ ! -d "$dir/lwjgl3" ]; then
   git -c advice.detachedHead=false clone -q --depth 1 --branch "$lwjgl_tag" https://github.com/LWJGL/lwjgl3 "$dir/lwjgl3"

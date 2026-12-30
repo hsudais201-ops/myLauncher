@@ -21,6 +21,6 @@ done
 # Java 8, because that is what Minecraft 1.16.5 and older run on.
 javac --release 8 -nowarn -Xlint:none -proc:none -encoding UTF-8 -d "$classes" "${sources[@]}" \
   $(find "$root/tools/lwjgl/stubs" -name '*.java') 2>"$classes/javac.log" || { cat "$classes/javac.log"; exit 1; }
-rm -rf "$classes/javax" "$classes/sun" "$classes/javac.log"  # the stand-ins are for compiling only
+rm -rf "$classes/javax" "$classes/sun" "$classes/org/jspecify" "$classes/javac.log"  # the stand-ins are for compiling only
 jar cf "$jar_path" -C "$classes" .
 echo "built $jar_path"

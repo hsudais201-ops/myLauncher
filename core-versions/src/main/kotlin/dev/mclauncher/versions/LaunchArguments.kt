@@ -51,10 +51,10 @@ private val missingModules = Regex("^org/lwjgl/lwjgl-(sdl|shaderc|spvc|vma|vulka
 
 /**
  * What the launcher can start today: versions on LWJGL 3 (1.13 and newer) that need no more than
- * Java 21 and only the LWJGL modules it builds.
+ * Java 25 and only the LWJGL modules it builds.
  */
 val ResolvedVersion.isPlayable: Boolean
-    get() = javaMajor <= 21 && libraries.any { lwjgl3.containsMatchIn(it.path) } &&
+    get() = javaMajor <= 25 && libraries.any { lwjgl3.containsMatchIn(it.path) } &&
         libraries.none { missingModules.containsMatchIn(it.path) }
 
 /**

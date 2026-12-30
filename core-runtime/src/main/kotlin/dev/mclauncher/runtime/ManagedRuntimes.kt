@@ -35,6 +35,12 @@ val managedRuntimes = listOf(
         ManagedPart("$BASE/jre21/bin-arm64.tar.xz",
             "e303d71affaa3d6fa215588f75928534c5358a2cf3f201143991d06b95cd4d5b", 4804640),
     )),
+    ManagedRuntime(25, listOf(
+        ManagedPart("$BASE/jre25/universal.tar.xz",
+            "812ba03f24873b4ca566f6dfda611e3133088188f96efc9d4b49d7f63ede5b0a", 32916952),
+        ManagedPart("$BASE/jre25/bin-arm64.tar.xz",
+            "b2b4355226ce51c9e2328c5e5329bf45765410a1fd8f97fb3ba7b716680cabda", 5461920),
+    )),
 )
 
 /** The runtime to download for a version that asks for Java [required], if there is one. */
