@@ -39,7 +39,7 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Forge and NeoForge install (runs the official installer), mod search for both | Compiles; unit tests; installer never run on a device |
 | OptiFine (you supply its jar; Install tab) | Compiles; jar reading unit-tested with a stand-in; **never run with a real OptiFine jar** |
 | 3D skin preview (tap the face on the Accounts tab) | Compiles; model unit-tested; not run on a device |
-| Update check (a button in Settings; releases must be tagged `mclauncher-vX.Y.Z`, none exist yet) | Compiles; version comparison unit-tested |
+| Update check (a button in Settings; releases must be tagged `flame-launcher-vX.Y.Z`, none exist yet) | Compiles; version comparison unit-tested |
 | Urdu translation (screens, dialogs, most messages, game-screen buttons; download progress and some labels are still English) | Compiles; needs a check by a native speaker |
 | Other translations, multiplayer | Not started |
 
