@@ -7,8 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.os.Process
+import android.os.SystemClock
 import android.system.Os
 import android.util.Log
 import android.view.Gravity
@@ -48,6 +51,7 @@ class GameStart(
     val glLibrary: String,
     /** Set for an offline account that has its own skin or cape. */
     val skin: OfflineSkin? = null,
+    val options: GameOptions = GameOptions(),
 )
 
 class OfflineSkin(val name: String, val uuid: String, val store: File, val authlibInjector: File)
@@ -56,17 +60,29 @@ class OfflineSkin(val name: String, val uuid: String, val store: File, val authl
 class MinecraftActivity : Activity(), SurfaceHolder.Callback {
     private val gestures by lazy {
         TouchGestures(object : TouchGestures.Mouse {
+            // Touches are in screen pixels; the game counts the pixels it draws.
             override fun move(x: Float, y: Float) {
-                GameInput.cursorPos(x, y)
-                gamepad.touched(x, y)
+                GameInput.cursorPos(x * scale, y * scale)
+                gamepad.touched(x * scale, y * scale)
             }
-            override fun look(dx: Float, dy: Float) = GameInput.cursorDelta(dx, dy)
+            override fun look(dx: Float, dy: Float) {
+                val factor = options.sensitivity / 100f
+                GameInput.cursorDelta(dx * factor, dy * factor)
+            }
             override fun button(button: Int, down: Boolean) = GameInput.mouseButton(button, down)
         }, ViewConfiguration.get(this).scaledTouchSlop.toFloat())
     }
     private var pointer = MotionEvent.INVALID_POINTER_ID
     private val gamepad by lazy { Gamepad(this) }
     private val gyro by lazy { Gyro(this) }
+    private var options = GameOptions()
+    private val scale get() = options.resolution / 100f
+    private var surfaceWidth = 0
+    private var surfaceHeight = 0
+    private var guiScale = 0
+    private var shownSince = 0L
+    private var fps: TextView? = null
+    private var lastFrames = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +90,10 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         // running (only the screen was destroyed), fall through and give it a new surface.
         if (savedInstanceState != null && !started) return finish()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        options = readOptions()
+        applyWindowOptions()
+        gamepad.scale = scale
+        PhysicalInput.scale = scale
 
         val root = FrameLayout(this)
         root.isMotionEventSplittingEnabled = true // look with one thumb while walking with the other
@@ -81,12 +101,74 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         surface.holder.addCallback(this)
         @SuppressLint("ClickableViewAccessibility")
         surface.setOnTouchListener { view, event -> touch(view, event) }
+        if (options.resolution < 100) {
+            // Drawn smaller and stretched over the screen by Android.
+            surface.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+                surface.holder.setFixedSize((view.width * scale).roundToInt(), (view.height * scale).roundToInt())
+            }
+        }
         root.addView(surface)
         addControls(root)
         addTopBar(root)
         root.addView(gamepad.pointer)
+        if (options.showFps) addFpsCounter(root)
         setContentView(root)
         hideSystemBars()
+    }
+
+    private fun readOptions(): GameOptions {
+        val values = intent.getIntArrayExtra(EXTRA_OPTIONS) ?: return GameOptions()
+        return GameOptions(values[0], values[1], values[2] != 0, values[3] != 0, values[4] != 0,
+            values[5] != 0, values[6] != 0).clamped()
+    }
+
+    private fun applyWindowOptions() {
+        if (options.useCutout && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (options.sustainedPerformance && power.isSustainedPerformanceModeSupported) {
+            window.setSustainedPerformanceMode(true)
+        }
+    }
+
+    private fun addFpsCounter(root: FrameLayout) {
+        val view = TextView(this)
+        view.setTextColor(Color.WHITE)
+        view.setShadowLayer(3f, 0f, 0f, Color.BLACK)
+        root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.RIGHT))
+        fps = view
+    }
+
+    private val countFrames = object : Runnable {
+        override fun run() {
+            val view = fps ?: return
+            val frames = GameInput.frames()
+            view.text = getString(R.string.game_fps, frames - lastFrames)
+            lastFrames = frames
+            view.postDelayed(this, 1000)
+        }
+    }
+
+    /** Adds the time on screen since the last call; [still] keeps counting. */
+    private fun recordPlayTime(still: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        val gameDir = intent.getStringExtra(EXTRA_GAME_DIR)
+        if (shownSince != 0L && gameDir != null) {
+            File(gameDir).parentFile?.let { PlayTime.add(it, (now - shownSince) / 1000) }
+        }
+        shownSince = if (still) now else 0L
+    }
+
+    // Saved as it goes, because the game ends this process.
+    private val saveTime = object : Runnable {
+        override fun run() {
+            recordPlayTime(true)
+            window.decorView.postDelayed(this, 30_000)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -187,16 +269,32 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
     override fun onResume() {
         super.onResume()
         gyro.resume()
+        shownSince = SystemClock.elapsedRealtime()
+        window.decorView.postDelayed(saveTime, 30_000)
+        fps?.post(countFrames)
     }
 
     override fun onPause() {
         gyro.pause()
+        window.decorView.removeCallbacks(saveTime)
+        recordPlayTime(false)
+        fps?.removeCallbacks(countFrames)
         super.onPause()
     }
 
     private fun addControls(root: FrameLayout) {
         val density = resources.displayMetrics.density
-        val buttons = LayoutStore(File(filesDir, "controls.json")).load().buttons.map { button ->
+        val walking = setOf(Key.W, Key.A, Key.S, Key.D)
+        if (options.joystick) {
+            val size = (150 * density).roundToInt()
+            val margin = (24 * density).roundToInt()
+            val place = FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.LEFT)
+            place.setMargins(margin, 0, 0, margin)
+            root.addView(Joystick(this), place)
+        }
+        val shown = LayoutStore(File(filesDir, "controls.json")).load().buttons
+            .filterNot { options.joystick && it.key in walking }
+        val buttons = shown.map { button ->
             val size = (button.size * density).roundToInt()
             val view = control(button)
             root.addView(view, FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.LEFT))
@@ -248,6 +346,15 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
     private fun touch(view: View, event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                val slot = if (options.hotbarTap && GameInput.cursorGrabbed()) {
+                    hotbarSlot(event.x * scale, event.y * scale, surfaceWidth, surfaceHeight, guiScale)
+                } else null
+                if (slot != null) {
+                    // The number keys, 1 to 9.
+                    GameInput.key('1'.code + slot, true)
+                    GameInput.key('1'.code + slot, false)
+                    return true
+                }
                 pointer = event.getPointerId(0)
                 gestures.down(event.x, event.y, event.eventTime, GameInput.cursorGrabbed())
                 view.postDelayed(hold, TouchGestures.HOLD_MILLIS)
@@ -279,6 +386,8 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         GameInput.setSurface(holder.surface, width, height)
         gamepad.resize(width, height)
+        surfaceWidth = width
+        surfaceHeight = height
         if (!started) {
             started = true
             startGame()
@@ -295,6 +404,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         val mainClass = intent.getStringExtra(EXTRA_MAIN_CLASS) ?: return finish()
         val gameArgs = intent.getStringArrayExtra(EXTRA_GAME_ARGS) ?: return finish()
         val files = LaunchFiles(this)
+        guiScale = guiScale(gameDir)
 
         val glLibrary = intent.getStringExtra(EXTRA_GL_LIBRARY) ?: return finish()
         val skin = intent.getStringArrayExtra(EXTRA_SKIN) // name, UUID, skin folder, authlib-injector
@@ -365,6 +475,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         private const val EXTRA_GAME_ARGS = "gameArgs"
         private const val EXTRA_GL_LIBRARY = "glLibrary"
         private const val EXTRA_SKIN = "skin"
+        private const val EXTRA_OPTIONS = "options"
         private var started = false
 
         fun intent(context: Context, start: GameStart): Intent = Intent(context, MinecraftActivity::class.java)
@@ -375,6 +486,11 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             .putExtra(EXTRA_MAIN_CLASS, start.mainClass)
             .putExtra(EXTRA_GAME_ARGS, start.gameArgs.toTypedArray())
             .putExtra(EXTRA_GL_LIBRARY, start.glLibrary)
+            .putExtra(EXTRA_OPTIONS, start.options.run {
+                fun flag(on: Boolean) = if (on) 1 else 0
+                intArrayOf(resolution, sensitivity, flag(joystick), flag(hotbarTap), flag(showFps),
+                    flag(useCutout), flag(sustainedPerformance))
+            })
             .putExtra(EXTRA_SKIN, start.skin?.let {
                 arrayOf(it.name, it.uuid, it.store.path, it.authlibInjector.path)
             })

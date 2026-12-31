@@ -371,6 +371,8 @@ HOST void mclCursorDelta(double dx, double dy) { push({Type::Delta, 0, 0, dx, dy
 HOST void mclScroll(double dx, double dy) { push({Type::Scroll, 0, 0, dx, dy}); }
 HOST void mclRequestClose(void) { push({Type::Close}); }
 HOST int mclCursorGrabbed(void) { return gGrabbed ? 1 : 0; }
+static std::atomic<int> gFrames{0};
+HOST int mclFrameCount(void) { return gFrames; }
 
 // ---- GLFW: library ---------------------------------------------------------------
 
@@ -803,6 +805,7 @@ GLFWAPI void glfwSwapBuffers(GLFWwindow* window) {
     if (!initialized()) return;
     syncSurface(window);
     eglSwapBuffers(gDisplay, window->surface);  // fails harmlessly if the surface just vanished
+    ++gFrames;
 }
 GLFWAPI void glfwSwapInterval(int interval) {
     if (initialized()) eglSwapInterval(gDisplay, interval);

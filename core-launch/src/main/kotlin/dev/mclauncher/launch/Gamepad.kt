@@ -31,6 +31,9 @@ internal class Gamepad(context: Context) : Choreographer.FrameCallback {
         visibility = View.GONE
     }
 
+    /** Screen pixels to picture pixels, when the game draws below the screen's resolution. */
+    var scale = 1f
+
     private val mapper = GamepadMapper(object : GamepadMapper.Output {
         override fun grabbed() = GameInput.cursorGrabbed()
         override fun key(key: Int, down: Boolean) = GameInput.key(key, down)
@@ -39,8 +42,8 @@ internal class Gamepad(context: Context) : Choreographer.FrameCallback {
         override fun scroll(dy: Float) = GameInput.scroll(0f, dy)
         override fun pointer(x: Float, y: Float) {
             GameInput.cursorPos(x, y)
-            pointer.translationX = x - dot / 2f
-            pointer.translationY = y - dot / 2f
+            pointer.translationX = x / scale - dot / 2f
+            pointer.translationY = y / scale - dot / 2f
             pointer.visibility = View.VISIBLE
             schedule() // to hide it again once the menu closes
         }

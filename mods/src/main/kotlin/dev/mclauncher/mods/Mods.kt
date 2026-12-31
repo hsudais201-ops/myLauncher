@@ -13,6 +13,9 @@ import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import java.util.zip.ZipEntry
+import java.io.OutputStream
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -29,6 +32,13 @@ enum class Loader(val id: String, val packKey: String, private val meta: String 
     NEOFORGE("neoforge", "neoforge");
 
     val needsInstaller: Boolean get() = meta.isEmpty()
+
+    /** The loader's own version inside [versionId], a version of this loader for [minecraft]. */
+    fun loaderVersion(versionId: String, minecraft: String): String = when (this) {
+        FABRIC, QUILT -> versionId.removePrefix("$packKey-").removeSuffix("-$minecraft")
+        FORGE -> versionId.substringAfter("-forge-")
+        NEOFORGE -> versionId.removePrefix("neoforge-")
+    }
 
     /** True if [versionId] is a version of this loader. */
     fun matches(versionId: String): Boolean = when (this) {
@@ -142,6 +152,33 @@ class Mrpack(private val downloader: Downloader) {
         val loader = Loader.values().firstOrNull { dependencies.has(it.packKey) }
         Pack(index.getString("name"), dependencies.getString("minecraft"), loader,
             loader?.let { dependencies.getString(it.packKey) }.orEmpty())
+    }
+
+    /**
+     * Writes [pack] with the instance's mods, settings and packs inside it. Everything goes into
+     * "overrides", so the file is complete by itself; worlds, logs and accounts are left out.
+     */
+    fun export(gameDir: File, pack: Pack, out: OutputStream) {
+        val dependencies = JSONObject().put("minecraft", pack.minecraft)
+        pack.loader?.let { dependencies.put(it.packKey, pack.loaderVersion) }
+        val index = JSONObject().put("formatVersion", 1).put("game", "minecraft").put("versionId", "1")
+            .put("name", pack.name).put("files", JSONArray()).put("dependencies", dependencies)
+        ZipOutputStream(out).use { zip ->
+            fun add(name: String, write: () -> Unit) {
+                zip.putNextEntry(ZipEntry(name))
+                write()
+                zip.closeEntry()
+            }
+            add("modrinth.index.json") { zip.write(index.toString(2).toByteArray()) }
+            val included = listOf("mods", "config", "resourcepacks", "shaderpacks", "options.txt")
+            for (top in included) {
+                File(gameDir, top).walkTopDown().filter { it.isFile }.forEach { file ->
+                    add("overrides/" + file.relativeTo(gameDir).invariantSeparatorsPath) {
+                        file.inputStream().use { it.copyTo(zip) }
+                    }
+                }
+            }
+        }
     }
 
     suspend fun install(archive: File, gameDir: File, onStatus: (String) -> Unit) {

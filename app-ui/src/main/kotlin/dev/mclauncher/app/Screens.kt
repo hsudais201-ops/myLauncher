@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import dev.mclauncher.versions.serverAddress
 import dev.mclauncher.auth.Account
 import dev.mclauncher.auth.Cape
 import dev.mclauncher.download.Mirror
@@ -53,6 +54,11 @@ fun InstancesScreen(state: LauncherState, vm: LauncherViewModel, openTab: (Int) 
                 Column(Modifier.padding(12.dp)) {
                     Text(instance.name, style = MaterialTheme.typography.titleMedium)
                     Text("${instance.versionId}, ${instance.ramMb} MB")
+                    val minutes = vm.playSeconds(instance) / 60
+                    if (minutes > 0) {
+                        Text(stringResource(R.string.played, minutes / 60, minutes % 60),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                     Row {
                         TextButton({ vm.play(instance) }) { Text(stringResource(R.string.play)) }
                         TextButton({ vm.preview(instance) }) { Text(stringResource(R.string.command)) }
@@ -94,6 +100,11 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
     var jvmArgs by remember { mutableStateOf(instance.jvmArgs) }
     var runtime by remember { mutableStateOf(instance.runtime) }
     var renderer by remember { mutableStateOf(instance.renderer) }
+    var server by remember { mutableStateOf(instance.server) }
+    val packExport = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")) {
+        if (it != null) vm.exportPack(instance, it)
+    }
     var confirmDelete by remember { mutableStateOf(false) }
     val rendererPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         if (it != null) vm.importRenderer(it)
@@ -116,6 +127,9 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
                         color = MaterialTheme.colorScheme.error)
                 }
                 OutlinedTextField(jvmArgs, { jvmArgs = it }, label = { Text(stringResource(R.string.jvm_arguments)) })
+                OutlinedTextField(server, { server = it }, label = { Text(stringResource(R.string.join_server)) },
+                    singleLine = true,
+                    isError = server.isNotBlank() && !serverAddress.matches(server.trim()))
                 Text(stringResource(R.string.java_runtime))
                 (listOf("") + runtimes).forEach {
                     FilterChip(runtime == it, { runtime = it }, { Text(it.ifEmpty { stringResource(R.string.automatic) }) })
@@ -144,12 +158,15 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
                     TextButton({ vm.duplicate(instance, "$name copy"); close() }) { Text(stringResource(R.string.duplicate)) }
                     TextButton({ confirmDelete = true }) { Text(stringResource(R.string.delete)) }
                 }
+                TextButton({ packExport.launch("${instance.name}.mrpack") }) {
+                    Text(stringResource(R.string.export_modpack))
+                }
             }
         },
         confirmButton = {
             TextButton({
                 vm.update(instance, instance.copy(name = name, ramMb = ram.toInt(), jvmArgs = jvmArgs,
-                    runtime = runtime, renderer = renderer))
+                    runtime = runtime, renderer = renderer, server = server.trim()))
                 close()
             }) { Text(stringResource(R.string.save)) }
         },
@@ -434,6 +451,11 @@ fun SettingsBar(state: LauncherState, vm: LauncherViewModel) {
     var controls by remember { mutableStateOf(false) }
     TextButton({ controls = true }, Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.edit_controls)) }
     if (controls) ControlsEditor(vm) { controls = false }
+    var gameSettings by remember { mutableStateOf(false) }
+    TextButton({ gameSettings = true }, Modifier.padding(horizontal = 16.dp)) {
+        Text(stringResource(R.string.game_settings))
+    }
+    if (gameSettings) GameSettingsDialog(state.gameOptions, vm::setGameOptions) { gameSettings = false }
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = pad) {
         listOf("system", "light", "dark").forEach {
             FilterChip(state.theme == it, { vm.setTheme(it) }, {

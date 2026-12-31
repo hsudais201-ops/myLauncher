@@ -152,4 +152,16 @@
     <string name="play_rust_edition">Rust ایڈیشن کھیلیں</string>
     <string name="rust_edition_note">یہ Starling پر مبنی ہے، جو ایک غیر سرکاری منصوبہ ہے اور Mojang یا Microsoft سے منظور شدہ نہیں۔ آپ کے پاس Minecraft: Java Edition ہونا ضروری ہے۔</string>
     <string name="rust_edition_source">Starling کا سورس اور لائسنس</string>
+    <string name="game_settings">گیم اسکرین کی ترتیبات</string>
+    <string name="resolution_scale">ریزولوشن: %1$d%% (کم رکھنے سے گیم تیز چلتی ہے)</string>
+    <string name="look_sensitivity">دیکھنے کی حساسیت: %1$d%%</string>
+    <string name="use_joystick">W A S D کے بجائے جوائے اسٹک</string>
+    <string name="tap_hotbar">چیز چننے کے لیے ہاٹ بار پر ٹیپ کریں</string>
+    <string name="show_fps">FPS دکھائیں</string>
+    <string name="use_cutout">نوچ والا حصہ استعمال کریں</string>
+    <string name="sustained_performance">مستقل کارکردگی (معاون فونز پر)</string>
+    <string name="join_server">شروع ہوتے ہی اس سرور میں شامل ہوں (اختیاری)</string>
+    <string name="export_modpack">موڈ پیک کے طور پر ایکسپورٹ کریں</string>
+    <string name="modpack_exported">موڈ پیک ایکسپورٹ ہو گیا</string>
+    <string name="played">کھیلا گیا: %1$d گھنٹے %2$d منٹ</string>
 </resources>

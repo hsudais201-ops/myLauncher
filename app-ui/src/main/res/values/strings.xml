@@ -153,4 +153,16 @@
     <string name="play_rust_edition">Play Rust Edition</string>
     <string name="rust_edition_note">Based on Starling, an unofficial project; not approved by Mojang or Microsoft. You need to own Minecraft: Java Edition.</string>
     <string name="rust_edition_source">Starling source and licence</string>
+    <string name="game_settings">Game screen settings</string>
+    <string name="resolution_scale">Resolution: %1$d%% (lower runs faster)</string>
+    <string name="look_sensitivity">Look sensitivity: %1$d%%</string>
+    <string name="use_joystick">Joystick instead of W A S D</string>
+    <string name="tap_hotbar">Tap the hotbar to choose items</string>
+    <string name="show_fps">Show FPS</string>
+    <string name="use_cutout">Use the notch area</string>
+    <string name="sustained_performance">Steady performance (supported phones)</string>
+    <string name="join_server">Join this server on start (optional)</string>
+    <string name="export_modpack">Export as modpack</string>
+    <string name="modpack_exported">Modpack exported</string>
+    <string name="played">Played %1$d h %2$d min</string>
 </resources>

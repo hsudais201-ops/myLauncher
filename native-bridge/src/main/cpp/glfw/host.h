@@ -15,6 +15,8 @@ void mclScroll(double dx, double dy);
 void mclRequestClose(void);
 // True while the game has captured the cursor (in world, not in a menu).
 int mclCursorGrabbed(void);
+// Buffer swaps so far.
+int mclFrameCount(void);
 // Draws with the GLFW API until Escape or close. Returns 0 on success.
 int mclSelfTest(void);
 

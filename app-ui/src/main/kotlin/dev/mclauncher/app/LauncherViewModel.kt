@@ -29,6 +29,9 @@ import dev.mclauncher.auth.SkinStore
 import dev.mclauncher.auth.ownedCapes
 import dev.mclauncher.auth.readPicture
 import dev.mclauncher.auth.wearCape
+import dev.mclauncher.mods.Pack
+import dev.mclauncher.launch.PlayTime
+import dev.mclauncher.launch.GameOptions
 import dev.mclauncher.launch.OfflineSkin
 import dev.mclauncher.auth.savedIfUnreachable
 import dev.mclauncher.auth.fetchSkin
@@ -90,6 +93,7 @@ data class LauncherState(
     val clientId: String = "",
     val curseKey: String = "",
     val theme: String = "system",
+    val gameOptions: GameOptions = GameOptions(),
     val content: List<File> = emptyList(),
     val runtimes: List<String> = emptyList(),
     val gameRunning: Boolean = false, // Play was refused because Java is still running
@@ -105,7 +109,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         mirror = if (prefs.getBoolean("bmclapi", false)) Mirror.BMCLAPI else Mirror.OFFICIAL,
         clientId = prefs.getString("clientId", "").orEmpty(),
         curseKey = prefs.getString("curseKey", "").orEmpty(),
-        theme = prefs.getString("theme", "system").orEmpty()))
+        theme = prefs.getString("theme", "system").orEmpty(),
+        gameOptions = GameOptions(
+            prefs.getInt("resolution", 100), prefs.getInt("sensitivity", 100),
+            prefs.getBoolean("joystick", false), prefs.getBoolean("hotbarTap", true),
+            prefs.getBoolean("showFps", false), prefs.getBoolean("useCutout", false),
+            prefs.getBoolean("sustainedPerformance", false)).clamped()))
     val uiState = state.asStateFlow()
 
     private val downloader = Downloader { state.value.mirror }
@@ -153,6 +162,24 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun setCurseKey(key: String) {
         prefs.edit().putString("curseKey", key.trim()).apply()
         state.update { it.copy(curseKey = key.trim()) }
+    }
+
+    fun setGameOptions(options: GameOptions) {
+        prefs.edit().putInt("resolution", options.resolution).putInt("sensitivity", options.sensitivity)
+            .putBoolean("joystick", options.joystick).putBoolean("hotbarTap", options.hotbarTap)
+            .putBoolean("showFps", options.showFps).putBoolean("useCutout", options.useCutout)
+            .putBoolean("sustainedPerformance", options.sustainedPerformance).apply()
+        state.update { it.copy(gameOptions = options) }
+    }
+
+    fun playSeconds(instance: Instance) = PlayTime.seconds(instances.dir(instance.name))
+
+    fun exportPack(instance: Instance, uri: Uri) = task(text(R.string.modpack_exported)) {
+        val (minecraft, loader) = minecraftVersion(instance)
+        val pack = Pack(instance.name, minecraft, loader, loader?.loaderVersion(instance.versionId, minecraft).orEmpty())
+        val out = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+            ?: throw IOException(text(R.string.cannot_open_file))
+        out.use { Mrpack(downloader).export(instances.gameDir(instance.name), pack, it) }
     }
 
     fun setMirror(mirror: Mirror) {
@@ -443,7 +470,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             prepared.command.gameArgs, instances.gameDir(instance.name),
             if (instance.renderer == Renderer.CUSTOM) customRenderer.path
             else prepared.version.glLibrary(instance.renderer),
-            prepared.skin)
+            prepared.skin, state.value.gameOptions)
         prepared.version.preferOpenGl(instances.gameDir(instance.name))
         val intent = MinecraftActivity.intent(app, start).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         withContext(Dispatchers.Main) { app.startActivity(intent) }

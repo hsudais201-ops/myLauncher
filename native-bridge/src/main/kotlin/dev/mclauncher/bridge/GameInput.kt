@@ -16,6 +16,9 @@ object GameInput {
     external fun requestClose()
     external fun cursorGrabbed(): Boolean
 
+    /** Pictures the game has shown since it started. */
+    external fun frames(): Int
+
     /** Blocks until Escape is pressed. 0 means the graphics layer works. */
     external fun runSelfTest(): Int
 }

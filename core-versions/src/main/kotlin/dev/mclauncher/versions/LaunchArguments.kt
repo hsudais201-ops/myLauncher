@@ -39,6 +39,9 @@ data class LaunchCommand(val jvmArgs: List<String>, val mainClass: String, val g
         (jvmArgs + mainClass + gameArgs).joinToString("\n") { if (token.length > 1) it.replace(token, "***") else it }
 }
 
+/** A host name or IPv4 address, with an optional port. */
+val serverAddress = Regex("[A-Za-z0-9_][A-Za-z0-9._-]*(:[0-9]{1,5})?")
+
 private val pairedOptions = setOf(
     "--module-path", "--upgrade-module-path", "--add-modules", "--limit-modules", "--add-opens",
     "--add-exports", "--add-reads", "--patch-module", "--enable-native-access",
@@ -158,7 +161,18 @@ object LaunchArguments {
         } else {
             expand(version.gameArguments).map(::fill)
         }
-        return LaunchCommand(jvm, version.json.getString("mainClass"), game)
+        return LaunchCommand(jvm, version.json.getString("mainClass"), game + join(version, instance.server))
+    }
+
+    /** 1.20 and newer name it "quick play"; older versions take the host and port apart. */
+    private fun join(version: ResolvedVersion, server: String): List<String> {
+        val address = server.trim()
+        if (address.isEmpty() || !serverAddress.matches(address)) return emptyList()
+        if ("quickPlayMultiplayer" in version.gameArguments.toString()) {
+            return listOf("--quickPlayMultiplayer", address)
+        }
+        val port = address.substringAfter(':', "25565")
+        return listOf("--server", address.substringBefore(':'), "--port", port)
     }
 
     private fun expand(arguments: JSONArray): List<String> {

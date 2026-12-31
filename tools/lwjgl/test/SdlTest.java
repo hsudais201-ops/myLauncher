@@ -98,7 +98,9 @@ public class SdlTest {
             glReadPixels(32, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
             check(glGetError() == 0 && pixel.get(0) == 0 && (pixel.get(1) & 255) == 255, "rendering");
         }
+        int frames = JNI.invokeI(host("mclFrameCount"));
         check(SDL_GL_SwapWindow(window), "swap");
+        check(JNI.invokeI(host("mclFrameCount")) == frames + 1, "frame count");
         check(poll().size, "resize event");
 
         // What the Android side calls. Key and button numbers are GLFW's.

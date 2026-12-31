@@ -54,6 +54,22 @@ class VersionsTest {
         assertFalse("secret-token" in command.redacted("secret-token"))
     }
 
+    @Test fun joinsAServerTheWayTheVersionExpects() {
+        write("old-s", """{"id":"old-s","mainClass":"m","minecraftArguments":"","libraries":[]}""")
+        write("new-s", """{"id":"new-s","mainClass":"m","libraries":[],"arguments":{"jvm":[],"game":[
+            {"rules":[{"action":"allow","features":{"is_quick_play_multiplayer":true}}],
+             "value":["--quickPlayMultiplayer","x"]}]}}""")
+        val files = GameFiles(root)
+        fun args(id: String, server: String) = runBlocking {
+            LaunchArguments.build(VersionRepository(files, Downloader()).resolve(id), files,
+                Instance("x", id, server = server), File(root, "game"),
+                Session("Steve", "uuid", "t", "msa")).gameArgs
+        }
+        assertEquals(listOf("--server", "play.example.org", "--port", "25565"), args("old-s", "play.example.org"))
+        assertEquals(listOf("--quickPlayMultiplayer", "10.0.0.2:25570"), args("new-s", " 10.0.0.2:25570 "))
+        assertEquals(emptyList<String>(), args("new-s", "--demo"))
+    }
+
     @Test fun swapsTheGamesLwjglForOurs() {
         fun lib(path: String) = """{"name":"a:b:1","downloads":{"artifact":{"path":"$path","url":"u","sha1":""}}}"""
         write("old", """{"id":"old","mainClass":"m","minecraftArguments":"","libraries":[

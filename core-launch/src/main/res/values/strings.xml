@@ -27,4 +27,5 @@
     <string name="game_gyro_low">low</string>
     <string name="game_gyro_medium">medium</string>
     <string name="game_gyro_high">high</string>
+    <string name="game_fps">%1$d FPS</string>
 </resources>

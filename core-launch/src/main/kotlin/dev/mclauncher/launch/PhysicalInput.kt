@@ -7,11 +7,14 @@ import dev.mclauncher.bridge.GameInput
 
 /** Physical keyboard and mouse. */
 internal object PhysicalInput {
+    /** See [Gamepad.scale]. */
+    var scale = 1f
+
     /** True if the event was a mouse movement, wheel or side button. */
     fun motion(event: MotionEvent): Boolean {
         if (!event.isFromSource(InputDevice.SOURCE_MOUSE)) return false
         when (event.actionMasked) {
-            MotionEvent.ACTION_HOVER_MOVE -> GameInput.cursorPos(event.x, event.y)
+            MotionEvent.ACTION_HOVER_MOVE -> GameInput.cursorPos(event.x * scale, event.y * scale)
             MotionEvent.ACTION_SCROLL -> GameInput.scroll(
                 event.getAxisValue(MotionEvent.AXIS_HSCROLL), event.getAxisValue(MotionEvent.AXIS_VSCROLL))
             MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> {

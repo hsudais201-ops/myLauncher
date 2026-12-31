@@ -20,4 +20,5 @@ GAME_INPUT(void, cursorDelta)(JNIEnv*, jobject, jfloat dx, jfloat dy) { mclCurso
 GAME_INPUT(void, scroll)(JNIEnv*, jobject, jfloat dx, jfloat dy) { mclScroll(dx, dy); }
 GAME_INPUT(void, requestClose)(JNIEnv*, jobject) { mclRequestClose(); }
 GAME_INPUT(jboolean, cursorGrabbed)(JNIEnv*, jobject) { return mclCursorGrabbed() != 0; }
+GAME_INPUT(jint, frames)(JNIEnv*, jobject) { return mclFrameCount(); }
 GAME_INPUT(jint, runSelfTest)(JNIEnv*, jobject) { return mclSelfTest(); }
