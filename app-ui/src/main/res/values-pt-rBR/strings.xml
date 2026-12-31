@@ -165,4 +165,7 @@
     <string name="export_modpack">Exportar como modpack</string>
     <string name="modpack_exported">Modpack exportado</string>
     <string name="played">Jogado: %1$d h %2$d min</string>
+    <string name="play_with_friends">Jogar com amigos pela internet</string>
+    <string name="friends_explained">Instala o e4mc, um mod gratuito feito por terceiros, nesta instância (Fabric, Quilt, Forge ou NeoForge, Minecraft 1.17 ou mais novo). No jogo, escolha Abrir para LAN e envie aos amigos o endereço mostrado no chat. O tráfego do jogo passa pelos servidores do e4mc, e qualquer pessoa com o endereço pode tentar entrar. Os amigos precisam de uma conta Microsoft conectada, a menos que o modo online do mundo esteja desativado.</string>
+    <string name="friends_installed">e4mc instalado. Inicie o jogo e escolha Abrir para LAN</string>
 </resources>

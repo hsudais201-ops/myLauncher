@@ -165,4 +165,7 @@
     <string name="export_modpack">Экспорт в модпак</string>
     <string name="modpack_exported">Модпак экспортирован</string>
     <string name="played">Сыграно: %1$d ч %2$d мин</string>
+    <string name="play_with_friends">Играть с друзьями по интернету</string>
+    <string name="friends_explained">Устанавливает в эту сборку e4mc — бесплатный сторонний мод (Fabric, Quilt, Forge или NeoForge, Minecraft 1.17 и новее). В игре выберите «Открыть для сети» и отправьте друзьям адрес из чата. Игровой трафик идёт через серверы e4mc, и любой, у кого есть адрес, может попробовать войти. Друзьям нужен вход в аккаунт Microsoft, если для мира не отключён сетевой режим.</string>
+    <string name="friends_installed">e4mc установлен. Запустите игру и выберите «Открыть для сети»</string>
 </resources>

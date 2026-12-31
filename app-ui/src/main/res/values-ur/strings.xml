@@ -164,4 +164,7 @@
     <string name="export_modpack">موڈ پیک کے طور پر ایکسپورٹ کریں</string>
     <string name="modpack_exported">موڈ پیک ایکسپورٹ ہو گیا</string>
     <string name="played">کھیلا گیا: %1$d گھنٹے %2$d منٹ</string>
+    <string name="play_with_friends">انٹرنیٹ پر دوستوں کے ساتھ کھیلیں</string>
+    <string name="friends_explained">اس انسٹینس میں e4mc انسٹال ہوتا ہے، جو دوسروں کا بنایا ہوا مفت موڈ ہے (Fabric، Quilt، Forge یا NeoForge، Minecraft 1.17 یا نیا)۔ گیم میں Open to LAN چنیں اور چیٹ میں دکھایا گیا پتہ دوستوں کو بھیجیں۔ گیم کا ڈیٹا e4mc کے سرورز سے گزرتا ہے، اور جس کے پاس پتہ ہو وہ شامل ہونے کی کوشش کر سکتا ہے۔ اگر ورلڈ کا آن لائن موڈ بند نہ ہو تو دوستوں کو Microsoft اکاؤنٹ سے سائن اِن ہونا ضروری ہے۔</string>
+    <string name="friends_installed">e4mc انسٹال ہو گیا۔ گیم شروع کریں، پھر Open to LAN چنیں</string>
 </resources>

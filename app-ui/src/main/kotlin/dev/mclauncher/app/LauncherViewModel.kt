@@ -539,6 +539,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         else Modrinth(downloader).install(project.id, minecraft, loader, mods)
     }
 
+    /** e4mc gives a world opened to LAN an address that friends elsewhere can join. */
+    fun installFriendsMod(instance: Instance) = task(text(R.string.friends_installed)) {
+        val (minecraft, loader) = requireLoader(instance)
+        val mods = File(instances.gameDir(instance.name), "mods")
+        Modrinth(downloader).install("e4mc", minecraft, loader, mods)
+        state.update { it.copy(content = mods.listFiles().orEmpty().filter { file -> file.isFile }.sorted()) }
+    }
+
     fun clearResults() = state.update { it.copy(projects = emptyList()) }
 
     fun updateInstalledMods(instance: Instance) = task(text(R.string.mod_update_finished)) {

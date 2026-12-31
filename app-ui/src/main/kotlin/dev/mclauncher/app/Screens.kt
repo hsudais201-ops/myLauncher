@@ -239,6 +239,19 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         if (it != null) vm.importContent(it)
     }
+    var askFriends by remember { mutableStateOf(false) }
+    if (askFriends && instance != null) {
+        AlertDialog(
+            onDismissRequest = { askFriends = false },
+            title = { Text(stringResource(R.string.play_with_friends)) },
+            text = { Text(stringResource(R.string.friends_explained)) },
+            confirmButton = {
+                TextButton({ askFriends = false; vm.installFriendsMod(instance) }) {
+                    Text(stringResource(R.string.install))
+                }
+            },
+            dismissButton = { TextButton({ askFriends = false }) { Text(stringResource(R.string.cancel)) } })
+    }
     LaunchedEffect(selected, typeName, instance != null) {
         instance?.let { vm.showContent(it, type) }
     }
@@ -252,6 +265,11 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
                 ContentType.values().toList().chunked(2).forEach { pair ->
                     Row(horizontalArrangement = pad) {
                         pair.forEach { FilterChip(type == it, { typeName = it.name }, { Text(it.title) }) }
+                    }
+                }
+                if (type == ContentType.MODS) {
+                    OutlinedButton({ askFriends = true }, enabled = instance != null && !state.busy) {
+                        Text(stringResource(R.string.play_with_friends))
                     }
                 }
                 Row(horizontalArrangement = pad) {
