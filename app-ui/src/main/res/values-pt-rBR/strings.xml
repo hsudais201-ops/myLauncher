@@ -184,4 +184,6 @@
     <string name="not_a_picture">Este arquivo não é uma imagem</string>
     <string name="controller_speed">Velocidade do controle: %1$d%%</string>
     <string name="invert_y">Inverter cima e baixo ao mirar</string>
+    <string name="save_server">Salvar este servidor</string>
+    <string name="phone_colours">Cores do celular</string>
 </resources>

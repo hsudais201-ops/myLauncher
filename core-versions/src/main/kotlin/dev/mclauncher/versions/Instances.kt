@@ -3,6 +3,7 @@ package dev.mclauncher.versions
 import dev.mclauncher.download.replaceWith
 import java.io.File
 import java.io.IOException
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** The library that translates the game's desktop OpenGL. [id] is what is saved. */
@@ -26,6 +27,7 @@ data class Instance(
     val renderer: Renderer = Renderer.AUTO,
     val server: String = "", // host or host:port to join as the game starts
     val favorite: Boolean = false, // listed first
+    val servers: List<String> = emptyList(), // saved addresses; [server] is the one joined
 )
 
 class InstanceStore(private val root: File) {
@@ -37,9 +39,14 @@ class InstanceStore(private val root: File) {
             val json = JSONObject(File(folder, "instance.json").readText())
             Instance(folder.name, json.getString("version"), json.optInt("ram", 1024), json.optString("jvmArgs"),
                 json.optString("runtime"), Renderer.of(json.optString("renderer")), json.optString("server"),
-                json.optBoolean("favorite"))
+                json.optBoolean("favorite"), savedServers(json))
         }.getOrNull()
     }.sortedWith(compareBy<Instance> { !it.favorite }.thenBy { it.name.lowercase() })
+
+    private fun savedServers(json: JSONObject): List<String> {
+        val array = json.optJSONArray("servers") ?: return emptyList()
+        return (0 until array.length()).map { array.getString(it) }
+    }
 
     fun create(instance: Instance) {
         if (dir(instance.name).exists()) throw IOException("\"${instance.name}\" already exists")
@@ -56,6 +63,7 @@ class InstanceStore(private val root: File) {
             .put("renderer", instance.renderer.id)
             .put("server", instance.server)
             .put("favorite", instance.favorite)
+            .put("servers", JSONArray(instance.servers))
         File(dir(instance.name), "instance.json").replaceWith(json.toString().toByteArray())
     }
 

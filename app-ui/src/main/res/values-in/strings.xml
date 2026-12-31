@@ -184,4 +184,6 @@
     <string name="not_a_picture">Berkas ini bukan gambar</string>
     <string name="controller_speed">Kecepatan gamepad: %1$d%%</string>
     <string name="invert_y">Balik atas-bawah saat membidik</string>
+    <string name="save_server">Simpan server ini</string>
+    <string name="phone_colours">Warna ponsel</string>
 </resources>

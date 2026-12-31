@@ -184,4 +184,6 @@
     <string name="not_a_picture">This file is not a picture</string>
     <string name="controller_speed">Controller speed: %1$d%%</string>
     <string name="invert_y">Reverse up and down when aiming</string>
+    <string name="save_server">Save this server</string>
+    <string name="phone_colours">Phone colours</string>
 </resources>

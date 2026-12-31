@@ -1,5 +1,7 @@
 package dev.mclauncher.app
 
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.ImageBitmap
@@ -40,16 +42,35 @@ class MainActivity : ComponentActivity() {
         setContent {
             val vm: LauncherViewModel = viewModel()
             val state by vm.uiState.collectAsStateWithLifecycle()
-            LauncherTheme(state.theme) { Surface(Modifier.fillMaxSize()) { App(vm) } }
+            LauncherTheme(state.theme, state.accent) { Surface(Modifier.fillMaxSize()) { App(vm) } }
         }
     }
 }
 
+/** The colours the player can pick instead of the phone's own. */
+internal val accents = mapOf(
+    "green" to Color(0xFF2E7D32), "blue" to Color(0xFF1565C0), "purple" to Color(0xFF6A1B9A),
+    "orange" to Color(0xFFE65100), "red" to Color(0xFFC62828),
+)
+
+/** A scheme around [color]: lightened for dark screens, and as it is for light ones. */
+private fun accented(color: Color, dark: Boolean): ColorScheme {
+    val main = if (dark) lerp(color, Color.White, 0.5f) else color
+    val onMain = if (dark) lerp(color, Color.Black, 0.6f) else Color.White
+    val soft = if (dark) lerp(color, Color.Black, 0.4f) else lerp(color, Color.White, 0.8f)
+    val onSoft = if (dark) lerp(color, Color.White, 0.85f) else lerp(color, Color.Black, 0.6f)
+    val base = if (dark) darkColorScheme() else lightColorScheme()
+    return base.copy(primary = main, onPrimary = onMain, primaryContainer = soft, onPrimaryContainer = onSoft,
+        secondaryContainer = soft, onSecondaryContainer = onSoft)
+}
+
 @Composable
-private fun LauncherTheme(theme: String, content: @Composable () -> Unit) {
+private fun LauncherTheme(theme: String, accent: String, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val dark = theme == "dark" || (theme == "system" && isSystemInDarkTheme())
+    val chosen = accents[accent]
     val colors = when {
+        chosen != null -> accented(chosen, dark)
         Build.VERSION.SDK_INT >= 31 ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         dark -> darkColorScheme()

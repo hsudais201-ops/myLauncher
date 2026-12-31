@@ -184,4 +184,6 @@
     <string name="not_a_picture">Этот файл не является картинкой</string>
     <string name="controller_speed">Скорость геймпада: %1$d%%</string>
     <string name="invert_y">Инвертировать вертикаль при прицеливании</string>
+    <string name="save_server">Сохранить этот сервер</string>
+    <string name="phone_colours">Цвета телефона</string>
 </resources>

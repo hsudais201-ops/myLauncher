@@ -184,4 +184,6 @@
     <string name="not_a_picture">Este archivo no es una imagen</string>
     <string name="controller_speed">Velocidad del mando: %1$d%%</string>
     <string name="invert_y">Invertir arriba y abajo al apuntar</string>
+    <string name="save_server">Guardar este servidor</string>
+    <string name="phone_colours">Colores del teléfono</string>
 </resources>

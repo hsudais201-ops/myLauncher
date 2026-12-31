@@ -15,4 +15,10 @@ class FavoriteTest {
         assertEquals(listOf("zebra", "apple"), store.list().map { it.name })
         assertEquals(true, store.list().first().favorite)
     }
+
+    @Test fun savedServersAreKept() {
+        val store = InstanceStore(folder.root)
+        store.create(Instance("a", "1.21", servers = listOf("one.example", "two.example:25566")))
+        assertEquals(listOf("one.example", "two.example:25566"), store.list().single().servers)
+    }
 }

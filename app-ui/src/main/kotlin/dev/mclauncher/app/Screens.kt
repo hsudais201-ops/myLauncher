@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -110,6 +111,7 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
     var runtime by remember { mutableStateOf(instance.runtime) }
     var renderer by remember { mutableStateOf(instance.renderer) }
     var server by remember { mutableStateOf(instance.server) }
+    var servers by remember { mutableStateOf(instance.servers) }
     val packExport = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")) {
         if (it != null) vm.exportPack(instance, it)
@@ -139,6 +141,19 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
                 OutlinedTextField(server, { server = it }, label = { Text(stringResource(R.string.join_server)) },
                     singleLine = true,
                     isError = server.isNotBlank() && !serverAddress.matches(server.trim()))
+                if (serverAddress.matches(server.trim()) && server.trim() !in servers) {
+                    TextButton({ servers = servers + server.trim() }) { Text(stringResource(R.string.save_server)) }
+                }
+                // Tap a saved server to join it; tap the cross to forget it.
+                servers.forEach { saved ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FilterChip(server.trim() == saved, { server = if (server.trim() == saved) "" else saved },
+                            { Text(saved) })
+                        TextButton({ servers = servers - saved; if (server.trim() == saved) server = "" }) {
+                            Text("✕")
+                        }
+                    }
+                }
                 Text(stringResource(R.string.java_runtime))
                 (listOf("") + runtimes).forEach {
                     FilterChip(runtime == it, { runtime = it }, { Text(it.ifEmpty { stringResource(R.string.automatic) }) })
@@ -175,7 +190,7 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
         confirmButton = {
             TextButton({
                 vm.update(instance, instance.copy(name = name, ramMb = ram.toInt(), jvmArgs = jvmArgs,
-                    runtime = runtime, renderer = renderer, server = server.trim()))
+                    runtime = runtime, renderer = renderer, server = server.trim(), servers = servers))
                 close()
             }) { Text(stringResource(R.string.save)) }
         },
@@ -561,6 +576,13 @@ fun SettingsBar(state: LauncherState, vm: LauncherViewModel) {
                     else -> stringResource(R.string.theme_system)
                 })
             })
+        }
+    }
+    Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = pad) {
+        FilterChip(state.accent == "", { vm.setAccent("") }, { Text(stringResource(R.string.phone_colours)) })
+        // A dot in the colour says which is which in any language.
+        accents.forEach { (name, color) ->
+            FilterChip(state.accent == name, { vm.setAccent(name) }, { Text("●", color = color) })
         }
     }
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = pad) {

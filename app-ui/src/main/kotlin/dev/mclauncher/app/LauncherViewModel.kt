@@ -96,6 +96,7 @@ data class LauncherState(
     val clientId: String = "",
     val curseKey: String = "",
     val theme: String = "system",
+    val accent: String = "", // empty: the phone's own colours where it has them
     val gameOptions: GameOptions = GameOptions(),
     val background: Long = 0, // when the background picture was chosen; 0 for none
     val content: List<File> = emptyList(),
@@ -115,6 +116,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         clientId = prefs.getString("clientId", "").orEmpty(),
         curseKey = prefs.getString("curseKey", "").orEmpty(),
         theme = prefs.getString("theme", "system").orEmpty(),
+        accent = prefs.getString("accent", "").orEmpty(),
         gameOptions = GameOptions(
             prefs.getInt("resolution", 100), prefs.getInt("sensitivity", 100),
             prefs.getBoolean("joystick", false), prefs.getBoolean("hotbarTap", true),
@@ -650,7 +652,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             val json = JSONObject(text)
             instances.save(Instance(name, VersionRepository.checkId(json.getString("version")),
                 json.optInt("ram", 1024), json.optString("jvmArgs"), json.optString("runtime"),
-                Renderer.of(json.optString("renderer")), json.optString("server"), json.optBoolean("favorite")))
+                Renderer.of(json.optString("renderer")), json.optString("server"), json.optBoolean("favorite"),
+                json.optJSONArray("servers")?.let { list -> (0 until list.length()).map(list::getString) }.orEmpty()))
         }
     }
 
@@ -817,6 +820,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun closeCapes() = state.update { it.copy(capeAccount = null) }
+
+    fun setAccent(accent: String) {
+        prefs.edit().putString("accent", accent).apply()
+        state.update { it.copy(accent = accent) }
+    }
 
     fun setTheme(theme: String) {
         prefs.edit().putString("theme", theme).apply()

@@ -183,4 +183,6 @@
     <string name="not_a_picture">یہ فائل تصویر نہیں ہے</string>
     <string name="controller_speed">کنٹرولر کی رفتار: %1$d%%</string>
     <string name="invert_y">نشانہ لگاتے وقت اوپر نیچے الٹا کریں</string>
+    <string name="save_server">یہ سرور محفوظ کریں</string>
+    <string name="phone_colours">فون کے رنگ</string>
 </resources>
