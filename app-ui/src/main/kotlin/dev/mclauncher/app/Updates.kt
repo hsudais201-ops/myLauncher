@@ -5,8 +5,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONArray
 
-// The repository also holds another project, so this launcher's releases have their own prefix.
-private const val PREFIX = "mclauncher-v"
+// Keep this launcher's release tags distinct from other projects in the repository.
+private const val PREFIX = "flame-launcher-v"
 private const val API = "https://api.github.com/repos/hsudais201-ops/myLauncher/releases?per_page=30"
 const val RELEASES_PAGE = "https://github.com/hsudais201-ops/myLauncher/releases/tag/"
 
@@ -31,7 +31,7 @@ fun releaseTags(): List<String> {
     connection.connectTimeout = 15_000
     connection.readTimeout = 15_000
     connection.setRequestProperty("Accept", "application/vnd.github+json")
-    connection.setRequestProperty("User-Agent", "mclauncher")
+    connection.setRequestProperty("User-Agent", "Flame-Launcher")
     try {
         if (connection.responseCode != 200) throw IOException("GitHub answered HTTP ${connection.responseCode}")
         val releases = JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
