@@ -28,4 +28,6 @@
     <string name="game_gyro_medium">medium</string>
     <string name="game_gyro_high">high</string>
     <string name="game_fps">%1$d FPS</string>
+    <string name="game_hide_buttons">Hide buttons</string>
+    <string name="game_show_buttons">Show buttons</string>
 </resources>

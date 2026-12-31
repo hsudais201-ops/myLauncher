@@ -170,7 +170,7 @@
     <string name="search_modpacks">موڈ پیک تلاش کریں (Modrinth)</string>
     <string name="shader_note">شیڈرز کے لیے انسٹینس میں Iris یا OptiFine بھی ضروری ہے، اور یہ ہر فون پر نہیں چل سکتے۔</string>
     <string name="share_online">لنک کے ذریعے شیئر کریں</string>
-    <string name="share_log_warning">یہ لاگ mclo.gs پر بھیجتا ہے، جو دوسروں کی ویب سائٹ ہے۔ لنک والا کوئی بھی اسے پڑھ سکتا ہے۔ سائن اِن ٹوکن ہٹا دیے جاتے ہیں، لیکن آپ کا پلیئر نام اور سرور کے پتے نظر آ سکتے ہیں۔</string>
+    <string name="share_log_warning">یہ لاگ mclo.gs پر بھیجتا ہے، جو دوسروں کی ویب سائٹ ہے۔ لنک والا کوئی بھی اسے پڑھ سکتا ہے۔ سائن اِن ٹوکن ہٹا دیے جاتے ہیں، لیکن آپ کا پلیئر نام اور سرور کے پتے نظر آ سکتے ہیں۔ فون کا ماڈل اور Android ورژن بھی شامل ہوتے ہیں۔</string>
     <string name="upload">اپ لوڈ کریں</string>
     <string name="link_copied">لنک کاپی ہو گیا: %1$s</string>
     <string name="use_shared_controls">مشترکہ بٹن استعمال کریں</string>

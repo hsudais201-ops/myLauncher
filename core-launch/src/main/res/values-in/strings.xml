@@ -1,0 +1,33 @@
+<resources>
+    <string name="game_function_nothing">Tidak ada</string>
+    <string name="game_function_jump">Lompat</string>
+    <string name="game_function_sneak">Mengendap</string>
+    <string name="game_function_sprint">Lari</string>
+    <string name="game_function_attack">Serang / hancurkan</string>
+    <string name="game_function_use">Gunakan / pasang</string>
+    <string name="game_function_inventory">Inventaris</string>
+    <string name="game_function_drop">Jatuhkan item</string>
+    <string name="game_function_swap_hands">Tukar tangan</string>
+    <string name="game_function_chat">Chat</string>
+    <string name="game_function_player_list">Daftar pemain</string>
+    <string name="game_function_pause">Menu jeda</string>
+    <string name="game_function_camera">Ganti kamera</string>
+    <string name="game_function_debug">Layar debug</string>
+    <string name="game_function_previous_slot">Slot sebelumnya</string>
+    <string name="game_function_next_slot">Slot berikutnya</string>
+    <string name="game_keyboard">Keyboard</string>
+    <string name="game_gamepad">Gamepad</string>
+    <string name="game_gamepad_title">Tombol gamepad di dunia</string>
+    <string name="game_reset_all">Atur ulang semua</string>
+    <string name="game_done">Selesai</string>
+    <string name="game_button_title">Tombol %1$s</string>
+    <string name="game_back">Kembali</string>
+    <string name="game_gyro">Giroskop: %1$s</string>
+    <string name="game_gyro_off">mati</string>
+    <string name="game_gyro_low">rendah</string>
+    <string name="game_gyro_medium">sedang</string>
+    <string name="game_gyro_high">tinggi</string>
+    <string name="game_fps">%1$d FPS</string>
+    <string name="game_hide_buttons">Sembunyikan</string>
+    <string name="game_show_buttons">Tampilkan</string>
+</resources>

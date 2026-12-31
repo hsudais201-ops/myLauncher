@@ -1,0 +1,33 @@
+<resources>
+    <string name="game_function_nothing">无</string>
+    <string name="game_function_jump">跳跃</string>
+    <string name="game_function_sneak">潜行</string>
+    <string name="game_function_sprint">疾跑</string>
+    <string name="game_function_attack">攻击 / 破坏</string>
+    <string name="game_function_use">使用 / 放置</string>
+    <string name="game_function_inventory">物品栏</string>
+    <string name="game_function_drop">丢弃物品</string>
+    <string name="game_function_swap_hands">交换双手</string>
+    <string name="game_function_chat">聊天</string>
+    <string name="game_function_player_list">玩家列表</string>
+    <string name="game_function_pause">暂停菜单</string>
+    <string name="game_function_camera">切换视角</string>
+    <string name="game_function_debug">调试屏幕</string>
+    <string name="game_function_previous_slot">上一格</string>
+    <string name="game_function_next_slot">下一格</string>
+    <string name="game_keyboard">键盘</string>
+    <string name="game_gamepad">手柄</string>
+    <string name="game_gamepad_title">游戏中的手柄按键</string>
+    <string name="game_reset_all">全部重置</string>
+    <string name="game_done">完成</string>
+    <string name="game_button_title">按键 %1$s</string>
+    <string name="game_back">返回</string>
+    <string name="game_gyro">陀螺仪：%1$s</string>
+    <string name="game_gyro_off">关</string>
+    <string name="game_gyro_low">低</string>
+    <string name="game_gyro_medium">中</string>
+    <string name="game_gyro_high">高</string>
+    <string name="game_fps">%1$d FPS</string>
+    <string name="game_hide_buttons">隐藏按键</string>
+    <string name="game_show_buttons">显示按键</string>
+</resources>

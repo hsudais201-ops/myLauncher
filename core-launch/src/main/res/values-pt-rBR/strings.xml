@@ -1,0 +1,33 @@
+<resources>
+    <string name="game_function_nothing">Nada</string>
+    <string name="game_function_jump">Pular</string>
+    <string name="game_function_sneak">Agachar</string>
+    <string name="game_function_sprint">Correr</string>
+    <string name="game_function_attack">Atacar / quebrar</string>
+    <string name="game_function_use">Usar / colocar</string>
+    <string name="game_function_inventory">Inventário</string>
+    <string name="game_function_drop">Largar item</string>
+    <string name="game_function_swap_hands">Trocar de mão</string>
+    <string name="game_function_chat">Chat</string>
+    <string name="game_function_player_list">Lista de jogadores</string>
+    <string name="game_function_pause">Menu de pausa</string>
+    <string name="game_function_camera">Mudar câmera</string>
+    <string name="game_function_debug">Tela de depuração</string>
+    <string name="game_function_previous_slot">Espaço anterior</string>
+    <string name="game_function_next_slot">Próximo espaço</string>
+    <string name="game_keyboard">Teclado</string>
+    <string name="game_gamepad">Controle</string>
+    <string name="game_gamepad_title">Botões do controle no mundo</string>
+    <string name="game_reset_all">Redefinir tudo</string>
+    <string name="game_done">Pronto</string>
+    <string name="game_button_title">Botão %1$s</string>
+    <string name="game_back">Voltar</string>
+    <string name="game_gyro">Giro: %1$s</string>
+    <string name="game_gyro_off">não</string>
+    <string name="game_gyro_low">baixo</string>
+    <string name="game_gyro_medium">médio</string>
+    <string name="game_gyro_high">alto</string>
+    <string name="game_fps">%1$d FPS</string>
+    <string name="game_hide_buttons">Ocultar botões</string>
+    <string name="game_show_buttons">Ver botões</string>
+</resources>

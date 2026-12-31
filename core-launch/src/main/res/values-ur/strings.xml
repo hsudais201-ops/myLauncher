@@ -28,4 +28,6 @@
     <string name="game_gyro_medium">درمیانہ</string>
     <string name="game_gyro_high">زیادہ</string>
     <string name="game_fps">%1$d FPS</string>
+    <string name="game_hide_buttons">بٹن چھپائیں</string>
+    <string name="game_show_buttons">بٹن دکھائیں</string>
 </resources>

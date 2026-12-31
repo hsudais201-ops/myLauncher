@@ -171,7 +171,7 @@
     <string name="search_modpacks">Buscar modpacks (Modrinth)</string>
     <string name="shader_note">Os shaders também precisam do Iris ou OptiFine na instância e podem não funcionar em todos os celulares.</string>
     <string name="share_online">Compartilhar como link</string>
-    <string name="share_log_warning">Isso envia o registro para o mclo.gs, um site de terceiros. Qualquer pessoa com o link pode ler. Os tokens de login são removidos, mas ele ainda pode mostrar seu nome de jogador e endereços de servidores.</string>
+    <string name="share_log_warning">Isso envia o registro para o mclo.gs, um site de terceiros. Qualquer pessoa com o link pode ler. Os tokens de login são removidos, mas ele ainda pode mostrar seu nome de jogador e endereços de servidores. O modelo do celular e a versão do Android vão junto.</string>
     <string name="upload">Enviar</string>
     <string name="link_copied">Link copiado: %1$s</string>
     <string name="use_shared_controls">Usar os botões padrão</string>

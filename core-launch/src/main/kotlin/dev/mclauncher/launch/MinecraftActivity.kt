@@ -1,5 +1,6 @@
 package dev.mclauncher.launch
 
+import android.app.ActivityManager
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
@@ -214,6 +215,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             keyboard.show()
         }
         add(getString(R.string.game_gamepad)) { showButtonList() }
+        add(getString(R.string.game_hide_buttons), ::toggleControls)
         if (gyro.available) add(gyro.label) { button ->
             gyro.next()
             button.text = gyro.label
@@ -283,6 +285,17 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         super.onPause()
     }
 
+    private val touchControls = mutableListOf<View>()
+    private val releaseSticky = mutableListOf<() -> Unit>()
+    private var controlsHidden = false
+
+    private fun toggleControls(button: TextView) {
+        controlsHidden = !controlsHidden
+        if (controlsHidden) releaseSticky.forEach { it() }
+        touchControls.forEach { it.visibility = if (controlsHidden) View.GONE else View.VISIBLE }
+        button.text = getString(if (controlsHidden) R.string.game_show_buttons else R.string.game_hide_buttons)
+    }
+
     private fun addControls(root: FrameLayout) {
         val density = resources.displayMetrics.density
         val walking = setOf(Key.W, Key.A, Key.S, Key.D)
@@ -291,7 +304,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             val margin = (24 * density).roundToInt()
             val place = FrameLayout.LayoutParams(size, size, Gravity.BOTTOM or Gravity.LEFT)
             place.setMargins(margin, 0, 0, margin)
-            root.addView(Joystick(this), place)
+            root.addView(Joystick(this).also(touchControls::add), place)
         }
         // The instance's own layout, beside its game folder, or the one all instances share.
         val own = intent.getStringExtra(EXTRA_GAME_DIR)?.let { File(File(it).parentFile, "controls.json") }
@@ -300,6 +313,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         val buttons = shown.map { button ->
             val size = (button.size * density).roundToInt()
             val view = control(button)
+            touchControls.add(view)
             root.addView(view, FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.LEFT))
             Triple(view, button, size)
         }
@@ -329,6 +343,13 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             setStroke(2, Color.WHITE)
         }
         var latched = false
+        // A held sticky button must not stay held once it cannot be seen.
+        releaseSticky.add {
+            if (latched) {
+                latched = false
+                send(false)
+            }
+        }
         view.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -423,6 +444,8 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         Os.setenv("MCL_GAME_DIR", gameDir.absolutePath, true)
         Os.setenv("HOME", filesDir.absolutePath, true)
 
+        writeDeviceInfo(files, gameArgs, glLibrary)
+
         thread(name = "jvm-launcher") {
             try {
                 val args = arrayOf(
@@ -444,6 +467,21 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
                 finish()
                 Process.killProcess(Process.myPid()) // a JVM cannot be created twice in one process
             }
+        }
+    }
+
+    /** What someone helping with a crash asks first. The log viewer shows it above the game log. */
+    private fun writeDeviceInfo(files: LaunchFiles, gameArgs: Array<String>, glLibrary: String) {
+        val version = gameArgs.indexOf("--version").let { if (it >= 0) gameArgs.getOrNull(it + 1) else null }
+        val memory = ActivityManager.MemoryInfo().also {
+            (getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it)
+        }
+        runCatching {
+            files.device.writeText(
+                "Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} " +
+                    "(API ${Build.VERSION.SDK_INT}), ${Build.SUPPORTED_ABIS.firstOrNull()}\n" +
+                    "Memory: ${memory.totalMem / (1024 * 1024)} MB\n" +
+                    "Minecraft: ${version ?: "unknown"}, graphics library ${File(glLibrary).name}\n")
         }
     }
 

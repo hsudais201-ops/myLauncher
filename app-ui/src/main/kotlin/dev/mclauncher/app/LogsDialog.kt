@@ -51,7 +51,11 @@ fun LogsDialog(close: () -> Unit) {
     val source = sources.firstOrNull { it.file.path == chosen } ?: sources.firstOrNull()
     var lines by remember { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(source?.file?.path, reload) {
-        lines = withContext(Dispatchers.IO) { source?.let { Logs.read(it.file) }.orEmpty() }
+        lines = withContext(Dispatchers.IO) {
+            val own = LaunchFiles(context)
+            val about = if (source?.file == own.log) Logs.read(own.device) else emptyList()
+            about + source?.let { Logs.read(it.file) }.orEmpty()
+        }
     }
     var query by remember { mutableStateOf("") }
     var problemsOnly by remember { mutableStateOf(false) }
@@ -78,7 +82,10 @@ fun LogsDialog(close: () -> Unit) {
                 TextButton({
                     askUpload = false
                     uploading = true
-                    val text = lines.takeLast(MAX_UPLOAD_LINES).joinToString("\n")
+                    // The first lines may say which phone this is, so a very long log is cut after them.
+                    val kept = if (lines.size <= MAX_UPLOAD_LINES) lines
+                    else lines.take(3) + lines.takeLast(MAX_UPLOAD_LINES - 3)
+                    val text = kept.joinToString("\n")
                     scope.launch {
                         uploaded = try {
                             val link = uploadLog(text)

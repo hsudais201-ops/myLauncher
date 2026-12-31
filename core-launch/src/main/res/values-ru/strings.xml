@@ -1,0 +1,33 @@
+<resources>
+    <string name="game_function_nothing">Ничего</string>
+    <string name="game_function_jump">Прыжок</string>
+    <string name="game_function_sneak">Красться</string>
+    <string name="game_function_sprint">Бег</string>
+    <string name="game_function_attack">Атаковать / ломать</string>
+    <string name="game_function_use">Использовать / ставить</string>
+    <string name="game_function_inventory">Инвентарь</string>
+    <string name="game_function_drop">Выбросить предмет</string>
+    <string name="game_function_swap_hands">Сменить руку</string>
+    <string name="game_function_chat">Чат</string>
+    <string name="game_function_player_list">Список игроков</string>
+    <string name="game_function_pause">Меню паузы</string>
+    <string name="game_function_camera">Сменить камеру</string>
+    <string name="game_function_debug">Экран отладки</string>
+    <string name="game_function_previous_slot">Предыдущий слот</string>
+    <string name="game_function_next_slot">Следующий слот</string>
+    <string name="game_keyboard">Клавиатура</string>
+    <string name="game_gamepad">Геймпад</string>
+    <string name="game_gamepad_title">Кнопки геймпада в мире</string>
+    <string name="game_reset_all">Сбросить всё</string>
+    <string name="game_done">Готово</string>
+    <string name="game_button_title">Кнопка %1$s</string>
+    <string name="game_back">Назад</string>
+    <string name="game_gyro">Гироскоп: %1$s</string>
+    <string name="game_gyro_off">выкл.</string>
+    <string name="game_gyro_low">слабо</string>
+    <string name="game_gyro_medium">средне</string>
+    <string name="game_gyro_high">сильно</string>
+    <string name="game_fps">%1$d FPS</string>
+    <string name="game_hide_buttons">Скрыть кнопки</string>
+    <string name="game_show_buttons">Показать кнопки</string>
+</resources>
