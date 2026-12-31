@@ -42,7 +42,7 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | 3D skin preview (tap the face on the Accounts tab) | Compiles; model unit-tested; not run on a device |
 | Update check (a button in Settings; releases must be tagged `mclauncher-vX.Y.Z`, none exist yet) | Compiles; version comparison unit-tested |
 | Urdu translation (screens, dialogs, most messages, game-screen buttons; download progress and some labels are still English) | Compiles; needs a check by a native speaker |
-| Spanish, Portuguese (Brazil) and Russian translations | Machine-written; needs a check by a native speaker |
+| Spanish, Portuguese (Brazil), Russian, Chinese (Simplified) and Indonesian translations | Machine-written; needs a check by a native speaker |
 | Game screen settings: resolution scale, look sensitivity, joystick, tap the hotbar, FPS counter, notch area, steady performance | Compiles; hotbar and joystick maths unit-tested; **not run on a device** |
 | Join a server on start; play time per instance; export an instance as `.mrpack` | Unit-tested except the screens; **not run on a device** |
 | Play with friends over the internet: a Mods tab button installs [e4mc](https://modrinth.com/mod/e4mc) (MIT, third-party relay) after explaining it; use Open to LAN in game | Compiles; **never tried on a device** |
