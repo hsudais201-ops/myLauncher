@@ -1,6 +1,6 @@
-# MC Launcher
+# Flame Launcher
 
-**Minecraft has never been started with it on a phone.** A first launch path for 1.13 and newer (not yet the versions that need Java 25) is
+**Flame Launcher by MFLegend. Minecraft has never been started with it on a phone.** A first launch path for 1.13 and newer (not yet the versions that need Java 25) is
 written and its parts are tested on desktop, but expect it to fail at first.
 
 ## Status
@@ -37,10 +37,9 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Renderer choice per instance (GL4ES, MobileGlues, or an imported OpenGL ES-based `.so`); no Zink or ANGLE | Compiles; MobileGlues on 1.16.5 and older is untried |
 | CurseForge modpack import, skin heads, theme setting, Run a JAR file | Compiles; not run |
 | Forge and NeoForge install (runs the official installer), mod search for both | Compiles; unit tests; installer never run on a device |
-| Rust Edition: a button on the Install tab starts Starling, a separate unofficial app, or opens its download page if it is not installed | Starts the other app; not built in; untested |
 | OptiFine (you supply its jar; Install tab) | Compiles; jar reading unit-tested with a stand-in; **never run with a real OptiFine jar** |
 | 3D skin preview (tap the face on the Accounts tab) | Compiles; model unit-tested; not run on a device |
-| Update check (a button in Settings; releases must be tagged `mclauncher-vX.Y.Z`, none exist yet) | Compiles; version comparison unit-tested |
+| Update check (a button in Settings; releases must be tagged `flame-launcher-vX.Y.Z`, none exist yet) | Compiles; version comparison unit-tested |
 | Urdu translation (screens, dialogs, most messages, game-screen buttons; download progress and some labels are still English) | Compiles; needs a check by a native speaker |
 | Other translations, multiplayer | Not started |
 
@@ -109,7 +108,7 @@ The LWJGL libraries are built from source first (Linux, with `ANDROID_NDK_HOME` 
     adb logcat -c
     adb logcat -s MCJVM AndroidRuntime DEBUG libc
 
-1. Open MC Launcher. Set Name `jre-17`. Either enter URL + SHA-256 and press Download, or press
+1. Open Flame Launcher. Set Name `jre-17`. Either enter URL + SHA-256 and press Download, or press
    "Import files" and select the archive(s). If a build is split (universal + arm64), select both.
 2. A card "jre-17: Java 17 (aarch64)" appears.
 3. Press **Run probe**. Expected logcat (untested on device; versions and paths will differ):
