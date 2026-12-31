@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regression guard for Flame Launcher's single supported game integration.
+# Regression guard for Flame Launcher's single supported game integration and visible identity.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -12,10 +12,21 @@ if grep -R -n -E \
   exit 1
 fi
 
+if grep -n -i -E 'Rust Edition|Starling' README.md; then
+  echo "README still advertises an unrelated game integration" >&2
+  exit 1
+fi
+
 grep -Fxq '# Flame Launcher' README.md || {
   echo "README product title is not Flame Launcher" >&2
   exit 1
 }
+
+grep -Eq 'android:label="@string/app_name"' app-ui/src/main/AndroidManifest.xml || {
+  echo "Android manifest does not use the shared application-name resource" >&2
+  exit 1
+}
+
 grep -Fq '<string name="app_name">Flame Launcher</string>' \
   app-ui/src/main/res/values/strings.xml || {
   echo "Android application label is not Flame Launcher" >&2
