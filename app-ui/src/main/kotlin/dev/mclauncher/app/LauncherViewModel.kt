@@ -50,6 +50,7 @@ import dev.mclauncher.launch.Logs
 import dev.mclauncher.mods.Installers
 import dev.mclauncher.mods.Loader
 import dev.mclauncher.mods.Modrinth
+import dev.mclauncher.mods.PackKind
 import dev.mclauncher.mods.Mrpack
 import dev.mclauncher.mods.Project
 import dev.mclauncher.versions.GameFiles
@@ -97,6 +98,7 @@ data class LauncherState(
     val gameOptions: GameOptions = GameOptions(),
     val content: List<File> = emptyList(),
     val runtimes: List<String> = emptyList(),
+    val packs: List<Project> = emptyList(), // modpacks found on Modrinth
     val gameRunning: Boolean = false, // Play was refused because Java is still running
     val newRelease: String = "", // tag of a newer launcher release, once one was found
     val skinVersion: Int = 0, // bumped so that pictures reload
@@ -547,6 +549,30 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         state.update { it.copy(content = mods.listFiles().orEmpty().filter { file -> file.isFile }.sorted()) }
     }
 
+    fun searchPacks(instance: Instance, query: String, kind: PackKind) = task {
+        val found = Modrinth(downloader).searchPacks(query, kind, minecraftVersion(instance).first)
+        state.update { it.copy(projects = found) }
+    }
+
+    fun installPack(instance: Instance, project: Project, type: ContentType) = task {
+        val folder = File(instances.gameDir(instance.name), type.folder)
+        Modrinth(downloader).downloadPack(project.id, minecraftVersion(instance).first, folder)
+    }
+
+    fun searchModpacks(query: String) = task {
+        val found = Modrinth(downloader).searchPacks(query, PackKind.MODPACK, null)
+        state.update { it.copy(packs = found) }
+    }
+
+    fun installModpack(project: Project) = task(text(R.string.modpack_installed)) {
+        val folder = File(getApplication<Application>().cacheDir, "modpack-download").apply { mkdirs() }
+        try {
+            installPackFile(Modrinth(downloader).downloadPack(project.id, null, folder))
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
     fun clearResults() = state.update { it.copy(projects = emptyList()) }
 
     fun updateInstalledMods(instance: Instance) = task(text(R.string.mod_update_finished)) {
@@ -597,31 +623,35 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         try {
             val input = app.contentResolver.openInputStream(uri) ?: throw IOException(text(R.string.cannot_open_file))
             input.use { source -> temp.outputStream().use { source.copyTo(it) } }
-            val curse = CursePack.isCursePack(temp)
-            val importer = Mrpack(downloader)
-            val curseForge = CurseForge(downloader, state.value.curseKey)
-            if (curse && state.value.curseKey.isBlank()) throw IOException(text(R.string.need_curse_key))
-            val pack = if (curse) CursePack.read(temp) else importer.read(temp)
-            val name = pack.name.replace(Regex("[^A-Za-z0-9 ._()-]"), "_").trim('.', ' ').take(48)
-            if (instances.dir(name).exists()) throw IOException("\"$name\" already exists")
-            val id = pack.loader?.let { installLoader(it, pack.minecraft, pack.loaderVersion) }
-                ?: pack.minecraft
-            repository.install(id, ::status)
-            instances.create(Instance(name, id))
-            try {
-                val gameDir = instances.gameDir(name)
-                if (curse) {
-                    curseForge.installFiles(CursePack.files(temp), gameDir, ::status)
-                    CursePack.extractOverrides(temp, gameDir)
-                } else {
-                    importer.install(temp, gameDir, ::status)
-                }
-            } catch (e: Throwable) {
-                instances.delete(name) // do not leave half a modpack behind
-                throw e
-            }
+            installPackFile(temp)
         } finally {
             temp.delete()
+        }
+    }
+
+    private suspend fun installPackFile(temp: File) {
+        val curse = CursePack.isCursePack(temp)
+        val importer = Mrpack(downloader)
+        val curseForge = CurseForge(downloader, state.value.curseKey)
+        if (curse && state.value.curseKey.isBlank()) throw IOException(text(R.string.need_curse_key))
+        val pack = if (curse) CursePack.read(temp) else importer.read(temp)
+        val name = pack.name.replace(Regex("[^A-Za-z0-9 ._()-]"), "_").trim('.', ' ').take(48)
+        if (instances.dir(name).exists()) throw IOException("\"$name\" already exists")
+        val id = pack.loader?.let { installLoader(it, pack.minecraft, pack.loaderVersion) }
+            ?: pack.minecraft
+        repository.install(id, ::status)
+        instances.create(Instance(name, id))
+        try {
+            val gameDir = instances.gameDir(name)
+            if (curse) {
+                curseForge.installFiles(CursePack.files(temp), gameDir, ::status)
+                CursePack.extractOverrides(temp, gameDir)
+            } else {
+                importer.install(temp, gameDir, ::status)
+            }
+        } catch (e: Throwable) {
+            instances.delete(name) // do not leave half a modpack behind
+            throw e
         }
     }
 

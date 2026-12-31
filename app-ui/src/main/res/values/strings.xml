@@ -168,4 +168,6 @@
     <string name="play_with_friends">Play with friends over the internet</string>
     <string name="friends_explained">Installs e4mc, a free mod made by others, into this instance (Fabric, Quilt, Forge or NeoForge, Minecraft 1.17 or newer). In the game, choose Open to LAN and send your friends the address shown in chat. The game traffic goes through e4mc\'s relay servers, and anyone who has the address can try to join. Friends need a signed-in Microsoft account unless the world\'s online mode is turned off.</string>
     <string name="friends_installed">e4mc installed. Start the game, then choose Open to LAN</string>
+    <string name="search_modpacks">Search modpacks (Modrinth)</string>
+    <string name="shader_note">Shaders also need Iris or OptiFine in the instance, and may not work on every phone.</string>
 </resources>

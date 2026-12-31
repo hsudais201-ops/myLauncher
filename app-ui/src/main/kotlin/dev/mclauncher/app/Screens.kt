@@ -33,6 +33,7 @@ import dev.mclauncher.auth.Cape
 import dev.mclauncher.download.Mirror
 import dev.mclauncher.mods.ContentType
 import dev.mclauncher.mods.Loader
+import dev.mclauncher.mods.PackKind
 import dev.mclauncher.versions.Instance
 import dev.mclauncher.versions.Renderer
 import java.io.File
@@ -174,12 +175,16 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
     )
 }
 
+private fun packKind(type: ContentType) =
+    if (type == ContentType.SHADERS) PackKind.SHADER else PackKind.RESOURCE_PACK
+
 @Composable
 fun InstallScreen(state: LauncherState, vm: LauncherViewModel) {
     var name by rememberSaveable { mutableStateOf("My instance") }
     var loaderName by rememberSaveable { mutableStateOf("") }
     var snapshots by rememberSaveable { mutableStateOf(false) }
     var old by rememberSaveable { mutableStateOf(false) }
+    var packQuery by rememberSaveable { mutableStateOf("") }
     val optiFinePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         if (it != null) vm.installOptiFine(it, name.trim())
     }
@@ -213,7 +218,24 @@ fun InstallScreen(state: LauncherState, vm: LauncherViewModel) {
                 }
                 Text(stringResource(R.string.optifine_note), style = MaterialTheme.typography.bodySmall)
                 RustEditionButton()
+                HorizontalDivider()
+                OutlinedTextField(packQuery, { packQuery = it },
+                    label = { Text(stringResource(R.string.search_modpacks)) }, modifier = Modifier.fillMaxWidth())
+                Button({ vm.searchModpacks(packQuery) }, enabled = !state.busy) {
+                    Text(stringResource(R.string.search))
+                }
                 if (shown.isNotEmpty()) Text(stringResource(R.string.tap_version))
+            }
+        }
+        items(state.packs, key = { "pack-" + it.id }) { pack ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(pack.title, style = MaterialTheme.typography.titleMedium)
+                    Text(pack.description)
+                    TextButton({ vm.installModpack(pack) }, enabled = !state.busy) {
+                        Text(stringResource(R.string.install))
+                    }
+                }
             }
         }
         items(shown, key = { it.id }) { version ->
@@ -264,7 +286,7 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
                 }
                 ContentType.values().toList().chunked(2).forEach { pair ->
                     Row(horizontalArrangement = pad) {
-                        pair.forEach { FilterChip(type == it, { typeName = it.name }, { Text(it.title) }) }
+                        pair.forEach { FilterChip(type == it, { typeName = it.name; vm.clearResults() }, { Text(it.title) }) }
                     }
                 }
                 if (type == ContentType.MODS) {
@@ -295,17 +317,21 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
                 }
             }
         }
-        if (type == ContentType.MODS) {
+        if (type != ContentType.WORLDS) {
             item {
                 Column(verticalArrangement = pad) {
                     HorizontalDivider()
-                    Row(horizontalArrangement = pad) {
+                    if (type == ContentType.SHADERS) Text(stringResource(R.string.shader_note))
+                    if (type == ContentType.MODS) Row(horizontalArrangement = pad) {
                         FilterChip(!curse, { curse = false; vm.clearResults() }, { Text("Modrinth") })
                         FilterChip(curse, { curse = true; vm.clearResults() }, { Text("CurseForge") })
                     }
                     OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.search_mods)) },
                         modifier = Modifier.fillMaxWidth())
-                    Button({ instance?.let { vm.searchMods(it, query, curse) } },
+                    Button({ instance?.let {
+                        if (type == ContentType.MODS) vm.searchMods(it, query, curse)
+                        else vm.searchPacks(it, query, packKind(type))
+                    } },
                         enabled = instance != null && !state.busy) { Text(stringResource(R.string.search)) }
                 }
             }
@@ -314,7 +340,10 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
                     Column(Modifier.padding(12.dp)) {
                         Text(project.title, style = MaterialTheme.typography.titleMedium)
                         Text(project.description)
-                        TextButton({ instance?.let { vm.installMod(it, project, curse) } },
+                        TextButton({ instance?.let {
+                            if (type == ContentType.MODS) vm.installMod(it, project, curse)
+                            else vm.installPack(it, project, type)
+                        } },
                             enabled = instance != null && !state.busy) { Text(stringResource(R.string.install)) }
                     }
                 }

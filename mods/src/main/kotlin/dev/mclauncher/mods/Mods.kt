@@ -68,6 +68,9 @@ enum class Loader(val id: String, val packKey: String, private val meta: String 
 
 data class Project(val id: String, val title: String, val description: String, val downloads: Int)
 
+/** What Modrinth has besides mods. These are not tied to a mod loader. */
+enum class PackKind(val facet: String) { RESOURCE_PACK("resourcepack"), SHADER("shader"), MODPACK("modpack") }
+
 class Modrinth(private val downloader: Downloader) {
     private val api = "https://api.modrinth.com/v2"
 
@@ -76,11 +79,39 @@ class Modrinth(private val downloader: Downloader) {
             .put(JSONArray().put("project_type:mod"))
             .put(JSONArray().put("versions:$minecraft"))
             .put(JSONArray().put("categories:${loader.id}"))
+        return hits(query, facets)
+    }
+
+    /** [minecraft] may be null, to list packs for any version. */
+    suspend fun searchPacks(query: String, kind: PackKind, minecraft: String?): List<Project> {
+        val facets = JSONArray().put(JSONArray().put("project_type:${kind.facet}"))
+        if (minecraft != null) facets.put(JSONArray().put("versions:$minecraft"))
+        return hits(query, facets)
+    }
+
+    private suspend fun hits(query: String, facets: JSONArray): List<Project> {
         val url = "$api/search?limit=25&query=${encode(query)}&facets=${encode(facets.toString())}"
         return JSONObject(Http.get(url)).getJSONArray("hits").objects().map {
             Project(it.getString("project_id"), it.getString("title"), it.getString("description"),
                 it.optInt("downloads"))
         }
+    }
+
+    /** Downloads the newest matching file of a resource pack, shader or modpack into [folder]. */
+    suspend fun downloadPack(projectId: String, minecraft: String?, folder: File): File {
+        val filter = minecraft?.let { "?game_versions=${encode("[\"$it\"]")}" }.orEmpty()
+        val versions = JSONArray(Http.get("$api/project/${encode(projectId)}/version$filter")).objects()
+        val version = versions.firstOrNull { it.optString("version_type") == "release" }
+            ?: versions.firstOrNull()
+            ?: throw IOException("No file of $projectId for Minecraft ${minecraft ?: "any version"}")
+        val files = version.getJSONArray("files").objects()
+        val file = files.firstOrNull { it.optBoolean("primary") } ?: files.first()
+        val name = file.getString("filename")
+        if (name.contains('/') || name.contains('\\') || name.startsWith(".")) throw IOException("Bad file name")
+        val target = File(folder, name)
+        downloader.download(DownloadTask(file.getString("url"), target,
+            file.getJSONObject("hashes").getString("sha1")))
+        return target
     }
 
     /** Installs the newest matching release plus its required dependencies. */

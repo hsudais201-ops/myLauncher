@@ -46,6 +46,7 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Game screen settings: resolution scale, look sensitivity, joystick, tap the hotbar, FPS counter, notch area, steady performance | Compiles; hotbar and joystick maths unit-tested; **not run on a device** |
 | Join a server on start; play time per instance; export an instance as `.mrpack` | Unit-tested except the screens; **not run on a device** |
 | Play with friends over the internet: a Mods tab button installs [e4mc](https://modrinth.com/mod/e4mc) (MIT, third-party relay) after explaining it; use Open to LAN in game | Compiles; **never tried on a device** |
+| Search and install resource packs, shader packs and modpacks from Modrinth | Compiles; **never run against Modrinth** |
 | Zink and ANGLE renderers; other translations | Not started |
 
 ## Test the new features (after it compiles)
