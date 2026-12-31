@@ -182,4 +182,6 @@
     <string name="choose_background">Choose background</string>
     <string name="remove_background">Remove background</string>
     <string name="not_a_picture">This file is not a picture</string>
+    <string name="controller_speed">Controller speed: %1$d%%</string>
+    <string name="invert_y">Reverse up and down when aiming</string>
 </resources>

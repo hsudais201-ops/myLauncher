@@ -182,4 +182,6 @@
     <string name="choose_background">选择背景图</string>
     <string name="remove_background">移除背景图</string>
     <string name="not_a_picture">此文件不是图片</string>
+    <string name="controller_speed">手柄速度：%1$d%%</string>
+    <string name="invert_y">瞄准时反转上下</string>
 </resources>

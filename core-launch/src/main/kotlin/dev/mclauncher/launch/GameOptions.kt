@@ -16,9 +16,12 @@ data class GameOptions(
     val sustainedPerformance: Boolean = false,
     val vibrate: Boolean = false, // when a touch button is pressed
     val holdMillis: Int = 350, // how long a finger rests before it mines or attacks
+    val controllerSpeed: Int = 100, // percent, for a gamepad's pointer and aiming
+    val invertY: Boolean = false, // aiming up and down reversed: finger, gamepad and gyroscope
 ) {
     fun clamped() = copy(resolution = resolution.coerceIn(25, 100), sensitivity = sensitivity.coerceIn(25, 300),
-        holdMillis = holdMillis.coerceIn(250, 1000))
+        holdMillis = holdMillis.coerceIn(250, 1000),
+        controllerSpeed = controllerSpeed.coerceIn(25, 300))
 }
 
 /**

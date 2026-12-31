@@ -182,4 +182,6 @@
     <string name="choose_background">Pilih latar</string>
     <string name="remove_background">Hapus latar</string>
     <string name="not_a_picture">Berkas ini bukan gambar</string>
+    <string name="controller_speed">Kecepatan gamepad: %1$d%%</string>
+    <string name="invert_y">Balik atas-bawah saat membidik</string>
 </resources>

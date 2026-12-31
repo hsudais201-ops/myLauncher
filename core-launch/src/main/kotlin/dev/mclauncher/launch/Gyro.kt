@@ -21,6 +21,8 @@ internal class Gyro(private val activity: Activity) : SensorEventListener {
     private var lastTime = 0L
     private var resumed = false
 
+    var invertY = false
+
     val available get() = sensor != null
     val label get() = activity.getString(R.string.game_gyro, activity.getString(levels[level].first))
 
@@ -57,7 +59,7 @@ internal class Gyro(private val activity: Activity) : SensorEventListener {
         @Suppress("DEPRECATION") // the replacement needs API 30
         val rotation = activity.windowManager.defaultDisplay.rotation
         val (dx, dy) = gyroLook(event.values[0], event.values[1], rotation, seconds, levels[level].second)
-        if (dx != 0f || dy != 0f) GameInput.cursorDelta(dx, dy)
+        if (dx != 0f || dy != 0f) GameInput.cursorDelta(dx, if (invertY) -dy else dy)
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

@@ -120,7 +120,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             prefs.getBoolean("joystick", false), prefs.getBoolean("hotbarTap", true),
             prefs.getBoolean("showFps", false), prefs.getBoolean("useCutout", false),
             prefs.getBoolean("sustainedPerformance", false), prefs.getBoolean("vibrate", false),
-            prefs.getInt("holdMillis", 350)).clamped(),
+            prefs.getInt("holdMillis", 350), prefs.getInt("controllerSpeed", 100),
+            prefs.getBoolean("invertY", false)).clamped(),
         background = File(app.filesDir, "background").lastModified()))
     val uiState = state.asStateFlow()
 
@@ -176,7 +177,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             .putBoolean("joystick", options.joystick).putBoolean("hotbarTap", options.hotbarTap)
             .putBoolean("showFps", options.showFps).putBoolean("useCutout", options.useCutout)
             .putBoolean("sustainedPerformance", options.sustainedPerformance)
-            .putBoolean("vibrate", options.vibrate).putInt("holdMillis", options.holdMillis).apply()
+            .putBoolean("vibrate", options.vibrate).putInt("holdMillis", options.holdMillis)
+            .putInt("controllerSpeed", options.controllerSpeed).putBoolean("invertY", options.invertY).apply()
         state.update { it.copy(gameOptions = options) }
     }
 

@@ -12,6 +12,10 @@ class GamepadMapper(private val output: Output) {
     /** What the buttons do in the world. Change it only while nothing is held. */
     var bindings = GamepadBindings()
 
+    /** 1 is normal; for both the menu pointer and aiming. */
+    var speedFactor = 1f
+    var invertY = false
+
     interface Output {
         fun grabbed(): Boolean
         fun key(key: Int, down: Boolean)
@@ -84,11 +88,11 @@ class GamepadMapper(private val output: Output) {
     fun tick(seconds: Float) {
         walk()
         if (output.grabbed()) {
-            val speed = height * LOOK_HEIGHTS_PER_SECOND * seconds * hypot(rightX, rightY)
-            if (speed > 0f) output.look(rightX * speed, rightY * speed)
+            val speed = height * LOOK_HEIGHTS_PER_SECOND * seconds * hypot(rightX, rightY) * speedFactor
+            if (speed > 0f) output.look(rightX * speed, rightY * speed * if (invertY) -1 else 1)
             return
         }
-        val speed = width * POINTER_WIDTHS_PER_SECOND * seconds * hypot(leftX, leftY)
+        val speed = width * POINTER_WIDTHS_PER_SECOND * seconds * hypot(leftX, leftY) * speedFactor
         if (speed > 0f) {
             x = (x + leftX * speed).coerceIn(0f, width)
             y = (y + leftY * speed).coerceIn(0f, height)

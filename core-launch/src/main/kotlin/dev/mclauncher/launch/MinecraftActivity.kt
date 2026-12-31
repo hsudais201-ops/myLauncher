@@ -69,7 +69,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             }
             override fun look(dx: Float, dy: Float) {
                 val factor = options.sensitivity / 100f
-                GameInput.cursorDelta(dx * factor, dy * factor)
+                GameInput.cursorDelta(dx * factor, dy * factor * if (options.invertY) -1 else 1)
             }
             override fun button(button: Int, down: Boolean) = GameInput.mouseButton(button, down)
         }, ViewConfiguration.get(this).scaledTouchSlop.toFloat())
@@ -93,6 +93,8 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         if (savedInstanceState != null && !started) return finish()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         options = readOptions()
+        gamepad.aiming(options.controllerSpeed, options.invertY)
+        gyro.invertY = options.invertY
         applyWindowOptions()
         gamepad.scale = scale
         PhysicalInput.scale = scale
@@ -121,7 +123,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
     private fun readOptions(): GameOptions {
         val values = intent.getIntArrayExtra(EXTRA_OPTIONS) ?: return GameOptions()
         return GameOptions(values[0], values[1], values[2] != 0, values[3] != 0, values[4] != 0,
-            values[5] != 0, values[6] != 0, values[7] != 0, values[8]).clamped()
+            values[5] != 0, values[6] != 0, values[7] != 0, values[8], values[9], values[10] != 0).clamped()
     }
 
     private fun applyWindowOptions() {
@@ -532,7 +534,8 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             .putExtra(EXTRA_OPTIONS, start.options.run {
                 fun flag(on: Boolean) = if (on) 1 else 0
                 intArrayOf(resolution, sensitivity, flag(joystick), flag(hotbarTap), flag(showFps),
-                    flag(useCutout), flag(sustainedPerformance), flag(vibrate), holdMillis)
+                    flag(useCutout), flag(sustainedPerformance), flag(vibrate), holdMillis, controllerSpeed,
+                    flag(invertY))
             })
             .putExtra(EXTRA_SKIN, start.skin?.let {
                 arrayOf(it.name, it.uuid, it.store.path, it.authlibInjector.path)

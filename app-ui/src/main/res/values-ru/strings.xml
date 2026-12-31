@@ -182,4 +182,6 @@
     <string name="choose_background">Выбрать фон</string>
     <string name="remove_background">Убрать фон</string>
     <string name="not_a_picture">Этот файл не является картинкой</string>
+    <string name="controller_speed">Скорость геймпада: %1$d%%</string>
+    <string name="invert_y">Инвертировать вертикаль при прицеливании</string>
 </resources>

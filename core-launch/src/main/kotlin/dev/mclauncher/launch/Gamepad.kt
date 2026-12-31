@@ -58,6 +58,11 @@ internal class Gamepad(context: Context) : Choreographer.FrameCallback {
         mapper.bindings = GamepadBindings.load(preferences.getString("bindings", "").orEmpty())
     }
 
+    fun aiming(speedPercent: Int, invertY: Boolean) {
+        mapper.speedFactor = speedPercent / 100f
+        mapper.invertY = invertY
+    }
+
     var bindings: GamepadBindings
         get() = mapper.bindings
         set(value) {

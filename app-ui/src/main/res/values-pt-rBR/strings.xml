@@ -182,4 +182,6 @@
     <string name="choose_background">Escolher fundo</string>
     <string name="remove_background">Remover fundo</string>
     <string name="not_a_picture">Este arquivo não é uma imagem</string>
+    <string name="controller_speed">Velocidade do controle: %1$d%%</string>
+    <string name="invert_y">Inverter cima e baixo ao mirar</string>
 </resources>

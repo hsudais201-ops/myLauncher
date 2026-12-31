@@ -52,6 +52,7 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Separate touch buttons per instance; pin instances to the top of the list | Pinning unit-tested; **not run on a device** |
 | Own background picture; vibration on touch buttons; adjustable long-press time | Compiles; **not run on a device** |
 | Hide the touch buttons during play; phone details shown with the game log | Compiles; **not run on a device** |
+| Gamepad speed; reversed up and down aiming | Gamepad part unit-tested; **not run on a device** |
 | Zink and ANGLE renderers; other translations | Not started |
 
 ## Test the new features (after it compiles)

@@ -182,4 +182,6 @@
     <string name="choose_background">Elegir fondo</string>
     <string name="remove_background">Quitar fondo</string>
     <string name="not_a_picture">Este archivo no es una imagen</string>
+    <string name="controller_speed">Velocidad del mando: %1$d%%</string>
+    <string name="invert_y">Invertir arriba y abajo al apuntar</string>
 </resources>
