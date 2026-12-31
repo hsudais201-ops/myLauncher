@@ -174,4 +174,7 @@
     <string name="share_log_warning">Ini mengirim log ke mclo.gs, situs milik pihak lain. Siapa pun yang punya tautannya bisa membacanya. Token masuk dihapus, tetapi nama pemain dan alamat server Anda mungkin masih terlihat.</string>
     <string name="upload">Unggah</string>
     <string name="link_copied">Tautan disalin: %1$s</string>
+    <string name="use_shared_controls">Pakai tombol bersama</string>
+    <string name="pin_to_top">Sematkan</string>
+    <string name="unpin">Lepas sematan</string>
 </resources>

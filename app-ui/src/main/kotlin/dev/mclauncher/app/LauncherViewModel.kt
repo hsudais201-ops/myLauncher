@@ -622,7 +622,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             val json = JSONObject(text)
             instances.save(Instance(name, VersionRepository.checkId(json.getString("version")),
                 json.optInt("ram", 1024), json.optString("jvmArgs"), json.optString("runtime"),
-                Renderer.of(json.optString("renderer"))))
+                Renderer.of(json.optString("renderer")), json.optString("server"), json.optBoolean("favorite")))
         }
     }
 
@@ -665,9 +665,26 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private val layouts = LayoutStore(File(app.filesDir, "controls.json"))
-    fun loadLayout() = layouts.load()
-    fun saveLayout(layout: ControlLayout) = layouts.save(layout)
+    private val sharedLayout = File(app.filesDir, "controls.json")
+
+    /** An instance's own buttons; without any, it uses the ones shared by all. */
+    private fun ownLayout(instance: String) = File(instances.dir(instance), "controls.json")
+
+    fun loadLayout(instance: String? = null): ControlLayout {
+        val own = instance?.let(::ownLayout)?.takeIf { it.isFile }
+        return LayoutStore(own ?: sharedLayout).load()
+    }
+
+    fun saveLayout(layout: ControlLayout, instance: String? = null) =
+        LayoutStore(instance?.let(::ownLayout) ?: sharedLayout).save(layout)
+
+    fun useSharedLayout(instance: String) {
+        ownLayout(instance).delete()
+    }
+
+    fun toggleFavorite(instance: Instance) = task {
+        instances.save(instance.copy(favorite = !instance.favorite))
+    }
 
     /** Returns the message to show. */
     fun exportLayout(uri: Uri, layout: ControlLayout): String = try {

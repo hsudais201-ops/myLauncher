@@ -25,6 +25,7 @@ data class Instance(
     val runtime: String = "", // empty: pick automatically
     val renderer: Renderer = Renderer.AUTO,
     val server: String = "", // host or host:port to join as the game starts
+    val favorite: Boolean = false, // listed first
 )
 
 class InstanceStore(private val root: File) {
@@ -35,9 +36,10 @@ class InstanceStore(private val root: File) {
         runCatching {
             val json = JSONObject(File(folder, "instance.json").readText())
             Instance(folder.name, json.getString("version"), json.optInt("ram", 1024), json.optString("jvmArgs"),
-                json.optString("runtime"), Renderer.of(json.optString("renderer")), json.optString("server"))
+                json.optString("runtime"), Renderer.of(json.optString("renderer")), json.optString("server"),
+                json.optBoolean("favorite"))
         }.getOrNull()
-    }.sortedBy { it.name.lowercase() }
+    }.sortedWith(compareBy<Instance> { !it.favorite }.thenBy { it.name.lowercase() })
 
     fun create(instance: Instance) {
         if (dir(instance.name).exists()) throw IOException("\"${instance.name}\" already exists")
@@ -53,6 +55,7 @@ class InstanceStore(private val root: File) {
             .put("runtime", instance.runtime)
             .put("renderer", instance.renderer.id)
             .put("server", instance.server)
+            .put("favorite", instance.favorite)
         File(dir(instance.name), "instance.json").replaceWith(json.toString().toByteArray())
     }
 

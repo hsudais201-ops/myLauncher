@@ -292,7 +292,9 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             place.setMargins(margin, 0, 0, margin)
             root.addView(Joystick(this), place)
         }
-        val shown = LayoutStore(File(filesDir, "controls.json")).load().buttons
+        // The instance's own layout, beside its game folder, or the one all instances share.
+        val own = intent.getStringExtra(EXTRA_GAME_DIR)?.let { File(File(it).parentFile, "controls.json") }
+        val shown = LayoutStore(own?.takeIf { it.isFile } ?: File(filesDir, "controls.json")).load().buttons
             .filterNot { options.joystick && it.key in walking }
         val buttons = shown.map { button ->
             val size = (button.size * density).roundToInt()

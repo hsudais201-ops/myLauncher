@@ -174,4 +174,7 @@
     <string name="share_log_warning">Esto envía el registro a mclo.gs, un sitio web de terceros. Cualquiera con el enlace puede leerlo. Se quitan las claves de sesión, pero aún puede mostrar tu nombre de jugador y direcciones de servidores.</string>
     <string name="upload">Subir</string>
     <string name="link_copied">Enlace copiado: %1$s</string>
+    <string name="use_shared_controls">Usar los botones comunes</string>
+    <string name="pin_to_top">Fijar arriba</string>
+    <string name="unpin">Desfijar</string>
 </resources>

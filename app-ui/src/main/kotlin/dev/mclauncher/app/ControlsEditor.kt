@@ -29,8 +29,8 @@ import kotlin.math.roundToInt
 
 /** Full-screen editor: drag to move, tap to change. */
 @Composable
-fun ControlsEditor(vm: LauncherViewModel, close: () -> Unit) {
-    var buttons by remember { mutableStateOf(vm.loadLayout().buttons) }
+fun ControlsEditor(vm: LauncherViewModel, instance: String? = null, close: () -> Unit) {
+    var buttons by remember { mutableStateOf(vm.loadLayout(instance).buttons) }
     var selected by remember { mutableStateOf(-1) }
     var message by remember { mutableStateOf("") }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
@@ -55,7 +55,12 @@ fun ControlsEditor(vm: LauncherViewModel, close: () -> Unit) {
                     TextButton({ import.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.import_file_short)) }
                     TextButton({ export.launch("controls.json") }) { Text(stringResource(R.string.export)) }
                     TextButton({ buttons = ControlLayout.DEFAULT.buttons }) { Text(stringResource(R.string.reset)) }
-                    TextButton({ vm.saveLayout(ControlLayout(buttons)); close() }) { Text(stringResource(R.string.save)) }
+                    TextButton({ vm.saveLayout(ControlLayout(buttons), instance); close() }) { Text(stringResource(R.string.save)) }
+                }
+                if (instance != null) {
+                    TextButton({ vm.useSharedLayout(instance); close() }) {
+                        Text(stringResource(R.string.use_shared_controls))
+                    }
                 }
                 if (message.isNotEmpty()) Text(message, Modifier.padding(8.dp))
                 BoxWithConstraints(Modifier.fillMaxSize()) {

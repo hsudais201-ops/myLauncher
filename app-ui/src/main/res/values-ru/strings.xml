@@ -174,4 +174,7 @@
     <string name="share_log_warning">Лог будет отправлен на mclo.gs — сторонний сайт. Прочитать его сможет любой, у кого есть ссылка. Токены входа удаляются, но в логе могут остаться имя игрока и адреса серверов.</string>
     <string name="upload">Отправить</string>
     <string name="link_copied">Ссылка скопирована: %1$s</string>
+    <string name="use_shared_controls">Использовать общие кнопки</string>
+    <string name="pin_to_top">Закрепить</string>
+    <string name="unpin">Открепить</string>
 </resources>

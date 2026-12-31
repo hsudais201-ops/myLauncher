@@ -46,6 +46,7 @@ fun InstancesScreen(state: LauncherState, vm: LauncherViewModel, openTab: (Int) 
     LaunchedEffect(Unit) { vm.refresh() }
     var editing by remember { mutableStateOf<Instance?>(null) }
     var browsing by remember { mutableStateOf<Instance?>(null) }
+    var controlsFor by remember { mutableStateOf<String?>(null) }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = pad) {
         item { SetupGuide(state, openTab) }
         if (state.gameRunning) item { OutlinedButton(vm::stopGame) { Text(stringResource(R.string.stop_game)) } }
@@ -53,7 +54,7 @@ fun InstancesScreen(state: LauncherState, vm: LauncherViewModel, openTab: (Int) 
         items(state.instances, key = { it.name }) { instance ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
-                    Text(instance.name, style = MaterialTheme.typography.titleMedium)
+                    Text((if (instance.favorite) "★ " else "") + instance.name, style = MaterialTheme.typography.titleMedium)
                     Text("${instance.versionId}, ${instance.ramMb} MB")
                     val minutes = vm.playSeconds(instance) / 60
                     if (minutes > 0) {
@@ -67,12 +68,19 @@ fun InstancesScreen(state: LauncherState, vm: LauncherViewModel, openTab: (Int) 
                         TextButton({ editing = instance }) { Text(stringResource(R.string.edit)) }
                         TextButton({ browsing = instance }) { Text(stringResource(R.string.files)) }
                     }
+                    Row {
+                        TextButton({ controlsFor = instance.name }) { Text(stringResource(R.string.edit_controls)) }
+                        TextButton({ vm.toggleFavorite(instance) }, enabled = !state.busy) {
+                            Text(stringResource(if (instance.favorite) R.string.unpin else R.string.pin_to_top))
+                        }
+                    }
                 }
             }
         }
     }
     editing?.let { EditDialog(it, vm) { editing = null } }
     browsing?.let { FilesDialog(it, vm) { browsing = null } }
+    controlsFor?.let { ControlsEditor(vm, it) { controlsFor = null } }
     if (state.preview.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = vm::closePreview,

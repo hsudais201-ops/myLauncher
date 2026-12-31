@@ -49,6 +49,7 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Search and install resource packs, shader packs and modpacks from Modrinth | Compiles; **never run against Modrinth** |
 | Screenshot gallery (preview, save, delete) and world export as zip | World export unit-tested; screens **not run on a device** |
 | Share a log as a link through mclo.gs, only after you confirm | Compiles; **upload never tried** |
+| Separate touch buttons per instance; pin instances to the top of the list | Pinning unit-tested; **not run on a device** |
 | Zink and ANGLE renderers; other translations | Not started |
 
 ## Test the new features (after it compiles)
