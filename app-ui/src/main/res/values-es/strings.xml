@@ -177,4 +177,9 @@
     <string name="use_shared_controls">Usar los botones comunes</string>
     <string name="pin_to_top">Fijar arriba</string>
     <string name="unpin">Desfijar</string>
+    <string name="hold_time">Pulsación larga para picar o atacar: %1$d ms</string>
+    <string name="vibrate_buttons">Vibrar al pulsar un botón táctil</string>
+    <string name="choose_background">Elegir fondo</string>
+    <string name="remove_background">Quitar fondo</string>
+    <string name="not_a_picture">Este archivo no es una imagen</string>
 </resources>

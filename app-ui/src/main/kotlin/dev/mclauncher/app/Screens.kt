@@ -533,6 +533,17 @@ fun SettingsBar(state: LauncherState, vm: LauncherViewModel) {
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         if (it != null) vm.restore(it)
     }
+    val backgroundPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) vm.setBackground(it)
+    }
+    Row(Modifier.padding(horizontal = 16.dp)) {
+        TextButton({ backgroundPicker.launch(arrayOf("image/*")) }, enabled = !state.busy) {
+            Text(stringResource(R.string.choose_background))
+        }
+        if (state.background != 0L) {
+            TextButton(vm::removeBackground) { Text(stringResource(R.string.remove_background)) }
+        }
+    }
     var controls by remember { mutableStateOf(false) }
     TextButton({ controls = true }, Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.edit_controls)) }
     if (controls) ControlsEditor(vm) { controls = false }

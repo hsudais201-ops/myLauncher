@@ -177,4 +177,9 @@
     <string name="use_shared_controls">Usar os botões padrão</string>
     <string name="pin_to_top">Fixar no topo</string>
     <string name="unpin">Desafixar</string>
+    <string name="hold_time">Toque longo para minerar ou atacar: %1$d ms</string>
+    <string name="vibrate_buttons">Vibrar ao apertar um botão</string>
+    <string name="choose_background">Escolher fundo</string>
+    <string name="remove_background">Remover fundo</string>
+    <string name="not_a_picture">Este arquivo não é uma imagem</string>
 </resources>

@@ -176,4 +176,9 @@
     <string name="use_shared_controls">مشترکہ بٹن استعمال کریں</string>
     <string name="pin_to_top">اوپر پن کریں</string>
     <string name="unpin">اَن پن کریں</string>
+    <string name="hold_time">کھدائی یا حملے کے لیے دیر تک دبانا: %1$d ms</string>
+    <string name="vibrate_buttons">بٹن دبانے پر وائبریٹ کریں</string>
+    <string name="choose_background">پس منظر چنیں</string>
+    <string name="remove_background">پس منظر ہٹائیں</string>
+    <string name="not_a_picture">یہ فائل تصویر نہیں ہے</string>
 </resources>

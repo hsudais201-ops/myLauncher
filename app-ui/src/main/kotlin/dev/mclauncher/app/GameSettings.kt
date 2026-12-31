@@ -35,6 +35,10 @@ fun GameSettingsDialog(options: GameOptions, change: (GameOptions) -> Unit, clos
                 Text(stringResource(R.string.look_sensitivity, options.sensitivity))
                 Slider(options.sensitivity.toFloat(),
                     { change(options.copy(sensitivity = (it / 5).roundToInt() * 5)) }, valueRange = 25f..300f)
+                Text(stringResource(R.string.hold_time, options.holdMillis))
+                Slider(options.holdMillis.toFloat(),
+                    { change(options.copy(holdMillis = (it / 50).roundToInt() * 50)) }, valueRange = 250f..1000f)
+                Toggle(R.string.vibrate_buttons, options.vibrate) { change(options.copy(vibrate = it)) }
                 Toggle(R.string.use_joystick, options.joystick) { change(options.copy(joystick = it)) }
                 Toggle(R.string.tap_hotbar, options.hotbarTap) { change(options.copy(hotbarTap = it)) }
                 Toggle(R.string.show_fps, options.showFps) { change(options.copy(showFps = it)) }

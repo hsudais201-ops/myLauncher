@@ -177,4 +177,9 @@
     <string name="use_shared_controls">Pakai tombol bersama</string>
     <string name="pin_to_top">Sematkan</string>
     <string name="unpin">Lepas sematan</string>
+    <string name="hold_time">Tekan lama untuk menambang atau menyerang: %1$d md</string>
+    <string name="vibrate_buttons">Getar saat tombol sentuh ditekan</string>
+    <string name="choose_background">Pilih latar</string>
+    <string name="remove_background">Hapus latar</string>
+    <string name="not_a_picture">Berkas ini bukan gambar</string>
 </resources>

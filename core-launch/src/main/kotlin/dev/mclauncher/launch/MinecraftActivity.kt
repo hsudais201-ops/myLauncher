@@ -15,6 +15,7 @@ import android.os.SystemClock
 import android.system.Os
 import android.util.Log
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.SurfaceHolder
@@ -119,7 +120,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
     private fun readOptions(): GameOptions {
         val values = intent.getIntArrayExtra(EXTRA_OPTIONS) ?: return GameOptions()
         return GameOptions(values[0], values[1], values[2] != 0, values[3] != 0, values[4] != 0,
-            values[5] != 0, values[6] != 0).clamped()
+            values[5] != 0, values[6] != 0, values[7] != 0, values[8]).clamped()
     }
 
     private fun applyWindowOptions() {
@@ -334,6 +335,8 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
                     if (button.sticky) latched = !latched
                     send(!button.sticky || latched)
                     view.isPressed = true
+                    // Uses the phone's own touch feedback, which needs no permission.
+                    if (options.vibrate) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     if (!button.sticky) send(false)
@@ -359,7 +362,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
                 }
                 pointer = event.getPointerId(0)
                 gestures.down(event.x, event.y, event.eventTime, GameInput.cursorGrabbed())
-                view.postDelayed(hold, TouchGestures.HOLD_MILLIS)
+                view.postDelayed(hold, options.holdMillis.toLong())
             }
             MotionEvent.ACTION_MOVE -> {
                 val index = event.findPointerIndex(pointer)
@@ -491,7 +494,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             .putExtra(EXTRA_OPTIONS, start.options.run {
                 fun flag(on: Boolean) = if (on) 1 else 0
                 intArrayOf(resolution, sensitivity, flag(joystick), flag(hotbarTap), flag(showFps),
-                    flag(useCutout), flag(sustainedPerformance))
+                    flag(useCutout), flag(sustainedPerformance), flag(vibrate), holdMillis)
             })
             .putExtra(EXTRA_SKIN, start.skin?.let {
                 arrayOf(it.name, it.uuid, it.store.path, it.authlibInjector.path)

@@ -50,6 +50,7 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Screenshot gallery (preview, save, delete) and world export as zip | World export unit-tested; screens **not run on a device** |
 | Share a log as a link through mclo.gs, only after you confirm | Compiles; **upload never tried** |
 | Separate touch buttons per instance; pin instances to the top of the list | Pinning unit-tested; **not run on a device** |
+| Own background picture; vibration on touch buttons; adjustable long-press time | Compiles; **not run on a device** |
 | Zink and ANGLE renderers; other translations | Not started |
 
 ## Test the new features (after it compiles)

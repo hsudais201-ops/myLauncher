@@ -1,5 +1,10 @@
 package dev.mclauncher.app
 
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.foundation.Image
+import android.graphics.BitmapFactory
 import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.os.Build
@@ -53,12 +58,31 @@ private fun LauncherTheme(theme: String, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = colors, content = content)
 }
 
+/** Decoded no larger than a phone screen needs. */
+private fun loadBackground(file: File): ImageBitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, bounds)
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2048) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeFile(file.path, options)?.asImageBitmap()
+}
+
 @Composable
 private fun App(vm: LauncherViewModel) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(0) }
     val tabs = listOf(R.string.play, R.string.tab_install, R.string.tab_mods, R.string.tab_accounts, R.string.tab_settings).map { stringResource(it) }
+    // Over a chosen picture the screen is only partly covered, so that text stays readable.
+    val filesDir = LocalContext.current.filesDir
+    val picture = remember(state.background) {
+        if (state.background == 0L) null else loadBackground(File(filesDir, "background"))
+    }
+    if (picture != null) Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    val screen = MaterialTheme.colorScheme.background
     Scaffold(
+        containerColor = if (picture == null) screen else screen.copy(alpha = 0.8f),
+        contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
             NavigationBar {
                 tabs.forEachIndexed { index, title ->

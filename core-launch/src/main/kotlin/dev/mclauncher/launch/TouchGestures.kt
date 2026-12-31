@@ -50,7 +50,7 @@ class TouchGestures(private val mouse: Mouse, private val slop: Float) {
         lastY = y
     }
 
-    /** Call [HOLD_MILLIS] after [down]. */
+    /** Call a moment after [down]; the game screen lets the player choose how long. */
     fun hold() {
         if (active && looking && !moved && !holding) {
             holding = true
@@ -76,7 +76,6 @@ class TouchGestures(private val mouse: Mouse, private val slop: Float) {
     }
 
     companion object {
-        const val HOLD_MILLIS = 350L
         const val TAP_MILLIS = 250L
         const val LEFT = 0
         const val RIGHT = 1

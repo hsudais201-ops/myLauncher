@@ -177,4 +177,9 @@
     <string name="use_shared_controls">使用通用按键</string>
     <string name="pin_to_top">置顶</string>
     <string name="unpin">取消置顶</string>
+    <string name="hold_time">长按挖掘或攻击：%1$d 毫秒</string>
+    <string name="vibrate_buttons">按下触控按键时振动</string>
+    <string name="choose_background">选择背景图</string>
+    <string name="remove_background">移除背景图</string>
+    <string name="not_a_picture">此文件不是图片</string>
 </resources>

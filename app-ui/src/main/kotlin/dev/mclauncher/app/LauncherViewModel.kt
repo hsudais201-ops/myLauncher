@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -96,6 +97,7 @@ data class LauncherState(
     val curseKey: String = "",
     val theme: String = "system",
     val gameOptions: GameOptions = GameOptions(),
+    val background: Long = 0, // when the background picture was chosen; 0 for none
     val content: List<File> = emptyList(),
     val runtimes: List<String> = emptyList(),
     val packs: List<Project> = emptyList(), // modpacks found on Modrinth
@@ -117,7 +119,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             prefs.getInt("resolution", 100), prefs.getInt("sensitivity", 100),
             prefs.getBoolean("joystick", false), prefs.getBoolean("hotbarTap", true),
             prefs.getBoolean("showFps", false), prefs.getBoolean("useCutout", false),
-            prefs.getBoolean("sustainedPerformance", false)).clamped()))
+            prefs.getBoolean("sustainedPerformance", false), prefs.getBoolean("vibrate", false),
+            prefs.getInt("holdMillis", 350)).clamped(),
+        background = File(app.filesDir, "background").lastModified()))
     val uiState = state.asStateFlow()
 
     private val downloader = Downloader { state.value.mirror }
@@ -171,8 +175,30 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putInt("resolution", options.resolution).putInt("sensitivity", options.sensitivity)
             .putBoolean("joystick", options.joystick).putBoolean("hotbarTap", options.hotbarTap)
             .putBoolean("showFps", options.showFps).putBoolean("useCutout", options.useCutout)
-            .putBoolean("sustainedPerformance", options.sustainedPerformance).apply()
+            .putBoolean("sustainedPerformance", options.sustainedPerformance)
+            .putBoolean("vibrate", options.vibrate).putInt("holdMillis", options.holdMillis).apply()
         state.update { it.copy(gameOptions = options) }
+    }
+
+    private val backgroundFile get() = File(getApplication<Application>().filesDir, "background")
+
+    /** Keeps a copy, so the picture stays even if the original is moved. */
+    fun setBackground(uri: Uri) = task {
+        val app = getApplication<Application>()
+        val temp = File(app.cacheDir, "background")
+        val input = app.contentResolver.openInputStream(uri) ?: throw IOException(text(R.string.cannot_open_file))
+        input.use { source -> temp.outputStream().use { source.copyTo(it) } }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(temp.path, bounds)
+        if (bounds.outWidth <= 0) throw IOException(text(R.string.not_a_picture))
+        temp.copyTo(backgroundFile, overwrite = true)
+        temp.delete()
+        state.update { it.copy(background = backgroundFile.lastModified()) }
+    }
+
+    fun removeBackground() {
+        backgroundFile.delete()
+        state.update { it.copy(background = 0) }
     }
 
     fun playSeconds(instance: Instance) = PlayTime.seconds(instances.dir(instance.name))

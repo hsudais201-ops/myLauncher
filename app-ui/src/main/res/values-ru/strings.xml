@@ -177,4 +177,9 @@
     <string name="use_shared_controls">Использовать общие кнопки</string>
     <string name="pin_to_top">Закрепить</string>
     <string name="unpin">Открепить</string>
+    <string name="hold_time">Долгое нажатие для добычи и атаки: %1$d мс</string>
+    <string name="vibrate_buttons">Вибрация при нажатии кнопки</string>
+    <string name="choose_background">Выбрать фон</string>
+    <string name="remove_background">Убрать фон</string>
+    <string name="not_a_picture">Этот файл не является картинкой</string>
 </resources>

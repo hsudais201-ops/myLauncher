@@ -14,8 +14,11 @@ data class GameOptions(
     val showFps: Boolean = false,
     val useCutout: Boolean = false, // draw beside the camera notch
     val sustainedPerformance: Boolean = false,
+    val vibrate: Boolean = false, // when a touch button is pressed
+    val holdMillis: Int = 350, // how long a finger rests before it mines or attacks
 ) {
-    fun clamped() = copy(resolution = resolution.coerceIn(25, 100), sensitivity = sensitivity.coerceIn(25, 300))
+    fun clamped() = copy(resolution = resolution.coerceIn(25, 100), sensitivity = sensitivity.coerceIn(25, 300),
+        holdMillis = holdMillis.coerceIn(250, 1000))
 }
 
 /**
