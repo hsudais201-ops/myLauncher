@@ -175,6 +175,18 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
     )
 }
 
+/** A small copy of a screenshot, decoded at reduced size to save memory. */
+@Composable
+private fun Thumbnail(file: File) {
+    val picture = remember(file.path, file.lastModified()) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        val options = BitmapFactory.Options().apply { inSampleSize = (bounds.outWidth / 200).coerceAtLeast(1) }
+        BitmapFactory.decodeFile(file.path, options)?.asImageBitmap()
+    }
+    if (picture != null) Image(picture, file.name, Modifier.size(96.dp, 54.dp).padding(end = 8.dp))
+}
+
 private fun packKind(type: ContentType) =
     if (type == ContentType.SHADERS) PackKind.SHADER else PackKind.RESOURCE_PACK
 
@@ -261,6 +273,13 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         if (it != null) vm.importContent(it)
     }
+    var saving by rememberSaveable { mutableStateOf("") }
+    val zipSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) {
+        if (it != null) vm.saveContent(File(saving), it)
+    }
+    val pictureSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) {
+        if (it != null) vm.saveContent(File(saving), it)
+    }
     var askFriends by remember { mutableStateOf(false) }
     if (askFriends && instance != null) {
         AlertDialog(
@@ -307,7 +326,18 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
         if (instance != null) {
             items(state.content, key = { it.path }) { file ->
                 Row(Modifier.fillMaxWidth()) {
+                    if (type == ContentType.SCREENSHOTS) Thumbnail(file)
                     Text(file.name, Modifier.weight(1f))
+                    if (type == ContentType.WORLDS && file.isDirectory) {
+                        TextButton({ saving = file.path; zipSaver.launch(file.name + ".zip") }) {
+                            Text(stringResource(R.string.export))
+                        }
+                    }
+                    if (type == ContentType.SCREENSHOTS && file.isFile) {
+                        TextButton({ saving = file.path; pictureSaver.launch(file.name) }) {
+                            Text(stringResource(R.string.save))
+                        }
+                    }
                     if (type == ContentType.MODS) {
                         TextButton({ vm.toggleContent(file) }) {
                             Text(stringResource(if (file.name.endsWith(".disabled")) R.string.enable else R.string.disable))
@@ -317,7 +347,7 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
                 }
             }
         }
-        if (type != ContentType.WORLDS) {
+        if (type != ContentType.WORLDS && type != ContentType.SCREENSHOTS) {
             item {
                 Column(verticalArrangement = pad) {
                     HorizontalDivider()

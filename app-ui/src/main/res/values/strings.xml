@@ -170,4 +170,8 @@
     <string name="friends_installed">e4mc installed. Start the game, then choose Open to LAN</string>
     <string name="search_modpacks">Search modpacks (Modrinth)</string>
     <string name="shader_note">Shaders also need Iris or OptiFine in the instance, and may not work on every phone.</string>
+    <string name="share_online">Share as link</string>
+    <string name="share_log_warning">This sends the log to mclo.gs, a website run by others. Anyone with the link can read it. Sign-in tokens are removed, but it can still show your player name and server addresses.</string>
+    <string name="upload">Upload</string>
+    <string name="link_copied">Link copied: %1$s</string>
 </resources>

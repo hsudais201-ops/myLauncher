@@ -170,4 +170,8 @@
     <string name="friends_installed">e4mc установлен. Запустите игру и выберите «Открыть для сети»</string>
     <string name="search_modpacks">Поиск модпаков (Modrinth)</string>
     <string name="shader_note">Для шейдеров в сборке также нужен Iris или OptiFine; они могут работать не на всех телефонах.</string>
+    <string name="share_online">Поделиться ссылкой</string>
+    <string name="share_log_warning">Лог будет отправлен на mclo.gs — сторонний сайт. Прочитать его сможет любой, у кого есть ссылка. Токены входа удаляются, но в логе могут остаться имя игрока и адреса серверов.</string>
+    <string name="upload">Отправить</string>
+    <string name="link_copied">Ссылка скопирована: %1$s</string>
 </resources>

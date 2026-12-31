@@ -3,6 +3,9 @@ package dev.mclauncher.mods
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import java.util.zip.ZipFile
 
 enum class ContentType(val title: String, val folder: String, val extension: String) {
@@ -10,6 +13,7 @@ enum class ContentType(val title: String, val folder: String, val extension: Str
     RESOURCE_PACKS("Resource packs", "resourcepacks", ".zip"),
     SHADERS("Shaders", "shaderpacks", ".zip"),
     WORLDS("Worlds", "saves", ".zip"),
+    SCREENSHOTS("Screenshots", "screenshots", ".png"),
 }
 
 /** Files inside one instance's game directory. */
@@ -21,6 +25,19 @@ class ContentStore(private val gameDir: File) {
 
     fun delete(file: File) {
         file.deleteRecursively()
+    }
+
+    /** A zip that [import] accepts again. */
+    fun exportWorld(world: File, out: OutputStream) {
+        if (!File(world, "level.dat").isFile) throw IOException("Not a world: level.dat is missing")
+        ZipOutputStream(out).use { zip ->
+            // session.lock belongs to the running game and means nothing in a copy.
+            world.walkTopDown().filter { it.isFile && it.name != "session.lock" }.forEach { file ->
+                zip.putNextEntry(ZipEntry(world.name + "/" + file.relativeTo(world).invariantSeparatorsPath))
+                file.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
     }
 
     /** Mods only: the game ignores files ending in .disabled. */

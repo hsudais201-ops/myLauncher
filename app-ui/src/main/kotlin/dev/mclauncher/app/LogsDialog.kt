@@ -17,15 +17,28 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.mclauncher.download.Http
 import dev.mclauncher.launch.CrashAnalyzer
 import dev.mclauncher.launch.LaunchFiles
 import dev.mclauncher.launch.Logs
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 /** Keeps the clipboard under Android's limit for a single transfer. */
 private const val COPY_CHARS = 100_000
+
+private const val MAX_UPLOAD_LINES = 25_000 // mclo.gs's limit
+
+/** Returns the address of the uploaded log. [text] must already be redacted. */
+private suspend fun uploadLog(text: String): String {
+    val response = Http.request("https://api.mclo.gs/1/log", JSONObject().put("content", text).toString())
+    val answer = JSONObject(response.body)
+    if (!answer.optBoolean("success")) throw java.io.IOException(answer.optString("error", "HTTP ${response.code}"))
+    return answer.getString("url")
+}
 
 @Composable
 fun LogsDialog(close: () -> Unit) {
@@ -48,6 +61,41 @@ fun LogsDialog(close: () -> Unit) {
         }
     }
     val findings = remember(lines) { CrashAnalyzer.analyze(lines) }
+    var askUpload by remember { mutableStateOf(false) }
+    var uploading by remember { mutableStateOf(false) }
+    var uploaded by remember(source?.file?.path) { mutableStateOf("") } // the link, or what went wrong
+    val scope = rememberCoroutineScope()
+    val linkCopied = stringResource(R.string.link_copied)
+    val failed = stringResource(R.string.error_message)
+
+    // Nothing leaves the phone unless the player confirms this.
+    if (askUpload) {
+        AlertDialog(
+            onDismissRequest = { askUpload = false },
+            title = { Text(stringResource(R.string.share_online)) },
+            text = { Text(stringResource(R.string.share_log_warning)) },
+            confirmButton = {
+                TextButton({
+                    askUpload = false
+                    uploading = true
+                    val text = lines.takeLast(MAX_UPLOAD_LINES).joinToString("\n")
+                    scope.launch {
+                        uploaded = try {
+                            val link = uploadLog(text)
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("log link", link))
+                            linkCopied.format(link)
+                        } catch (e: java.io.IOException) {
+                            failed.format(e.message)
+                        } catch (e: org.json.JSONException) {
+                            failed.format(e.message)
+                        }
+                        uploading = false
+                    }
+                }) { Text(stringResource(R.string.upload)) }
+            },
+            dismissButton = { TextButton({ askUpload = false }) { Text(stringResource(R.string.cancel)) } })
+    }
 
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
@@ -60,7 +108,11 @@ fun LogsDialog(close: () -> Unit) {
                         val text = shown.joinToString("\n").takeLast(COPY_CHARS)
                         clipboard.setPrimaryClip(ClipData.newPlainText("log", text))
                     }, enabled = shown.isNotEmpty()) { Text(stringResource(R.string.copy)) }
+                    TextButton({ askUpload = true }, enabled = lines.isNotEmpty() && !uploading) {
+                        Text(stringResource(R.string.share_online))
+                    }
                 }
+                if (uploaded.isNotEmpty()) Text(uploaded)
                 Row(Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     sources.forEach {

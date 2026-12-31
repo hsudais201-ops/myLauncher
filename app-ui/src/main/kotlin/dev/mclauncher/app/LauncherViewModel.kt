@@ -573,6 +573,16 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Saves a screenshot as it is, or a world as a zip, to a place the player picked. */
+    fun saveContent(file: File, uri: Uri) = task {
+        val output = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+            ?: throw IOException(text(R.string.cannot_write_file))
+        output.use { out ->
+            if (file.isDirectory) ContentStore(file.parentFile!!.parentFile!!).exportWorld(file, out)
+            else file.inputStream().use { it.copyTo(out) }
+        }
+    }
+
     fun clearResults() = state.update { it.copy(projects = emptyList()) }
 
     fun updateInstalledMods(instance: Instance) = task(text(R.string.mod_update_finished)) {

@@ -170,4 +170,8 @@
     <string name="friends_installed">e4mc terpasang. Mulai game, lalu pilih Buka ke LAN</string>
     <string name="search_modpacks">Cari modpack (Modrinth)</string>
     <string name="shader_note">Shader juga memerlukan Iris atau OptiFine di instance, dan mungkin tidak berjalan di semua ponsel.</string>
+    <string name="share_online">Bagikan sebagai tautan</string>
+    <string name="share_log_warning">Ini mengirim log ke mclo.gs, situs milik pihak lain. Siapa pun yang punya tautannya bisa membacanya. Token masuk dihapus, tetapi nama pemain dan alamat server Anda mungkin masih terlihat.</string>
+    <string name="upload">Unggah</string>
+    <string name="link_copied">Tautan disalin: %1$s</string>
 </resources>
