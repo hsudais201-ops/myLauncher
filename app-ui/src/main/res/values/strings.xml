@@ -186,4 +186,6 @@
     <string name="invert_y">Reverse up and down when aiming</string>
     <string name="save_server">Save this server</string>
     <string name="phone_colours">Phone colours</string>
+    <string name="choose_pointer">Gamepad pointer picture (PNG)</string>
+    <string name="pointer_too_big">The picture must be 512×512 or smaller</string>
 </resources>

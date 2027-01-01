@@ -186,4 +186,6 @@
     <string name="invert_y">Balik atas-bawah saat membidik</string>
     <string name="save_server">Simpan server ini</string>
     <string name="phone_colours">Warna ponsel</string>
+    <string name="choose_pointer">Gambar penunjuk gamepad (PNG)</string>
+    <string name="pointer_too_big">Gambar harus 512×512 atau lebih kecil</string>
 </resources>

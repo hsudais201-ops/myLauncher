@@ -589,6 +589,45 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         Modrinth(downloader).downloadPack(project.id, minecraftVersion(instance).first, folder)
     }
 
+    fun searchWorlds(instance: Instance, query: String) = task {
+        if (state.value.curseKey.isBlank()) throw IOException(text(R.string.need_curse_key))
+        val found = CurseForge(downloader, state.value.curseKey).searchWorlds(query, minecraftVersion(instance).first)
+        state.update { it.copy(projects = found) }
+    }
+
+    fun installWorld(instance: Instance, project: Project) = task {
+        val app = getApplication<Application>()
+        val folder = File(app.cacheDir, "world-download").apply { mkdirs() }
+        try {
+            val zip = CurseForge(downloader, state.value.curseKey)
+                .downloadWorld(project.id, minecraftVersion(instance).first, folder)
+            zip.inputStream().use { store(instance.name).import(ContentType.WORLDS, zip.name, it, app.cacheDir) }
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    private val pointerFile get() = File(getApplication<Application>().filesDir, "pointer")
+
+    /** The picture the gamepad moves in menus, in place of the white dot. */
+    fun setPointer(uri: Uri) = task {
+        val app = getApplication<Application>()
+        val temp = File(app.cacheDir, "pointer")
+        val input = app.contentResolver.openInputStream(uri) ?: throw IOException(text(R.string.cannot_open_file))
+        input.use { source -> temp.outputStream().use { source.copyTo(it) } }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(temp.path, bounds)
+        // It is drawn tiny; a huge one would only waste the game's memory.
+        if (bounds.outWidth !in 1..512 || bounds.outHeight !in 1..512) throw IOException(text(R.string.pointer_too_big))
+        temp.copyTo(pointerFile, overwrite = true)
+        temp.delete()
+    }
+
+    fun removePointer() {
+        pointerFile.delete()
+        status(text(R.string.done))
+    }
+
     fun searchModpacks(query: String) = task {
         val found = Modrinth(downloader).searchPacks(query, PackKind.MODPACK, null)
         state.update { it.copy(packs = found) }

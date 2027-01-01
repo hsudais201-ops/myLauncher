@@ -186,4 +186,6 @@
     <string name="invert_y">瞄准时反转上下</string>
     <string name="save_server">保存此服务器</string>
     <string name="phone_colours">手机配色</string>
+    <string name="choose_pointer">手柄指针图片（PNG）</string>
+    <string name="pointer_too_big">图片必须不超过 512×512</string>
 </resources>

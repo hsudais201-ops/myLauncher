@@ -370,11 +370,12 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
                 }
             }
         }
-        if (type != ContentType.WORLDS && type != ContentType.SCREENSHOTS) {
+        if (type != ContentType.SCREENSHOTS) {
             item {
                 Column(verticalArrangement = pad) {
                     HorizontalDivider()
                     if (type == ContentType.SHADERS) Text(stringResource(R.string.shader_note))
+                    if (type == ContentType.WORLDS) Text("CurseForge")
                     if (type == ContentType.MODS) Row(horizontalArrangement = pad) {
                         FilterChip(!curse, { curse = false; vm.clearResults() }, { Text("Modrinth") })
                         FilterChip(curse, { curse = true; vm.clearResults() }, { Text("CurseForge") })
@@ -383,6 +384,7 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
                         modifier = Modifier.fillMaxWidth())
                     Button({ instance?.let {
                         if (type == ContentType.MODS) vm.searchMods(it, query, curse)
+                        else if (type == ContentType.WORLDS) vm.searchWorlds(it, query)
                         else vm.searchPacks(it, query, packKind(type))
                     } },
                         enabled = instance != null && !state.busy) { Text(stringResource(R.string.search)) }
@@ -395,6 +397,7 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
                         Text(project.description)
                         TextButton({ instance?.let {
                             if (type == ContentType.MODS) vm.installMod(it, project, curse)
+                            else if (type == ContentType.WORLDS) vm.installWorld(it, project)
                             else vm.installPack(it, project, type)
                         } },
                             enabled = instance != null && !state.busy) { Text(stringResource(R.string.install)) }
@@ -558,6 +561,15 @@ fun SettingsBar(state: LauncherState, vm: LauncherViewModel) {
         if (state.background != 0L) {
             TextButton(vm::removeBackground) { Text(stringResource(R.string.remove_background)) }
         }
+    }
+    val pointerPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) vm.setPointer(it)
+    }
+    Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState())) {
+        TextButton({ pointerPicker.launch(arrayOf("image/png")) }, enabled = !state.busy) {
+            Text(stringResource(R.string.choose_pointer))
+        }
+        TextButton(vm::removePointer) { Text(stringResource(R.string.reset)) }
     }
     var controls by remember { mutableStateOf(false) }
     TextButton({ controls = true }, Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.edit_controls)) }

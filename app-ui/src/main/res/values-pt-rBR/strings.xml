@@ -186,4 +186,6 @@
     <string name="invert_y">Inverter cima e baixo ao mirar</string>
     <string name="save_server">Salvar este servidor</string>
     <string name="phone_colours">Cores do celular</string>
+    <string name="choose_pointer">Imagem do ponteiro do controle (PNG)</string>
+    <string name="pointer_too_big">A imagem deve ter no máximo 512×512</string>
 </resources>

@@ -186,4 +186,6 @@
     <string name="invert_y">Invertir arriba y abajo al apuntar</string>
     <string name="save_server">Guardar este servidor</string>
     <string name="phone_colours">Colores del teléfono</string>
+    <string name="choose_pointer">Imagen del puntero del mando (PNG)</string>
+    <string name="pointer_too_big">La imagen debe ser de 512×512 o menor</string>
 </resources>

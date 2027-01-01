@@ -186,4 +186,6 @@
     <string name="invert_y">Инвертировать вертикаль при прицеливании</string>
     <string name="save_server">Сохранить этот сервер</string>
     <string name="phone_colours">Цвета телефона</string>
+    <string name="choose_pointer">Картинка указателя геймпада (PNG)</string>
+    <string name="pointer_too_big">Картинка должна быть не больше 512×512</string>
 </resources>

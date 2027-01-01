@@ -54,7 +54,8 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Hide the touch buttons during play; phone details shown with the game log | Compiles; **not run on a device** |
 | Gamepad speed; reversed up and down aiming | Gamepad part unit-tested; **not run on a device** |
 | Saved server list per instance; choice of launcher colour | Server list storage unit-tested; **not run on a device** |
-| Zink and ANGLE renderers; other translations | Not started |
+| World search and download from CurseForge (your API key); own gamepad pointer picture | Compiles; **never run** |
+| Zink and ANGLE renderers; game folder on external storage; other translations | Not started |
 
 ## Test the new features (after it compiles)
 1. Install tab: Load versions, then tap a release. Expect progress counts, then "Done".

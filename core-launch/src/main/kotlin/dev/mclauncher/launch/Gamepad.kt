@@ -1,6 +1,7 @@
 package dev.mclauncher.launch
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Choreographer
@@ -9,8 +10,10 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 import dev.mclauncher.bridge.GameInput
 import dev.mclauncher.launch.GamepadMapper.Button
+import java.io.File
 import kotlin.math.roundToInt
 
 /**
@@ -21,9 +24,17 @@ internal class Gamepad(context: Context) : Choreographer.FrameCallback {
     private val dot = (14 * context.resources.displayMetrics.density).roundToInt()
 
     /** Add this over the game picture. */
-    val pointer = View(context).apply {
-        layoutParams = FrameLayout.LayoutParams(dot, dot)
-        background = GradientDrawable().apply {
+    private val picture = File(context.filesDir, "pointer").takeIf { it.isFile }
+        ?.let { BitmapFactory.decodeFile(it.path) }
+
+    // The dot points with its middle, a chosen picture with its top-left corner, like a mouse arrow.
+    private val size = if (picture == null) dot else dot * 2
+    private val hotspot = if (picture == null) dot / 2f else 0f
+
+    val pointer = ImageView(context).apply {
+        layoutParams = FrameLayout.LayoutParams(size, size)
+        if (picture != null) setImageBitmap(picture)
+        else background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(Color.WHITE)
             setStroke(3, Color.BLACK)
@@ -42,8 +53,8 @@ internal class Gamepad(context: Context) : Choreographer.FrameCallback {
         override fun scroll(dy: Float) = GameInput.scroll(0f, dy)
         override fun pointer(x: Float, y: Float) {
             GameInput.cursorPos(x, y)
-            pointer.translationX = x / scale - dot / 2f
-            pointer.translationY = y / scale - dot / 2f
+            pointer.translationX = x / scale - hotspot
+            pointer.translationY = y / scale - hotspot
             pointer.visibility = View.VISIBLE
             schedule() // to hide it again once the menu closes
         }

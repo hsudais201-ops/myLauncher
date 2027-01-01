@@ -185,4 +185,6 @@
     <string name="invert_y">نشانہ لگاتے وقت اوپر نیچے الٹا کریں</string>
     <string name="save_server">یہ سرور محفوظ کریں</string>
     <string name="phone_colours">فون کے رنگ</string>
+    <string name="choose_pointer">کنٹرولر پوائنٹر کی تصویر (PNG)</string>
+    <string name="pointer_too_big">تصویر 512×512 یا اس سے چھوٹی ہونی چاہیے</string>
 </resources>
