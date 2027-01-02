@@ -1,5 +1,7 @@
 package dev.mclauncher.app
 
+import java.io.ByteArrayInputStream
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -32,5 +34,30 @@ class UpdatesTest {
     fun ignoresFlameLauncherReleasesThatAreNotNewer() {
         val tags = listOf("flame-launcher-v0.2.0", "flame-launcher-v0.1.9")
         assertNull(newerRelease(tags, "0.2.0"))
+    }
+
+    @Test
+    fun readsResponseAtExactByteLimit() {
+        assertEquals("1234", readBoundedUtf8(ByteArrayInputStream("1234".toByteArray()), 4))
+    }
+
+    @Test
+    fun rejectsResponseLargerThanByteLimit() {
+        try {
+            readBoundedUtf8(ByteArrayInputStream("12345".toByteArray()), 4)
+            throw AssertionError("Expected oversized response to be rejected")
+        } catch (expected: IOException) {
+            assertEquals("GitHub release response exceeds 4 bytes", expected.message)
+        }
+    }
+
+    @Test
+    fun rejectsNegativeByteLimit() {
+        try {
+            readBoundedUtf8(ByteArrayInputStream(byteArrayOf()), -1)
+            throw AssertionError("Expected negative limit to be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertEquals("maxBytes must not be negative", expected.message)
+        }
     }
 }
