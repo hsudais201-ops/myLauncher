@@ -67,6 +67,11 @@ class UpdatesTest {
     }
 
     @Test
+    fun acceptsLargeConfiguredLimitWithoutIntegerOverflow() {
+        assertEquals("ok", readBoundedUtf8(ByteArrayInputStream("ok".toByteArray()), Int.MAX_VALUE))
+    }
+
+    @Test
     fun rejectsNegativeByteLimit() {
         try {
             readBoundedUtf8(ByteArrayInputStream(byteArrayOf()), -1)
