@@ -190,4 +190,5 @@
     <string name="pointer_too_big">La imagen debe ser de 512×512 o menor</string>
     <string name="game_arguments">Argumentos extra del juego</string>
     <string name="wrong_processor">Este teléfono no tiene un procesador ARM de 64 bits, así que el juego no puede funcionar.</string>
+    <string name="favourites">Favoritos</string>
 </resources>

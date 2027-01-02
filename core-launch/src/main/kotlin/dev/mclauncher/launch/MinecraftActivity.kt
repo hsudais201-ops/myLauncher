@@ -84,6 +84,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
     private var guiScale = 0
     private var shownSince = 0L
     private var fps: TextView? = null
+    private var fpsChart: FrameChart? = null
     private var lastFrames = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -145,6 +146,13 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
         root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.RIGHT))
         fps = view
+        val density = resources.displayMetrics.density
+        val chart = FrameChart(this)
+        val place = FrameLayout.LayoutParams((120 * density).roundToInt(), (40 * density).roundToInt(),
+            Gravity.TOP or Gravity.RIGHT)
+        place.topMargin = (20 * density).roundToInt()
+        root.addView(chart, place)
+        fpsChart = chart
     }
 
     private val countFrames = object : Runnable {
@@ -152,6 +160,7 @@ class MinecraftActivity : Activity(), SurfaceHolder.Callback {
             val view = fps ?: return
             val frames = GameInput.frames()
             view.text = getString(R.string.game_fps, frames - lastFrames)
+            fpsChart?.add((frames - lastFrames).toInt())
             lastFrames = frames
             view.postDelayed(this, 1000)
         }

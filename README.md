@@ -56,6 +56,7 @@ written and its parts are tested on desktop, but expect it to fail at first.
 | Saved server list per instance; choice of launcher colour | Server list storage unit-tested; **not run on a device** |
 | World search and download from CurseForge (your API key); own gamepad pointer picture | Compiles; **never run** |
 | Extra game arguments per instance; warning on phones without 64-bit ARM | Arguments unit-tested; **not run on a device** |
+| Starred search results; frame-rate chart beside the FPS counter | Stars unit-tested; **not run on a device** |
 | Zink and ANGLE renderers; game folder on external storage; other translations | Not started |
 
 ## Test the new features (after it compiles)

@@ -50,6 +50,7 @@ import dev.mclauncher.launch.LaunchFiles
 import dev.mclauncher.launch.Logs
 import dev.mclauncher.mods.Installers
 import dev.mclauncher.mods.Loader
+import dev.mclauncher.mods.Favourites
 import dev.mclauncher.mods.Modrinth
 import dev.mclauncher.mods.PackKind
 import dev.mclauncher.mods.Mrpack
@@ -96,6 +97,7 @@ data class LauncherState(
     val clientId: String = "",
     val curseKey: String = "",
     val theme: String = "system",
+    val favouriteChange: Int = 0, // bumped so that stars redraw
     val accent: String = "", // empty: the phone's own colours where it has them
     val gameOptions: GameOptions = GameOptions(),
     val background: Long = 0, // when the background picture was chosen; 0 for none
@@ -588,6 +590,17 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val folder = File(instances.gameDir(instance.name), type.folder)
         Modrinth(downloader).downloadPack(project.id, minecraftVersion(instance).first, folder)
     }
+
+    private val favourites get() = Favourites(File(getApplication<Application>().filesDir, "favourites.json"))
+
+    fun favouriteIds(kind: String): Set<String> = favourites.list(kind).map { it.id }.toSet()
+
+    fun toggleFavouriteProject(kind: String, project: Project) {
+        favourites.toggle(kind, project)
+        state.update { it.copy(favouriteChange = it.favouriteChange + 1) }
+    }
+
+    fun showFavourites(kind: String) = state.update { it.copy(projects = favourites.list(kind)) }
 
     fun searchWorlds(instance: Instance, query: String) = task {
         if (state.value.curseKey.isBlank()) throw IOException(text(R.string.need_curse_key))

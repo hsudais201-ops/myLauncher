@@ -190,4 +190,5 @@
     <string name="pointer_too_big">图片必须不超过 512×512</string>
     <string name="game_arguments">额外游戏参数</string>
     <string name="wrong_processor">此手机不是 64 位 ARM 处理器，无法运行游戏。</string>
+    <string name="favourites">收藏</string>
 </resources>

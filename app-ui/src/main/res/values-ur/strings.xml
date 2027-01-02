@@ -189,4 +189,5 @@
     <string name="pointer_too_big">تصویر 512×512 یا اس سے چھوٹی ہونی چاہیے</string>
     <string name="game_arguments">گیم کے اضافی آرگیومنٹس</string>
     <string name="wrong_processor">اس فون میں 64-bit ARM پروسیسر نہیں ہے، اس لیے گیم اس پر نہیں چل سکتی۔</string>
+    <string name="favourites">پسندیدہ</string>
 </resources>

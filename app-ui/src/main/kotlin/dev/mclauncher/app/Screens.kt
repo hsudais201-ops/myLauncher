@@ -295,6 +295,9 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
     var curse by rememberSaveable { mutableStateOf(false) }
     val type = ContentType.valueOf(typeName)
     val instance = state.instances.firstOrNull { it.name == selected }
+    // The two sites number their projects differently, so stars are kept apart.
+    val kind = type.name + if (type == ContentType.WORLDS || (type == ContentType.MODS && curse)) ":curse" else ""
+    val starred = remember(kind, state.favouriteChange) { vm.favouriteIds(kind) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         if (it != null) vm.importContent(it)
     }
@@ -390,12 +393,20 @@ fun ModsScreen(state: LauncherState, vm: LauncherViewModel) {
                         else vm.searchPacks(it, query, packKind(type))
                     } },
                         enabled = instance != null && !state.busy) { Text(stringResource(R.string.search)) }
+                    TextButton({ vm.showFavourites(kind) }, enabled = starred.isNotEmpty()) {
+                        Text("★ " + stringResource(R.string.favourites))
+                    }
                 }
             }
             items(state.projects, key = { "project-" + it.id }) { project ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
-                        Text(project.title, style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(project.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            TextButton({ vm.toggleFavouriteProject(kind, project) }) {
+                                Text(if (project.id in starred) "★" else "☆")
+                            }
+                        }
                         Text(project.description)
                         TextButton({ instance?.let {
                             if (type == ContentType.MODS) vm.installMod(it, project, curse)
