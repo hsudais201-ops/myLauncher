@@ -72,6 +72,21 @@ class UpdatesTest {
     }
 
     @Test
+    fun acceptsEmptyResponseWithZeroByteLimit() {
+        assertEquals("", readBoundedUtf8(ByteArrayInputStream(byteArrayOf()), 0))
+    }
+
+    @Test
+    fun rejectsNonEmptyResponseWithZeroByteLimit() {
+        try {
+            readBoundedUtf8(ByteArrayInputStream(byteArrayOf(1)), 0)
+            throw AssertionError("Expected non-empty response to exceed zero-byte limit")
+        } catch (expected: IOException) {
+            assertEquals("GitHub release response exceeds 0 bytes", expected.message)
+        }
+    }
+
+    @Test
     fun rejectsNegativeByteLimit() {
         try {
             readBoundedUtf8(ByteArrayInputStream(byteArrayOf()), -1)
