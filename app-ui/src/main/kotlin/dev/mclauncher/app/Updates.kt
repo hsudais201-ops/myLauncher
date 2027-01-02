@@ -23,7 +23,11 @@ internal fun readBoundedUtf8(input: InputStream, maxBytes: Int = MAX_RELEASE_RES
     val buffer = ByteArray(8192)
     var total = 0
     while (true) {
-        val count = input.read(buffer, 0, minOf(buffer.size, maxBytes - total + 1))
+        // Read at most one byte beyond the remaining budget to distinguish an exact-limit
+        // response from an oversized one. Avoid Int overflow when maxBytes is Int.MAX_VALUE.
+        val remaining = maxBytes - total
+        val probeLength = if (remaining >= buffer.size) buffer.size else remaining + 1
+        val count = input.read(buffer, 0, probeLength)
         if (count < 0) break
         if (count == 0) {
             val single = input.read()
