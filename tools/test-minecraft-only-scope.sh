@@ -6,7 +6,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 if grep -R -n -E \
-  'RustEditionButton|STARLING_RELEASES|STARLING_PACKAGES|io\\.github\\.juanluci\\.starling|dev\\.horizon\\.android|open_rust_edition|play_rust_edition' \
+  'RustEditionButton|STARLING_RELEASES|STARLING_PACKAGES|io[.]github[.]juanluci[.]starling|dev[.]horizon[.]android|open_rust_edition|play_rust_edition' \
   app-ui/src/main; then
   echo "Unexpected Rust Edition / Starling integration remains in app-ui/src/main" >&2
   exit 1
@@ -37,11 +37,11 @@ grep -Fq '<string name="app_name">Flame Launcher</string>' \
 # Changing applicationId would make Android treat an update as a different app and
 # strand existing app-private data unless a separate migration is deliberately designed.
 build_config=app-ui/build.gradle.kts
-grep -Eq 'namespace[[:space:]]*=[[:space:]]*"dev\\.mclauncher\\.app"' "$build_config" || {
+grep -Eq 'namespace[[:space:]]*=[[:space:]]*"dev[.]mclauncher[.]app"' "$build_config" || {
   echo "Android Kotlin namespace changed unexpectedly" >&2
   exit 1
 }
-grep -Eq 'applicationId[[:space:]]*=[[:space:]]*"dev\\.mclauncher"' "$build_config" || {
+grep -Eq 'applicationId[[:space:]]*=[[:space:]]*"dev[.]mclauncher"' "$build_config" || {
   echo "Android application ID changed unexpectedly" >&2
   exit 1
 }
