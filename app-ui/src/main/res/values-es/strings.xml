@@ -188,4 +188,6 @@
     <string name="phone_colours">Colores del teléfono</string>
     <string name="choose_pointer">Imagen del puntero del mando (PNG)</string>
     <string name="pointer_too_big">La imagen debe ser de 512×512 o menor</string>
+    <string name="game_arguments">Argumentos extra del juego</string>
+    <string name="wrong_processor">Este teléfono no tiene un procesador ARM de 64 bits, así que el juego no puede funcionar.</string>
 </resources>

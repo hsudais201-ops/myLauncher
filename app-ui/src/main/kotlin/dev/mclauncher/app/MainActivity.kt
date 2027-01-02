@@ -113,6 +113,11 @@ private fun App(vm: LauncherViewModel) {
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            // The launcher's native parts are built for 64-bit ARM only.
+            if ("arm64-v8a" !in Build.SUPPORTED_ABIS) {
+                Text(stringResource(R.string.wrong_processor), Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.error)
+            }
             if (state.busy) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 TextButton(vm::cancel) { Text(stringResource(R.string.cancel)) }

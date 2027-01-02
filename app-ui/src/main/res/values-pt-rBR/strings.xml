@@ -188,4 +188,6 @@
     <string name="phone_colours">Cores do celular</string>
     <string name="choose_pointer">Imagem do ponteiro do controle (PNG)</string>
     <string name="pointer_too_big">A imagem deve ter no máximo 512×512</string>
+    <string name="game_arguments">Argumentos extras do jogo</string>
+    <string name="wrong_processor">Este celular não tem um processador ARM de 64 bits, então o jogo não pode rodar nele.</string>
 </resources>

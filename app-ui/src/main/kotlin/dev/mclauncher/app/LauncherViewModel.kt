@@ -692,7 +692,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             instances.save(Instance(name, VersionRepository.checkId(json.getString("version")),
                 json.optInt("ram", 1024), json.optString("jvmArgs"), json.optString("runtime"),
                 Renderer.of(json.optString("renderer")), json.optString("server"), json.optBoolean("favorite"),
-                json.optJSONArray("servers")?.let { list -> (0 until list.length()).map(list::getString) }.orEmpty()))
+                json.optJSONArray("servers")?.let { list -> (0 until list.length()).map(list::getString) }.orEmpty(),
+                json.optString("gameArgs")))
         }
     }
 

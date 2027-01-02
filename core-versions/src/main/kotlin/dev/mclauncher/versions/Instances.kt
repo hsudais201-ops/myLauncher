@@ -28,6 +28,7 @@ data class Instance(
     val server: String = "", // host or host:port to join as the game starts
     val favorite: Boolean = false, // listed first
     val servers: List<String> = emptyList(), // saved addresses; [server] is the one joined
+    val gameArgs: String = "", // added after the game's own arguments
 )
 
 class InstanceStore(private val root: File) {
@@ -39,7 +40,8 @@ class InstanceStore(private val root: File) {
             val json = JSONObject(File(folder, "instance.json").readText())
             Instance(folder.name, json.getString("version"), json.optInt("ram", 1024), json.optString("jvmArgs"),
                 json.optString("runtime"), Renderer.of(json.optString("renderer")), json.optString("server"),
-                json.optBoolean("favorite"), savedServers(json))
+                json.optBoolean("favorite"), savedServers(json),
+                json.optString("gameArgs"))
         }.getOrNull()
     }.sortedWith(compareBy<Instance> { !it.favorite }.thenBy { it.name.lowercase() })
 
@@ -64,6 +66,7 @@ class InstanceStore(private val root: File) {
             .put("server", instance.server)
             .put("favorite", instance.favorite)
             .put("servers", JSONArray(instance.servers))
+            .put("gameArgs", instance.gameArgs)
         File(dir(instance.name), "instance.json").replaceWith(json.toString().toByteArray())
     }
 

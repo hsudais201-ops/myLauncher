@@ -168,7 +168,8 @@ object LaunchArguments {
         } else {
             expand(version.gameArguments).map(::fill)
         }
-        return LaunchCommand(jvm, version.json.getString("mainClass"), game + join(version, instance.server))
+        return LaunchCommand(jvm, version.json.getString("mainClass"), game + join(version, instance.server) +
+            instance.gameArgs.split(Regex("\\s+")).filter { it.isNotEmpty() })
     }
 
     /** 1.20 and newer name it "quick play"; older versions take the host and port apart. */

@@ -188,4 +188,6 @@
     <string name="phone_colours">Phone colours</string>
     <string name="choose_pointer">Gamepad pointer picture (PNG)</string>
     <string name="pointer_too_big">The picture must be 512×512 or smaller</string>
+    <string name="game_arguments">Extra game arguments</string>
+    <string name="wrong_processor">This phone does not have a 64-bit ARM processor, so the game cannot run on it.</string>
 </resources>

@@ -188,4 +188,6 @@
     <string name="phone_colours">Warna ponsel</string>
     <string name="choose_pointer">Gambar penunjuk gamepad (PNG)</string>
     <string name="pointer_too_big">Gambar harus 512×512 atau lebih kecil</string>
+    <string name="game_arguments">Argumen game tambahan</string>
+    <string name="wrong_processor">Ponsel ini tidak memiliki prosesor ARM 64-bit, jadi game tidak bisa berjalan.</string>
 </resources>

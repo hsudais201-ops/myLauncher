@@ -108,6 +108,7 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
     var name by remember { mutableStateOf(instance.name) }
     var ram by remember { mutableStateOf(instance.ramMb.toFloat()) }
     var jvmArgs by remember { mutableStateOf(instance.jvmArgs) }
+    var gameArgs by remember { mutableStateOf(instance.gameArgs) }
     var runtime by remember { mutableStateOf(instance.runtime) }
     var renderer by remember { mutableStateOf(instance.renderer) }
     var server by remember { mutableStateOf(instance.server) }
@@ -138,6 +139,7 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
                         color = MaterialTheme.colorScheme.error)
                 }
                 OutlinedTextField(jvmArgs, { jvmArgs = it }, label = { Text(stringResource(R.string.jvm_arguments)) })
+                OutlinedTextField(gameArgs, { gameArgs = it }, label = { Text(stringResource(R.string.game_arguments)) })
                 OutlinedTextField(server, { server = it }, label = { Text(stringResource(R.string.join_server)) },
                     singleLine = true,
                     isError = server.isNotBlank() && !serverAddress.matches(server.trim()))
@@ -190,7 +192,7 @@ private fun EditDialog(instance: Instance, vm: LauncherViewModel, close: () -> U
         confirmButton = {
             TextButton({
                 vm.update(instance, instance.copy(name = name, ramMb = ram.toInt(), jvmArgs = jvmArgs,
-                    runtime = runtime, renderer = renderer, server = server.trim(), servers = servers))
+                    runtime = runtime, renderer = renderer, server = server.trim(), servers = servers, gameArgs = gameArgs))
                 close()
             }) { Text(stringResource(R.string.save)) }
         },

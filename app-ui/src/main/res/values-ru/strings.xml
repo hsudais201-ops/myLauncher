@@ -188,4 +188,6 @@
     <string name="phone_colours">Цвета телефона</string>
     <string name="choose_pointer">Картинка указателя геймпада (PNG)</string>
     <string name="pointer_too_big">Картинка должна быть не больше 512×512</string>
+    <string name="game_arguments">Дополнительные аргументы игры</string>
+    <string name="wrong_processor">В этом телефоне нет 64-разрядного процессора ARM, поэтому игра на нём не запустится.</string>
 </resources>

@@ -70,6 +70,15 @@ class VersionsTest {
         assertEquals(emptyList<String>(), args("new-s", "--demo"))
     }
 
+    @Test fun addsTheInstancesGameArgumentsLast() {
+        write("plain", """{"id":"plain","mainClass":"m","minecraftArguments":"--a","libraries":[]}""")
+        val files = GameFiles(root)
+        val version = runBlocking { VersionRepository(files, Downloader()).resolve("plain") }
+        val command = LaunchArguments.build(version, files, Instance("x", "plain", gameArgs = " --demo  --width 800 "),
+            File(root, "game"), Session("Steve", "uuid", "t", "legacy"))
+        assertEquals(listOf("--a", "--demo", "--width", "800"), command.gameArgs)
+    }
+
     @Test fun swapsLwjgl2AsWell() {
         fun lib(name: String, path: String) =
             """{"name":"$name","downloads":{"artifact":{"path":"$path","url":"u","sha1":""}}}"""
