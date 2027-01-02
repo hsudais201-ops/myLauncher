@@ -37,11 +37,11 @@ grep -Fq '<string name="app_name">Flame Launcher</string>' \
 # Changing applicationId would make Android treat an update as a different app and
 # strand existing app-private data unless a separate migration is deliberately designed.
 build_config=app-ui/build.gradle.kts
-grep -Eq 'namespace[[:space:]]*=[[:space:]]*"dev[.]mclauncher[.]app"' "$build_config" || {
+grep -Eq '^[[:space:]]*namespace[[:space:]]*=[[:space:]]*"dev[.]mclauncher[.]app"[[:space:]]*$' "$build_config" || {
   echo "Android Kotlin namespace changed unexpectedly" >&2
   exit 1
 }
-grep -Eq 'applicationId[[:space:]]*=[[:space:]]*"dev[.]mclauncher"' "$build_config" || {
+grep -Eq '^[[:space:]]*applicationId[[:space:]]*=[[:space:]]*"dev[.]mclauncher"[[:space:]]*$' "$build_config" || {
   echo "Android application ID changed unexpectedly" >&2
   exit 1
 }
